@@ -81,6 +81,18 @@ You can also skip the `.env` file. If no key is found, the app asks for one at
 the first start and keeps it in its preferences. Use **VibeOS → Reset API Key…**
 to change it later.
 
+## Tests
+
+The unit tests need [Node.js](https://nodejs.org) on your `PATH`. The client
+tests start a small fake of the Anthropic API from
+[`tests/mock/anthropic-mock.mjs`](tests/mock/anthropic-mock.mjs), so they run
+offline and cost nothing. Run them in Xcode with the `VibeOSTests` scheme
+(**Product → Test**), or from the terminal:
+
+```sh
+xcodebuild test -project VibeOS.xcodeproj -scheme VibeOSTests -destination 'platform=macOS'
+```
+
 ## Configuration
 
 Settings come from real environment variables first, then from a `.env` file.
@@ -125,6 +137,7 @@ what is sent to the model API you configured.
 | [`VibeOS/`](VibeOS) | The app: SwiftUI entry point, `WKWebView` host, API client, `.env` loader, storage |
 | [`VibeOS/shell.html`](VibeOS/shell.html) | The whole desktop shell and the `vibe` API for apps |
 | [`VibeOSTests/`](VibeOSTests) | Unit tests for the client, `.env` parsing and storage |
+| [`tests/mock/`](tests/mock) | Fake Anthropic API used by the client tests |
 
 ## License
 
