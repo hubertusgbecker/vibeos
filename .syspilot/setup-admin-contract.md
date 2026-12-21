@@ -1,10 +1,10 @@
 # Tool Development Admin Setup
 
-**Status:** active<br>
+**Status:** blocked<br>
 **Definitions:** inline below<br>
 **Contract owner:** Admin<br>
 **Current responsibility:** Admin<br>
-**Current blocker:** none<br>
+**Current blocker:** User check of revised dependency plan<br>
 **Target project root:** {path}<br>
 **Flight profile:** `tool-dev`<br>
 
@@ -129,7 +129,7 @@ and Crew1 to Project Manager.
 | Goal | Owner | Oracle | Checked by | Status |
 |---|---|---|---|---|
 | **Continuation** | Admin | Admin's context and role are refreshed; the Bootstrap handover, Setup Decision Records and this record agree; acknowledgement is committed before other target writes. | — | done @ 62afb8cf46d5f0b361275e026dab3665f431b0ca |
-| **Setup Plan** | Admin | Preflight, execution-path dry run, dispositions and authorization scope are recorded in a reviewable consolidated plan. | User | open |
+| **Setup Plan** | Admin | Preflight, execution-path dry run, dispositions and authorization scope are recorded in a reviewable consolidated plan. | User | reopened |
 | **Project Installation** | Admin | The approved profile inventory is installed and matches the plan and pinned sources. | — | open |
 | **Actors, Crew & Resources** | Admin | The declared Actors, Crew1 and resources are established; seeds, existing memory and ignore boundaries are verified. | — | open |
 | **Verification & Baseline** | Admin | Integrity, inventory, preservation and the zero-warning documentation build pass; the verified baseline agrees with this record. | — | open |
@@ -147,8 +147,10 @@ this Contract against Syspilot v0.13.0 commit
 
 ### Setup Plan
 
-The User confirmed project name `VibeOS` (repository folder `vibeos`) and
-selected all five profile Contracts. The consolidated plan remains open.
+The User confirmed project name `VibeOS` (repository folder `vibeos`),
+selected all five profile Contracts, and approved the initial plan at
+`7e1ac83259874148c177ebe185bed3f609d0ad1b`. The dependency constraint below
+is a material revision and awaits User approval.
 
 **Source and preflight.** Use `enthali/syspilot` tag `v0.13.0`, commit
 `28fe097b15cfb40fc6d00ea75d33d77427ec427f`. All 44 downloaded profile and
@@ -175,6 +177,8 @@ the profile instruction under `.github/instructions/`, all six skills under
 records, root license, existing workflows and all unrelated files. Bind only
 the release and integration branch placeholders in `change.md` and
 `release.md`; retain `model-considerations.md` unchanged.
+Add `docs/constraints.txt` with `sphinx-needs==6.0.0`, preserving the copied
+profile requirements file unchanged.
 
 **Ignore integration.** `.github/instructions/` is currently ignored, so
 installation is blocked without an approved policy change. Add rules that
@@ -191,10 +195,13 @@ is 3.13.14. Python 3.13+, uv and Sphinx-Needs 4.1.0+ are required;
 Sphinx-Needs is absent from that Python. Create project `.venv` and
 `vibeos.worktrees/Crew1/.venv` using uv and the existing Python, and install
 the pinned profile's `scaffold/requirements.txt` from the package index into
-each. Do not install host Python or modify a preserved environment. Verify
-each environment's executable and Sphinx-Needs version in a fresh process.
-Run `.venv/bin/sphinx-build -b html docs docs/_build/html -W --keep-going`
-in each checkout and require zero warnings.
+each, constrained by `docs/constraints.txt`. Do not install host Python or
+modify a preserved environment. Verify each environment's executable and
+Sphinx-Needs version in a fresh process. Run
+`.venv/bin/sphinx-build -b html docs docs/_build/strict -W --keep-going` in
+each checkout and require zero warnings. Unconstrained Sphinx-Needs 9.4.0,
+8.0.0 and 7.0.0 produced deprecation warnings for the shipped ontology;
+6.0.0 with Sphinx 8.2.3 passed a fresh strict build with zero warnings.
 
 **Actors and resources.** Retain root Admin; create root Project Manager and
 Research and the six Crew1 Actors Architect, Admin, Developer, Technical
@@ -217,14 +224,24 @@ and the proposed ignore integration; six focused tests passed. Recheck the
 installer digest, source blobs and destination state before applying it.
 The User's plan check authorizes the listed filesystem changes, environment
 provisioning, Actor and resource creation, verification commits, local merge,
-Crew1 sync and Project Manager handoff. No installation, merge, or handoff
-has yet been authorized by this plan check.
+Crew1 sync and Project Manager handoff.
 
 ### Project Installation
 
+Profile files and the approved ignore integration were installed. The baseline
+remains `preparing`; final inventory and preservation verification are open.
+
 ### Actors, Crew & Resources
 
+Jarvis registered the nine planned Actors and declared the four planned
+resources; Crew1 exists as a detached registered worktree. Independent
+per-Actor path verification and Crew1 environment provisioning remain open.
+
 ### Verification & Baseline
+
+Sphinx-Needs 9.4.0 produced three deprecation warnings. A fresh strict build
+with Sphinx-Needs 6.0.0 and Sphinx 8.2.3 succeeded with zero warnings; the
+reproducible constraint requires the User's revised-plan approval.
 
 ### Integration & Crew1 Sync
 
