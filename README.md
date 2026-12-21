@@ -2,7 +2,7 @@
 
 **A desktop where nothing is installed and everything works anyway.**
 
-VibeOS is a native macOS app that shows you a retro, Windows 98 style desktop.
+VibeOS is a native macOS app that shows you a retro, Windows 95 style desktop.
 The desktop is real code. The programs on it are not: when you open Notepad,
 Minesweeper or an app you just made up, a Claude model writes that app on the
 spot as a single HTML page, and the page runs in a window on your desktop. There
