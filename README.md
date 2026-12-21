@@ -8,7 +8,8 @@ Minesweeper or an app you just made up, a Claude model writes that app on the
 spot as a single HTML page, and the page runs in a window on your desktop. There
 is no app list in the source code. You type a name, and the app appears.
 
-Inspired by the vibeOS idea shown by Steve Sanderson at BUILD 2026.
+Inspired by the vibeOS idea shown by Steve Sanderson at
+[BUILD 2026](https://www.youtube.com/watch?v=7NfyZhV1dKM).
 
 > **Heads-up:** every new app and every "smart" click is an API call to a
 > language model. It costs tokens, and the result can be surprising. That is the
