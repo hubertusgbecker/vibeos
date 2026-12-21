@@ -218,10 +218,11 @@ not established, so creation may open chats. Leave that setting unchanged.
 **Dry run and authorization.** The session installer at
 `/Users/HUB6ST6/.copilot/session-state/c8a08ef4-6e09-4a7e-bc09-5c8bc32419bd/files/syspilot_installer.py`
 has SHA-256
-`a7d8b02440a4511e86a8c1bdbe4e0e1af763899d02c94e51b1643d5a7d4572e4`.
-Its same-path dry run reported the inventory above, no differing destinations,
-and the proposed ignore integration; six focused tests passed. Recheck the
-installer digest, source blobs and destination state before applying it.
+`0359b319344df3a02451543fbe8f3c8e793d12f850ffe92ff6b55fa82e8c7e9d`.
+Its revised same-path dry run reported the installed files as retained and
+`docs/constraints.txt` as a new file, with no differing destinations; six
+focused tests passed. Recheck the installer digest, source blobs and destination
+state before applying it.
 The User's plan check authorizes the listed filesystem changes, environment
 provisioning, Actor and resource creation, verification commits, local merge,
 Crew1 sync and Project Manager handoff.
