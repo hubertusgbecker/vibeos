@@ -1,0 +1,19 @@
+name: Branch policy
+
+on:
+  pull_request:
+    branches: [main]
+
+jobs:
+  only-from-development:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Allow pull requests into main only from development
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          if [ "$HEAD_REPO" != "$GITHUB_REPOSITORY" ] || [ "$HEAD_REF" != "development" ]; then
+            echo "Pull requests into main must come from the development branch of this repository."
+            exit 1
+          fi

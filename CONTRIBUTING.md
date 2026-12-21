@@ -8,6 +8,13 @@ Thanks for your interest in VibeOS. Small, focused pull requests are easiest to 
 2. Copy `.env.example` to `.env` and add your API key. The file is git-ignored.
 3. Open `VibeOS.xcodeproj` and use the `VibeOS` scheme.
 
+## Branches
+
+- `main` is the default branch and holds released work only.
+- `development` is where new work is collected.
+- Nothing is pushed to either branch directly. Work on a feature branch, open a pull request into `development`, and let the CI pass.
+- Only `development` is merged into `main`, also by pull request. The `Branch policy` check rejects any other pull request into `main`.
+
 ## Before you open a pull request
 
 - Run the tests: **Product → Test** in Xcode, or
