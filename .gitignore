@@ -1,4 +1,14 @@
 .env
 .build/
 .DS_Store
+
+# Xcode user data and build output
 xcuserdata/
+*.xcuserstate
+DerivedData/
+build/
+*.xcresult
+
+# Local Jarvis actor setup (not part of the app)
+.github/instructions/
+.github/skills/

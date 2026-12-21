@@ -1,1 +1,158 @@
-# vibeos
+# VibeOS
+
+**A desktop where nothing is installed and everything works anyway.**
+
+VibeOS is a native macOS app that shows you a retro, Windows 95 style desktop.
+The desktop is real code. The programs on it are not: when you open Notepad,
+Minesweeper or an app you just made up, a Claude model writes that app on the
+spot as a single HTML page, and the page runs in a window on your desktop. There
+is no app list in the source code. You type a name, and the app appears.
+
+Inspired by the vibeOS idea shown by Steve Sanderson at
+[BUILD 2026](https://www.youtube.com/watch?v=7NfyZhV1dKM).
+
+> **Heads-up:** every new app and every "smart" click is an API call to a
+> language model. It costs tokens, and the result can be surprising. That is the
+> point, but keep it in mind for your bill.
+
+## What you get
+
+- **A local shell.** Desktop icons, taskbar, Start menu, window frames, clock and
+  balloon notifications are plain HTML, CSS and JavaScript in
+  [`shell.html`](VibeOS/shell.html). They react instantly and cost nothing.
+- **Apps on demand.** Choose **Start → Run…** (or **Find…**), type any app name
+  and watch it stream in. Calculators calculate, games play, notepads save.
+- **Apps that stay.** Every generated app is cached on disk, so it opens
+  instantly the next time, also after a restart.
+- **Common apps in advance.** At start the shell quietly prepares Notepad,
+  Calculator, Paint, Minesweeper, Solitaire and WordPad in the background.
+- **A shared file system.** Apps read and write the same persistent files, so a
+  note saved in one app can be opened in another. Files in `/Desktop/` show up
+  as desktop icons.
+- **Apps that talk to each other and to the OS.** They can open other apps, add
+  desktop icons, show notifications, export files to your Mac, use the camera
+  and ask the model questions at run time.
+- **Generative music.** Apps can play deterministic, generated music and read
+  its levels to draw a visualizer, so no app has to ship its own audio code.
+- **Screenshots.** Press `Cmd+Shift+3` to save the desktop as a PNG.
+
+## How it works
+
+```
+open app ─▶ shell sends the app name to the model
+         ─▶ model streams back ONE self-contained HTML document
+         ─▶ shell mounts it in a sandboxed iframe and injects the `vibe` API
+         ─▶ the app runs locally, so most clicks cost nothing
+         ─▶ elements with an id (R1, R2, …) can report events to the model,
+            which answers with small patches or a new document
+```
+
+A few design choices are worth knowing:
+
+- **Small updates, not full re-renders.** For an event, the model usually
+  answers with `<vibe-patch select="#R7">…</vibe-patch>` blocks. The shell swaps
+  only that part of the page, so the app keeps running and few tokens are used.
+- **Isolated apps.** Each app lives in an iframe with `sandbox="allow-scripts"`.
+  It has no network, no cookies and no `localStorage`. Anything an app wants to
+  keep goes through `vibe.fs`.
+- **Live preview.** While an app streams in, a second script-free iframe shows
+  the page as it grows.
+- **A thin native layer.** The Swift side hosts a `WKWebView`, streams requests
+  to the Anthropic API, retries when the API is rate limited, and stores data on
+  disk. All rules for the model live in one place:
+  [`SystemPrompt.swift`](VibeOS/SystemPrompt.swift).
+
+## Requirements
+
+- macOS 13 or newer
+- Xcode (the project uses Swift 5 and SwiftUI)
+- An Anthropic API key from <https://console.anthropic.com>, or an
+  Anthropic-compatible gateway such as LiteLLM
+
+## Get started
+
+```sh
+git clone https://github.com/hubertusgbecker/vibeos.git
+cd vibeos
+cp .env.example .env      # then put your key into .env
+open VibeOS.xcodeproj     # choose the VibeOS scheme and press Run
+```
+
+You can also skip the `.env` file. If no key is found, the app asks for one at
+the first start and keeps it in its preferences. Use **VibeOS → Reset API Key…**
+to change it later.
+
+## Tests
+
+The unit tests need [Node.js](https://nodejs.org) on your `PATH`. The client
+tests start a small fake of the Anthropic API from
+[`VibeOSTests/Mocks/anthropic-mock.mjs`](VibeOSTests/Mocks/anthropic-mock.mjs), so they run
+offline and cost nothing. Run them in Xcode with the `VibeOS` scheme
+(**Product → Test**), or from the terminal:
+
+```sh
+xcodebuild test -project VibeOS.xcodeproj -scheme VibeOS -destination 'platform=macOS'
+```
+
+## Configuration
+
+Settings come from real environment variables first, then from a `.env` file.
+Nothing is fixed at build time. The app is not sandboxed and takes the first
+`.env` it can read from these places:
+
+1. the file named by `VIBEOS_ENV_FILE` (then no other place is searched)
+2. the working directory
+3. the folder that contains `VibeOS.app`
+4. `~/Library/Application Support/VibeOS/.env`
+
+When you run from Xcode, the shared `VibeOS` scheme sets `VIBEOS_ENV_FILE` to
+the `.env` in the project folder. Never commit your real `.env`; it is git-ignored.
+
+| Variable | Purpose | Default |
+| --- | --- | --- |
+| `VIBEOS_API_KEY` (or `ANTHROPIC_API_KEY`) | API key | asks at first start |
+| `VIBEOS_BASE_URL` | API host. A trailing `/v1` is fine. | `https://api.anthropic.com` |
+| `VIBEOS_MODEL` | Model used for all apps | `claude-haiku-4-5-20251001` |
+| `VIBEOS_SYSTEM_IN_USER` | Put the rules in the first user message, for gateways that drop the `system` field | off |
+| `VIBEOS_CONCURRENCY` | Parallel generations, from 1 to 4 | `2` |
+| `VIBEOS_PREFETCH` | `0`, `false` or `off` disables background preparation | on |
+| `VIBEOS_PREFETCH_APPS` | Comma separated list that replaces the default apps | built-in list |
+| `VIBEOS_AUTOOPEN` | App to open right after start | none |
+| `VIBEOS_DATA_DIR` | Where cache, files and preferences are stored | `~/Library/Application Support/VibeOS` |
+| `VIBEOS_ENV_FILE` | Use exactly this `.env` file | search order above |
+
+Tip: the default model is the fast and cheap one. For richer apps, try a larger
+model, for example `VIBEOS_MODEL=claude-sonnet-4-6`.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+
+## Using VibeOS
+
+- **Open an app:** Start → Programs, Start → Run…, or a desktop icon.
+- **Reset the app cache:** delete the `cache` folder inside the data directory.
+- **Restart the desktop:** Start → Restart, or `Shift+Cmd+R`.
+- **Take a screenshot:** `Cmd+Shift+3`, then choose where to save the PNG.
+- **Camera apps:** macOS asks for permission the first time.
+
+## Where your data lives
+
+Everything stays on your Mac, in `~/Library/Application Support/VibeOS`
+(or `VIBEOS_DATA_DIR`): generated apps in `cache/`, your files in `fs_*.json`
+and desktop settings in `prefs.json`. The only data that leaves your machine is
+what is sent to the model API you configured.
+
+## Project layout
+
+| Path | Contents |
+| --- | --- |
+| [`VibeOS/`](VibeOS) | The app: SwiftUI entry point, `WKWebView` host, API client, `.env` loader, storage |
+| [`VibeOS/shell.html`](VibeOS/shell.html) | The whole desktop shell and the `vibe` API for apps |
+| [`VibeOSTests/`](VibeOSTests) | Unit tests for the client, `.env` parsing and storage |
+| [`VibeOSTests/Mocks/`](VibeOSTests/Mocks) | Fake Anthropic API used by the client tests |
+| [`.github/workflows/`](.github/workflows) | CI: build and test on every push and pull request |
+
+## License
+
+Released under the [MIT License](LICENSE). Copyright (C) 2026 Dr. Hubertus Becker.

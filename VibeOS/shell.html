@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>VibeOS</title>
+<style>
+:root{--face:#c0c0c0;--hi:#fff;--lo:#808080;--dk:#000;--teal:#008080;--navy:#000080}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",Arial,sans-serif}
+#desktop{position:absolute;inset:0 0 28px 0;background:var(--teal)}
+.raised{background:var(--face);border:2px solid;border-color:var(--hi) var(--dk) var(--dk) var(--hi);box-shadow:inset -1px -1px var(--lo)}
+.sunken{border:2px solid;border-color:var(--lo) var(--hi) var(--hi) var(--lo)}
+#taskbar{position:absolute;left:0;right:0;bottom:0;height:28px;display:flex;align-items:center;gap:4px;padding:2px 4px}
+#start{font:bold 11px Tahoma,sans-serif;padding:2px 8px;height:22px;cursor:default}
+#tasks{flex:1;display:flex;gap:2px;overflow:hidden}
+.task{font:11px Tahoma,sans-serif;min-width:90px;max-width:160px;height:22px;padding:2px 6px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:default}
+.task.active{border-color:var(--dk) var(--hi) var(--hi) var(--dk);background:#e0e0e0;font-weight:bold}
+#clock{padding:2px 8px;height:22px}
+#startmenu{position:absolute;left:2px;bottom:28px;width:200px;padding:6px}
+.hidden{display:none}
+#startmenu label{display:block;margin-bottom:4px}
+#startmenu input{width:100%;font:inherit;padding:2px}
+#programs{background:#fff;max-height:140px;overflow:auto;margin-top:2px}
+#programs div{padding:2px 4px}
+#programs div:hover{background:var(--navy);color:#fff}
+#startmenu button{margin-top:4px;font:inherit;padding:2px 10px}
+.win{position:absolute;display:flex;flex-direction:column;padding:2px;min-width:200px;min-height:120px}
+.win.max{inset:0 !important;width:auto !important;height:auto !important}
+.win.min{display:none}
+.titlebar{display:flex;align-items:center;gap:2px;padding:2px 3px;background:var(--lo);color:#c0c0c0;font-weight:bold;cursor:default;user-select:none}
+.win.active .titlebar{background:linear-gradient(90deg,var(--navy),#1084d0);color:#fff}
+.title{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.tbtn{width:16px;height:14px;line-height:10px;padding:0;font:bold 9px sans-serif;text-align:center;cursor:default;color:#000}
+.grip{position:absolute;right:0;bottom:0;width:12px;height:12px;cursor:nwse-resize}
+.win.max .grip{display:none}
+.body{position:relative;flex:1;margin-top:2px;background:#fff}
+.body iframe{width:100%;height:100%;border:0;background:#fff}
+.status{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:var(--face);padding:12px;text-align:center}
+.win.failed .status{color:#a00}
+.dicon{position:absolute;width:72px;text-align:center;color:#fff;cursor:default;user-select:none}
+.dicon .g{font-size:28px;line-height:34px}
+.dicon.sel span{background:var(--navy)}
+#balloon{position:absolute;right:6px;bottom:32px;width:220px;padding:6px;background:#ffffe1;border:1px solid #000;z-index:99999}
+#balloon b{display:block}
+</style></head>
+<body>
+<div id="desktop"></div>
+<div id="balloon" class="hidden"></div>
+<div id="startmenu" class="raised hidden">
+  <button id="mi-programs" class="raised">Programs</button>
+  <div id="programs" class="sunken hidden"></div>
+  <button id="mi-find" class="raised">Find...</button>
+  <button id="mi-run" class="raised">Run...</button>
+  <label id="runlabel" for="runname">Run:</label>
+  <input id="runname" class="sunken" autocomplete="off">
+  <button id="runbtn" class="raised">Open</button>
+  <button id="restart" class="raised">Restart</button>
+</div>
+<div id="taskbar" class="raised">
+  <button id="start" class="raised">Start</button>
+  <div id="tasks"></div>
+  <div id="clock" class="sunken"></div>
+</div>
+<script>
+(function () {
+  "use strict";
+  var CACHE_V = 12;
+  var state = { wins: {}, seq: 0, fs: [], prefs: {}, ai: {}, aiSeq: 0, cache: {}, cacheReady: false, queue: [], z: 10 };
+
+  function post(m) { try { window.webkit.messageHandlers.bridge.postMessage(JSON.stringify(m)); } catch (e) {} }
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function lastIsUser(w) { return w.history.length && w.history[w.history.length - 1].role === "user"; }
+
+  /* ---------- clock ---------- */
+  function tick() { var d = new Date(); $("clock").textContent = ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2); }
+  tick(); setInterval(tick, 1000);
+
+  /* ---------- document cleanup ---------- */
+  // A model may write a sentence before a code fence. Take the text inside the first fence.
+  function strip(s) {
+    s = String(s || "");
+    var m = /```[a-z]*[ \t]*\n?([\s\S]*?)(\n?```|$)/i.exec(s);
+    return m ? m[1] : s;
+  }
+  function stripDoc(s) {
+    s = strip(s);
+    var i = s.search(/<!DOCTYPE|<html[\s>]|<vibe-patch|<head[\s>]|<body[\s>]|<style[\s>]|<div[\s>]|<main[\s>]|<section[\s>]/i);
+    if (i > 0) s = s.slice(i);
+    return s;
+  }
+  function parsePatches(s) {
+    var out = [], re = /<vibe-patch\s+select="([^"]*)"\s*>([\s\S]*?)<\/vibe-patch>/g, m;
+    while ((m = re.exec(s))) out.push({ select: m[1], html: m[2] });
+    return out.length ? out : null;
+  }
+  // An update may replace the app only with a full document. A code snippet must never do it.
+  function isFullDoc(s) { return /^\s*(<!DOCTYPE|<html[\s>])/i.test(s); }
+  function isDoc(s) { return /^\s*(<!DOCTYPE|<html[\s>]|<head[\s>]|<body[\s>]|<style[\s>]|<div[\s>]|<main[\s>]|<section[\s>])/i.test(s); }
+
+  /* ---------- streaming preview: a second iframe with sandbox="" (no scripts at all) ---------- */
+  function previewHtml(buf) {
+    return stripDoc(buf).replace(/<script[\s\S]*?(<\/script>|$)/gi, "");
+  }
+  function showPreview(w) {
+    if (w.mode !== "create" || w.iframe) return;
+    if (!w.pv) {
+      w.pv = document.createElement("iframe");
+      w.pv.className = "pv"; w.pv.setAttribute("sandbox", "");
+      w.pv.style.cssText = "position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff";
+      w.body.appendChild(w.pv);
+    }
+    if (w.pvTimer) return;
+    w.pvTimer = setTimeout(function () { w.pvTimer = null; if (w.pv) w.pv.srcdoc = previewHtml(w.buf); }, 80);
+  }
+  function dropPreview(w) { if (w.pvTimer) { clearTimeout(w.pvTimer); w.pvTimer = null; } if (w.pv) { w.pv.remove(); w.pv = null; } }
+
+  /* ---------- vibe.music: deterministic generative music engine (injected into every app) ---------- */
+  function vibeMusicEngine() {
+    var ctx = null, master = null, analyser = null, delaySend = null, delayNode = null, wetGain = null, noiseBuf = null;
+    var st = { playing: false, timer: null, next: 0, step: 0, song: null, vol: 0.6 };
+
+    function hash(s) {
+      var h = 2166136261; s = String(s);
+      for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+      return h >>> 0;
+    }
+    function rng(seed) {
+      var a = seed >>> 0;
+      return function () {
+        a |= 0; a = a + 0x6D2B79F5 | 0;
+        var t = Math.imul(a ^ a >>> 15, 1 | a);
+        t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+        return ((t ^ t >>> 14) >>> 0) / 4294967296;
+      };
+    }
+    function midi(n) { return 440 * Math.pow(2, (n - 69) / 12); }
+
+    var GENRES = {
+      pop:    { bpm: [98, 118], swing: 0, minorP: .35, bass: 'sawtooth', lead: 'square', pad: 'sawtooth', padStyle: 'pad',
+                chordInst: 'ep', bassInst: 'osc', leadInst: 'osc', vocal: 'choir',
+                kick: 'x.......x..x....', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.', bassPat: 'x.x.x.x.x.x.x.x.',
+                prog: [[0,4,5,3],[5,3,0,4],[0,5,1,4],[3,4,0,0]] },
+      rock:   { bpm: [120, 142], swing: 0, minorP: .4, bass: 'square', lead: 'sawtooth', pad: 'sawtooth', padStyle: 'stab',
+                chordInst: 'pluck', bassInst: 'pluck', leadInst: 'pluck', vocal: 'none',
+                kick: 'x.......x.x.....', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.', bassPat: 'x.x.x.x.x.x.x.x.',
+                prog: [[0,3,4,4],[0,5,3,4]] },
+      lofi:   { bpm: [72, 86], swing: .13, minorP: .7, bass: 'triangle', lead: 'triangle', pad: 'triangle', padStyle: 'pad',
+                chordInst: 'ep', bassInst: 'pluck', leadInst: 'ep', vocal: 'none', seventh: true, hatVol: .1,
+                kick: 'x......x..x.....', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.', bassPat: 'x.......x.......',
+                prog: [[1,4,0,5],[0,3,1,4],[5,1,3,4]] },
+      hiphop: { bpm: [80, 94], swing: .08, minorP: .75, bass: 'sine', lead: 'square', pad: 'triangle', padStyle: 'pad',
+                chordInst: 'ep', bassInst: '808', leadInst: 'pluck', vocal: 'none', seventh: true, hatVol: .07,
+                kick: 'x.....x...x.....', snare: '....x.......x...', hat: 'xxxxxxxxxxxxxxxx', bassPat: 'x....x....x..x..',
+                prog: [[0,5,3,4],[0,0,5,5]] },
+      edm:    { bpm: [122, 128], swing: 0, minorP: .6, bass: 'sawtooth', lead: 'sawtooth', pad: 'sawtooth', padStyle: 'arp',
+                chordInst: 'saw', bassInst: 'osc', leadInst: 'osc', vocal: 'choir',
+                kick: 'x...x...x...x...', snare: '....x.......x...', hat: '..o...o...o...o.', bassPat: '..x...x...x...x.',
+                prog: [[5,3,0,4],[0,5,3,4]] },
+      ambient:{ bpm: [62, 70], swing: 0, minorP: .5, bass: 'sine', lead: 'sine', pad: 'triangle', padStyle: 'pad',
+                chordInst: 'voice', bassInst: 'osc', leadInst: 'voice', vocal: 'choir', seventh: true, drums: false,
+                kick: '................', snare: '................', hat: '................', bassPat: 'x...............',
+                prog: [[0,3,5,4],[0,1,5,3]] }
+    };
+
+    function pickGenre(meta) {
+      var s = ((meta.genre || '') + ' ' + (meta.mood || '') + ' ' + (meta.title || '') + ' ' + (meta.artist || '')).toLowerCase();
+      if (/lo-?fi|chill|study|cozy|jazz|rain|cafe/.test(s)) return 'lofi';
+      if (/hip ?hop|rap|trap|beats/.test(s)) return 'hiphop';
+      if (/edm|house|techno|club|dance|electro|rave|synthwave|retro|disco/.test(s)) return 'edm';
+      if (/rock|metal|punk|indie|grunge|guitar/.test(s)) return 'rock';
+      if (/ambient|sleep|space|drone|meditat|calm|piano/.test(s)) return 'ambient';
+      return 'pop';
+    }
+
+    function ensure() {
+      if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
+      var AC = window.AudioContext || window.webkitAudioContext;
+      ctx = new AC();
+      master = ctx.createGain(); master.gain.value = st.vol * 0.5;
+      var comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -20; comp.knee.value = 18; comp.ratio.value = 5;
+      analyser = ctx.createAnalyser(); analyser.fftSize = 256; analyser.smoothingTimeConstant = 0.75;
+      delayNode = ctx.createDelay(1);
+      var fb = ctx.createGain(), wet = ctx.createGain();
+      delayNode.delayTime.value = 0.27; fb.gain.value = 0.3; wet.gain.value = 0.2;
+      delaySend = ctx.createGain(); wetGain = wet; wet.gain.value = 0.2 * st.vol / 0.6;
+      delaySend.connect(delayNode); delayNode.connect(fb); fb.connect(delayNode); delayNode.connect(wet);
+      master.connect(comp); wet.connect(comp); comp.connect(analyser); analyser.connect(ctx.destination);
+      noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+      var d = noiseBuf.getChannelData(0);
+      for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+
+    function noise(t, dur, vol, type, freq, q) {
+      var src = ctx.createBufferSource(); src.buffer = noiseBuf;
+      var f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q || 1;
+      var g = ctx.createGain();
+      g.gain.setValueAtTime(vol, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      src.connect(f); f.connect(g); g.connect(master);
+      src.start(t); src.stop(t + dur + 0.02);
+    }
+    function kick(t, v) {
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(150, t);
+      o.frequency.exponentialRampToValueAtTime(42, t + 0.12);
+      g.gain.setValueAtTime(v, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+      o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.3);
+    }
+    function snare(t, v) {
+      noise(t, 0.16, v, 'bandpass', 1800, 0.8);
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'triangle'; o.frequency.value = 190;
+      g.gain.setValueAtTime(v * 0.5, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+      o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.1);
+    }
+    function hat(t, v, open) { noise(t, open ? 0.22 : 0.05, v, 'highpass', 7500, 1); }
+
+    function tone(t, n, dur, vol, type, cutoff, att, send) {
+      var o = ctx.createOscillator(); o.type = type; o.frequency.value = midi(n);
+      var o2 = ctx.createOscillator(); o2.type = type; o2.frequency.value = midi(n); o2.detune.value = 8;
+      var f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = cutoff;
+      var g = ctx.createGain();
+      att = att || 0.012;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(vol, t + att);
+      g.gain.setValueAtTime(vol, Math.max(t + att, t + dur * 0.6));
+      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      o.connect(f); o2.connect(f); f.connect(g); g.connect(master);
+      if (send) { var sg = ctx.createGain(); sg.gain.value = send; g.connect(sg); sg.connect(delaySend); }
+      o.start(t); o.stop(t + dur + 0.05);
+      o2.start(t); o2.stop(t + dur + 0.05);
+    }
+
+    /* --- real-ish instruments --- */
+    function pluckBuf(freq, dur, damp) { // Karplus-Strong plucked string
+      var sr = ctx.sampleRate, len = Math.max(64, Math.floor(sr * dur));
+      var N = Math.max(2, Math.floor(sr / freq));
+      var buf = ctx.createBuffer(1, len, sr), d = buf.getChannelData(0);
+      var dl = new Float32Array(N), i;
+      for (i = 0; i < N; i++) dl[i] = Math.random() * 2 - 1;
+      var idx = 0;
+      for (i = 0; i < len; i++) {
+        d[i] = dl[idx];
+        dl[idx] = (dl[idx] + dl[(idx + 1) % N]) * 0.5 * damp;
+        idx = (idx + 1) % N;
+      }
+      return buf;
+    }
+    function pluck(t, n, dur, vol, damp, cutoff) {
+      var src = ctx.createBufferSource();
+      src.buffer = pluckBuf(midi(n), dur, damp || 0.996);
+      var f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = cutoff || 4500;
+      var g = ctx.createGain(); g.gain.value = vol;
+      src.connect(f); f.connect(g); g.connect(master);
+      src.start(t);
+    }
+    function ep(t, n, dur, vol) { // FM electric piano (DX7-ish: decaying mod index + tine)
+      var f0 = midi(n);
+      var car = ctx.createOscillator(); car.type = 'sine'; car.frequency.value = f0;
+      var mod = ctx.createOscillator(); mod.type = 'sine'; mod.frequency.value = f0;
+      var mg = ctx.createGain();
+      mg.gain.setValueAtTime(f0 * 1.5, t);
+      mg.gain.exponentialRampToValueAtTime(f0 * 0.01, t + Math.min(1.2, dur));
+      mod.connect(mg); mg.connect(car.frequency);
+      var tine = ctx.createOscillator(); tine.type = 'sine'; tine.frequency.value = f0 * 4;
+      var tg = ctx.createGain();
+      tg.gain.setValueAtTime(vol * 0.4, t);
+      tg.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+      var g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(vol, t + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      car.connect(g); tine.connect(tg); tg.connect(g); g.connect(master);
+      var sg = ctx.createGain(); sg.gain.value = 0.25; g.connect(sg); sg.connect(delaySend);
+      [car, mod, tine].forEach(function (o) { o.start(t); o.stop(t + dur + 0.05); });
+    }
+    function b808(t, n, dur, vol) { // sliding sine sub-bass
+      var f0 = midi(n);
+      var o = ctx.createOscillator(); o.type = 'sine';
+      o.frequency.setValueAtTime(f0 * 2.2, t);
+      o.frequency.exponentialRampToValueAtTime(f0, t + 0.06);
+      var g = ctx.createGain();
+      g.gain.setValueAtTime(vol, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      o.connect(g); g.connect(master);
+      o.start(t); o.stop(t + dur + 0.05);
+    }
+    function voice(t, n, dur, vol, vowel) { // formant-filtered "singing" voice
+      var o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = midi(n);
+      var lfo = ctx.createOscillator(); lfo.frequency.value = 5;
+      var lg = ctx.createGain(); lg.gain.value = 7;
+      lfo.connect(lg); lg.connect(o.detune);
+      var fmts = vowel === 'ooh' ? [330, 870, 2250] : [800, 1150, 2900];
+      var g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(vol, t + 0.09);
+      g.gain.setValueAtTime(vol, Math.max(t + 0.09, t + dur * 0.7));
+      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      fmts.forEach(function (fm, i) {
+        var bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = fm; bp.Q.value = 9;
+        var bg = ctx.createGain(); bg.gain.value = [1, 0.5, 0.25][i];
+        o.connect(bp); bp.connect(bg); bg.connect(g);
+      });
+      g.connect(master);
+      var sg = ctx.createGain(); sg.gain.value = 0.5; g.connect(sg); sg.connect(delaySend);
+      o.start(t); o.stop(t + dur + 0.1);
+      lfo.start(t); lfo.stop(t + dur + 0.1);
+    }
+    function speakAt(t, line) { // spoken/rap vocals via the system speech synthesizer
+      if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
+      var delayMs = Math.max(0, (t - ctx.currentTime) * 1000);
+      setTimeout(function () {
+        if (!st.playing) return;
+        try {
+          var u = new window.SpeechSynthesisUtterance(String(line));
+          u.rate = Math.min(1.6, Math.max(0.75, st.song.bpm / 92));
+          u.pitch = st.song.minor ? 0.85 : 1.1;
+          u.volume = Math.min(1, st.vol * 1.3);
+          window.speechSynthesis.speak(u);
+        } catch (e) {}
+        if (window.vibe.music.onLyric) { try { window.vibe.music.onLyric(String(line)); } catch (e) {} }
+      }, delayMs);
+    }
+
+    function makeMotif(R) {
+      var rhythms = [[0,2,4,6,8,10,12,14],[0,3,6,8,11,14],[0,4,6,8,12,14],[0,2,6,10,12],[2,4,8,10,14]];
+      var hits = rhythms[Math.floor(R() * rhythms.length)];
+      var m = {}, deg = Math.floor(R() * 7);
+      for (var i = 0; i < hits.length; i++) {
+        if (R() < 0.18 && i > 0) continue;
+        deg = Math.max(0, Math.min(13, deg + [-2,-1,-1,0,1,1,2,3][Math.floor(R() * 8)]));
+        m[hits[i]] = deg;
+      }
+      return m;
+    }
+
+    function buildSong(meta) {
+      var seed = hash((meta.title || '') + '|' + (meta.artist || '') + '|' + (meta.seed || ''));
+      var R = rng(seed);
+      var gName = GENRES[String(meta.genre || '').toLowerCase()] ? String(meta.genre).toLowerCase() : pickGenre(meta);
+      var g = GENRES[gName];
+      var minor = R() < g.minorP;
+      return {
+        g: g, genre: gName, minor: minor,
+        root: 38 + Math.floor(R() * 10),
+        scale: minor ? [0,2,3,5,7,8,10] : [0,2,4,5,7,9,11],
+        prog: g.prog[Math.floor(R() * g.prog.length)],
+        bpm: meta.tempo || meta.bpm || Math.round(g.bpm[0] + R() * (g.bpm[1] - g.bpm[0])),
+        motifA: makeMotif(R), motifB: makeMotif(R),
+        leadCut: 1800 + R() * 2200,
+        vocal: meta.vocal || (meta.lyrics && meta.lyrics.length ? 'rap' : (g.vocal || 'none')),
+        lyrics: (meta.lyrics && meta.lyrics.length) ? meta.lyrics.map(String) : null
+      };
+    }
+
+    function deg2midi(song, base, deg) {
+      return base + 12 * Math.floor(deg / 7) + song.scale[((deg % 7) + 7) % 7];
+    }
+    function chordNotes(song, cd) {
+      var b = song.root + 24;
+      var arr = [deg2midi(song, b, cd), deg2midi(song, b, cd + 2), deg2midi(song, b, cd + 4)];
+      if (song.g.seventh) arr.push(deg2midi(song, b, cd + 6));
+      return arr;
+    }
+
+    function scheduleStep(n, t, s16) {
+      var song = st.song, g = song.g;
+      var stepIn = n % 16, bar = Math.floor(n / 16), barIn8 = bar % 8;
+      var chordDeg = song.prog[bar % 4];
+      var sectionB = barIn8 >= 4;
+      function j(v) { return v * (0.82 + Math.random() * 0.3); }
+
+      if (g.drums !== false) {
+        if (g.kick[stepIn] === 'x') kick(t, j(0.9));
+        if (g.snare[stepIn] === 'x') snare(t, j(0.5));
+        var h = g.hat[stepIn];
+        if (h === 'x') hat(t, j(g.hatVol || 0.15) * (stepIn % 4 === 2 ? 1.2 : 0.8), false);
+        if (h === 'o') hat(t, j(0.17), true);
+        if ((barIn8 === 3 || barIn8 === 7) && stepIn >= 13) snare(t, j(0.3)); // fill
+      }
+      if (g.bassPat[stepIn] === 'x') {
+        var bn = deg2midi(song, song.root, chordDeg);
+        var sustained = g.bassPat.indexOf('x', 1) === -1;
+        var bdur = s16 * (sustained ? 14 : 1.8);
+        if (g.bassInst === 'pluck') pluck(t, bn, Math.max(0.4, bdur), j(0.5), 0.998, 2200);
+        else if (g.bassInst === '808') b808(t, bn, s16 * 6, j(0.5));
+        else tone(t, bn, bdur, j(0.3), g.bass, 700, 0.008, 0);
+      }
+      function playChord(dur, vol, att) {
+        chordNotes(song, chordDeg).forEach(function (nn, ci) {
+          if (g.chordInst === 'ep') ep(t, nn, dur, j(vol * 1.2));
+          else if (g.chordInst === 'pluck') pluck(t + ci * 0.014, nn, Math.max(0.5, dur), j(vol * 1.8), 0.997, 3800);
+          else if (g.chordInst === 'voice') voice(t, nn, dur, vol * 0.9, ci % 2 ? 'ooh' : 'aah');
+          else tone(t, nn, dur, vol, g.pad, 1100, att || 0.01, 0.25);
+        });
+      }
+      if (g.padStyle === 'arp') {
+        if (stepIn % 2 === 0) {
+          var ad = [0, 2, 4, 7][(stepIn / 2) % 4];
+          tone(t, deg2midi(song, song.root + 24, chordDeg + ad), s16 * 1.6, j(0.13), g.pad, 2600, 0.005, 0.5);
+        }
+      } else if (g.padStyle === 'stab') {
+        if (stepIn === 0 || stepIn === 10) playChord(s16 * 3, 0.09);
+      } else if (stepIn === 0) {
+        playChord(s16 * 15, 0.08, s16 * 4);
+      }
+      var motif = sectionB ? song.motifB : song.motifA;
+      var deg = motif[stepIn];
+      if (deg !== undefined && bar % 2 === 1) {
+        var mn = deg2midi(song, song.root + 36, deg);
+        var mv = j(sectionB ? 0.15 : 0.1);
+        if (g.leadInst === 'pluck') pluck(t, mn, 0.9, mv * 2.2, 0.996, 5200);
+        else if (g.leadInst === 'ep') ep(t, mn, s16 * 2.4, mv * 1.3);
+        else if (g.leadInst === 'voice') voice(t, mn, s16 * 4, mv * 0.8, 'ooh');
+        else tone(t, mn, s16 * 2.4, mv, g.lead, song.leadCut, 0.015, 0.6);
+      }
+      if (stepIn === 0) { // vocals
+        if (song.vocal === 'choir' && sectionB) {
+          voice(t, deg2midi(song, song.root + 36, chordDeg), s16 * 15, 0.06, bar % 2 ? 'aah' : 'ooh');
+        }
+        if (song.vocal === 'rap' && song.lyrics && bar % 2 === 0) {
+          speakAt(t, song.lyrics[st.line % song.lyrics.length]);
+          st.line++;
+        }
+      }
+    }
+
+    function tick() {
+      if (!st.playing || !ctx) return;
+      var s16 = 60 / st.song.bpm / 4, sw = st.song.g.swing || 0;
+      while (st.next < ctx.currentTime + 0.2) {
+        scheduleStep(st.step, st.next, s16);
+        st.next += s16 * (st.step % 2 === 0 ? 1 + sw : 1 - sw);
+        st.step++;
+      }
+    }
+
+    window.vibe = window.vibe || {};
+    function act() { window.__vibeAct = Date.now(); } // audio counts as button activity
+    window.vibe.music = {
+      play: function (meta) {
+        act();
+        ensure();
+        if (window.speechSynthesis) { try { window.speechSynthesis.cancel(); } catch (e) {} }
+        st.song = buildSong(meta || {});
+        delayNode.delayTime.value = 60 / st.song.bpm * 0.75;
+        st.step = 0;
+        st.line = 0;
+        st.next = ctx.currentTime + 0.08;
+        st.playing = true;
+        master.gain.setTargetAtTime(st.vol * 0.5, ctx.currentTime, 0.03);
+        if (!st.timer) st.timer = setInterval(tick, 25);
+        return { bpm: st.song.bpm, genre: st.song.genre, key: st.song.minor ? 'minor' : 'major' };
+      },
+      pause: function () {
+        act();
+        if (ctx) ctx.suspend();
+        if (window.speechSynthesis) { try { window.speechSynthesis.pause(); } catch (e) {} }
+      },
+      resume: function () {
+        act();
+        if (ctx) ctx.resume();
+        if (window.speechSynthesis) { try { window.speechSynthesis.resume(); } catch (e) {} }
+      },
+      stop: function () {
+        act();
+        st.playing = false;
+        if (master && ctx) master.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.05);
+        if (window.speechSynthesis) { try { window.speechSynthesis.cancel(); } catch (e) {} }
+      },
+      onLyric: null,
+      setVolume: function (v) {
+        act();
+        st.vol = Math.max(0, Math.min(1, +v || 0));
+        if (master && ctx && st.playing) master.gain.setTargetAtTime(st.vol * 0.5, ctx.currentTime, 0.03);
+        if (wetGain && ctx && st.playing) wetGain.gain.setTargetAtTime(0.2 * st.vol / 0.6, ctx.currentTime, 0.03);
+      },
+      isPlaying: function () { return !!(st.playing && ctx && ctx.state === 'running'); },
+      getLevels: function () {
+        if (!analyser) return [];
+        var d = new Uint8Array(analyser.frequencyBinCount);
+        analyser.getByteFrequencyData(d);
+        var out = [], band = Math.floor(d.length / 16);
+        for (var i = 0; i < 16; i++) {
+          var s = 0;
+          for (var k = 0; k < band; k++) s += d[i * band + k];
+          out.push(s / band / 255);
+        }
+        return out;
+      }
+    };
+  }
+  var ENGINE = "<script>(" + vibeMusicEngine.toString() + ")();<\/script>";
+
+  /* ---------- bridge script injected into every generated app ---------- */
+  var BRIDGE = "<script>(function(){" +
+    "function send(t){parent.postMessage({vibe:'event',text:t},'*');}" +
+    "function pm(o){parent.postMessage(o,'*');}" +
+    "document.addEventListener('click',function(e){var t=e.target&&e.target.closest?e.target.closest('[id]'):null;" +
+    "if(t)send('user clicked element '+t.id);" +
+    "else if(e.target&&e.target.closest&&e.target.closest('button,a,[onclick],[data-vibe]'))console.warn('clickable element has no id');},true);" +
+    "document.addEventListener('keydown',function(e){if(e.key!=='Enter')return;var t=e.target&&e.target.closest?e.target.closest('[data-vibe-enter]'):null;" +
+    "if(t&&t.id)send('user pressed Enter in element '+t.id);},true);" +
+    "document.addEventListener('change',function(e){var t=e.target;if(!t||!t.id||t.value==null)return;" +
+    "send('user typed \"'+String(t.value).slice(0,200)+'\" in element '+t.id);},true);" +
+    "var aiq={},ain=0;" +
+    "window.addEventListener('message',function(e){var d=e.data;if(!d)return;" +
+    "if(d.vibe==='patch'){d.patches.forEach(function(p){var n=document.querySelector(p.select);if(n)n.innerHTML=p.html;});}" +
+    "if(d.vibe==='fs-sync'){window.__vibeFS=d.files||[];window.dispatchEvent(new CustomEvent('vibe-fs',{detail:window.__vibeFS}));}" +
+    "if(d.vibe==='ai-result'){var q=aiq[d.reqId];if(q){delete aiq[d.reqId];d.error?q.rej(new Error(d.error)):q.res(d.text);}}});" +
+    "window.vibe={event:function(a){send(String(a).slice(0,400));}," +
+    "open:function(app){pm({vibe:'open',app:String(app)});}," +
+    "install:function(app,icon){pm({vibe:'install',app:String(app),icon:String(icon||'*')});}," +
+    "notify:function(title,body){pm({vibe:'notify',title:String(title||'').slice(0,80),body:String(body||'').slice(0,200)});}," +
+    "exportFile:function(path){pm({vibe:'export',path:String(path)});}};" +
+    "window.vibe.fs={list:function(dir){return window.__vibeFS.filter(function(f){return !dir||f.path.indexOf(dir)===0;})" +
+    ".map(function(f){return{path:f.path,name:f.path.split('/').pop(),type:f.type||'text',modified:f.modified,size:(f.content||'').length};});}," +
+    "read:function(path){var f=window.__vibeFS.find(function(x){return x.path===path;});return f?f.content:null;}," +
+    "write:function(path,content,type){path=String(path).slice(0,200);content=String(content).slice(0,200000);" +
+    "var f=window.__vibeFS.find(function(x){return x.path===path;});" +
+    "if(f){f.content=content;f.modified=Date.now();if(type)f.type=type;}else window.__vibeFS.push({path:path,content:content,type:type||'text',modified:Date.now()});" +
+    "pm({vibe:'fs-write',path:path,content:content,type:type||'text'});}," +
+    "remove:function(path){window.__vibeFS=window.__vibeFS.filter(function(x){return x.path!==path;});pm({vibe:'fs-delete',path:String(path)});}};" +
+    "window.vibe.ai={ask:function(prompt){return new Promise(function(res,rej){var id='ai'+(ain++);aiq[id]={res:res,rej:rej};" +
+    "pm({vibe:'ai',prompt:String(prompt).slice(0,4000),reqId:id});});}};" +
+    "window.vibe.camera={_s:null,start:function(v){return navigator.mediaDevices.getUserMedia({video:true}).then(function(s){" +
+    "window.vibe.camera._s=s;v.srcObject=s;v.muted=true;v.setAttribute('playsinline','');v.setAttribute('autoplay','');" +
+    "return Promise.resolve(v.play()).catch(function(){}).then(function(){return s;});});}," +
+    "snap:function(v){if(!v||!v.videoWidth)return null;var c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;" +
+    "c.getContext('2d').drawImage(v,0,0);return c.toDataURL('image/png');}," +
+    "stop:function(){var s=window.vibe.camera._s;if(s){s.getTracks().forEach(function(t){t.stop();});window.vibe.camera._s=null;}}};" +
+    "})();<\/script>";
+  var CSP = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data:; font-src data:; media-src data: blob:">';
+  function withBridge(doc) {
+    var snap = "<script>window.__vibeFS=" + JSON.stringify(state.fs).replace(/</g, "\\u003c") + ";<\/script>";
+    // The bridge goes into the head, so vibe.* exists before the app's own scripts run.
+    var inj = snap + BRIDGE + ENGINE;
+    // The sandboxed iframe has no storage. A model often uses localStorage anyway, and the first call then throws.
+    // This stand-in keeps the values in memory, so such an app still works while the window is open.
+    var head = CSP + inj + "<script>try{localStorage.getItem('x')}catch(e){var __m={};Object.defineProperty(window,'localStorage',{configurable:true,value:{getItem:function(k){return Object.prototype.hasOwnProperty.call(__m,k)?__m[k]:null},setItem:function(k,v){__m[k]=String(v)},removeItem:function(k){delete __m[k]},clear:function(){__m={}},key:function(i){return Object.keys(__m)[i]||null},get length(){return Object.keys(__m).length}}})}<\/script>";
+    if (/<head[^>]*>/i.test(doc)) doc = doc.replace(/<head[^>]*>/i, function (m) { return m + head; });
+    else if (/^\s*<!doctype[^>]*>/i.test(doc)) doc = doc.replace(/^\s*<!doctype[^>]*>/i, function (m) { return m + head; });
+    else doc = head + doc;
+    return doc;
+  }
+
+  /* ---------- windows ---------- */
+  function focusWin(w) {
+    Object.keys(state.wins).forEach(function (k) { state.wins[k].el.classList.remove("active"); state.wins[k].task.classList.remove("active"); });
+    w.el.classList.add("active"); w.task.classList.add("active"); w.el.style.zIndex = ++state.z; w.el.classList.remove("min");
+  }
+  function closeWin(w) { w.el.remove(); w.task.remove(); delete state.wins[w.id]; }
+  function createWin(name) {
+    var id = "w" + (++state.seq), n = Object.keys(state.wins).length;
+    var w = { id: id, app: name, history: [], buf: "", busy: false, mode: "create" };
+    w.el = el("div", "win raised"); w.el.id = "win-" + id;
+    w.el.style.left = (40 + n * 28) + "px"; w.el.style.top = (30 + n * 28) + "px"; w.el.style.width = "520px"; w.el.style.height = "380px";
+    var bar = el("div", "titlebar");
+    var bMin = el("button", "tbtn raised min-btn", "_"), bMax = el("button", "tbtn raised max-btn", "□"), bClose = el("button", "tbtn raised close-btn", "x");
+    bar.appendChild(el("div", "title", name)); bar.appendChild(bMin); bar.appendChild(bMax); bar.appendChild(bClose);
+    w.body = el("div", "body sunken"); w.status = el("div", "status", "Generating " + name + "...");
+    w.body.appendChild(w.status);
+    var grip = el("div", "grip");
+    w.el.appendChild(bar); w.el.appendChild(w.body); w.el.appendChild(grip);
+    function drag(ev, onMove) {
+      ev.preventDefault();
+      var sx = ev.clientX, sy = ev.clientY, ox = w.el.offsetLeft, oy = w.el.offsetTop, ow = w.el.offsetWidth, oh = w.el.offsetHeight;
+      w.body.style.pointerEvents = "none";
+      function mv(m) { onMove(m.clientX - sx, m.clientY - sy, ox, oy, ow, oh); }
+      function up() { w.body.style.pointerEvents = ""; document.removeEventListener("mousemove", mv); document.removeEventListener("mouseup", up); }
+      document.addEventListener("mousemove", mv); document.addEventListener("mouseup", up);
+    }
+    bar.addEventListener("mousedown", function (ev) {
+      if (ev.target !== bar && !ev.target.classList.contains("title")) return;
+      if (w.el.classList.contains("max")) return;
+      drag(ev, function (dx, dy, ox, oy) { w.el.style.left = (ox + dx) + "px"; w.el.style.top = Math.max(0, oy + dy) + "px"; });
+    });
+    grip.addEventListener("mousedown", function (ev) {
+      drag(ev, function (dx, dy, ox, oy, ow, oh) { w.el.style.width = (ow + dx) + "px"; w.el.style.height = (oh + dy) + "px"; });
+    });
+    $("desktop").appendChild(w.el);
+    w.task = el("button", "task raised task-btn", name); $("tasks").appendChild(w.task);
+    w.el.addEventListener("mousedown", function () { focusWin(w); });
+    w.task.addEventListener("click", function () {
+      if (w.el.classList.contains("min") || !w.el.classList.contains("active")) focusWin(w);
+      else { w.el.classList.add("min"); w.task.classList.remove("active"); }
+    });
+    bMin.addEventListener("click", function (e) { e.stopPropagation(); w.el.classList.add("min"); w.el.classList.remove("active"); w.task.classList.remove("active"); });
+    bMax.addEventListener("click", function (e) { e.stopPropagation(); w.el.classList.toggle("max"); });
+    bClose.addEventListener("click", function (e) { e.stopPropagation(); closeWin(w); });
+    state.wins[id] = w; focusWin(w);
+    return w;
+  }
+  function mount(w, doc) {
+    var f = document.createElement("iframe");
+    f.className = "app"; f.setAttribute("sandbox", "allow-scripts"); f.setAttribute("allow", "camera *; microphone *");
+    f.srcdoc = withBridge(doc);
+    w.pv = null; w.body.innerHTML = ""; w.body.appendChild(f); w.iframe = f; w.doc = doc;
+  }
+
+  /* ---------- open an app: one window, one session ---------- */
+  function start(w) {
+    var hit = state.cache[w.app];
+    if (hit && hit.v === CACHE_V && hit.doc) { w.history = hit.history || []; mount(w, hit.doc); return; }
+    // The app is being made in the background (prefetch): wait for that answer. No second request.
+    var job = preJobFor(w.app);
+    if (job) { job.win = w; w.mode = "create"; w.busy = true; w.buf = job.buf; if (w.buf) showPreview(w); return; }
+    // The app waits in the prefetch queue: the user comes first, so take it out of the queue.
+    var qi = state.preQueue.indexOf(w.app);
+    if (qi >= 0) state.preQueue.splice(qi, 1);
+    w.history = [{ role: "user", content: JSON.stringify({ task: "create-app", app: w.app }) }];
+    w.buf = ""; w.mode = "create"; w.busy = true;
+    post({ id: w.id, messages: w.history, max: 3500 });
+  }
+  function openApp(name) {
+    name = String(name || "").trim().slice(0, 60);
+    if (!name) return;
+    var ids = Object.keys(state.wins);
+    for (var i = 0; i < ids.length; i++) if (state.wins[ids[i]].app === name) { focusWin(state.wins[ids[i]]); return; }
+    var w = createWin(name);
+    if (!state.cacheReady) state.queue.push(w); else start(w);
+  }
+  function sendEvent(w, text) {
+    if (w.busy) return;
+    w.history.push({ role: "user", content: text });
+    w.buf = ""; w.mode = "update"; w.busy = true;
+    post({ id: w.id, messages: w.history, max: 3500 });
+  }
+  function save(w) { post({ control: "savecache", app: w.app, doc: w.doc || "", history: w.history, v: CACHE_V }); }
+
+  function fsPersist() { post({ control: "savefs", user: "user", fs: state.fs }); renderIcons(); }
+  function fsBroadcast(except) {
+    Object.keys(state.wins).forEach(function (k) {
+      var w = state.wins[k];
+      if (w !== except && w.iframe && w.iframe.contentWindow) w.iframe.contentWindow.postMessage({ vibe: "fs-sync", files: state.fs }, "*");
+    });
+  }
+  function notify(title, body) {
+    var b = $("balloon"); b.innerHTML = "";
+    var t = el("b", null, title); b.appendChild(t); b.appendChild(el("div", null, body));
+    b.classList.remove("hidden");
+    clearTimeout(state.balloonTimer); state.balloonTimer = setTimeout(function () { b.classList.add("hidden"); }, 5000);
+  }
+  window.addEventListener("message", function (e) {
+    var d = e.data; if (!d || !d.vibe) return;
+    var w = null, ids = Object.keys(state.wins);
+    for (var i = 0; i < ids.length; i++) { var c = state.wins[ids[i]]; if (c.iframe && c.iframe.contentWindow === e.source) { w = c; break; } }
+    if (!w) return;
+    if (d.vibe === "event") sendEvent(w, String(d.text).slice(0, 400));
+    else if (d.vibe === "open") openApp(String(d.app).slice(0, 60));
+    else if (d.vibe === "fs-write") {
+      var path = String(d.path).slice(0, 200), f = state.fs.filter(function (x) { return x.path === path; })[0];
+      if (f) { f.content = String(d.content).slice(0, 200000); f.modified = Date.now(); if (d.type) f.type = d.type; }
+      else state.fs.push({ path: path, content: String(d.content).slice(0, 200000), type: d.type || "text", modified: Date.now() });
+      fsPersist(); fsBroadcast(w);
+    }
+    else if (d.vibe === "fs-delete") { state.fs = state.fs.filter(function (x) { return x.path !== d.path; }); fsPersist(); fsBroadcast(w); }
+    else if (d.vibe === "notify") notify(String(d.title).slice(0, 80), String(d.body).slice(0, 200));
+    else if (d.vibe === "export") {
+      var xf = state.fs.filter(function (x) { return x.path === d.path; })[0];
+      if (xf) post({ control: "export", name: xf.path.split("/").pop(), content: xf.content || "" });
+    }
+    else if (d.vibe === "install") {
+      var nm = String(d.app).slice(0, 40), list = state.prefs.installed = state.prefs.installed || [];
+      if (!list.some(function (a) { return a.name === nm; })) { list.push({ name: nm, icon: String(d.icon || "*").slice(0, 8) }); savePrefs(); renderIcons(); }
+    }
+    else if (d.vibe === "ai") {
+      var id = "a" + (++state.aiSeq);
+      state.ai[id] = { win: w, reqId: d.reqId, buf: "" };
+      post({ id: id, messages: [{ role: "user", content: JSON.stringify({ task: "ai", app: w.app, prompt: String(d.prompt).slice(0, 4000) }) }], max: 1000 });
+    }
+  });
+
+  /* ---------- prefs and desktop icons ---------- */
+  function savePrefs() { post({ control: "saveprefs", prefs: state.prefs }); }
+  function renderIcons() {
+    var old = document.querySelectorAll(".dicon"); for (var i = 0; i < old.length; i++) old[i].remove();
+    var items = [];
+    (state.prefs.installed || []).forEach(function (a) { items.push({ key: "app:" + a.name, label: a.name, glyph: a.icon, open: function () { openApp(a.name); } }); });
+    state.fs.forEach(function (f) {
+      if (f.path.indexOf("/Desktop/") !== 0) return;
+      var nm = f.path.split("/").pop();
+      items.push({ key: "file:" + f.path, label: nm, glyph: "[]", open: function () { openApp("Viewer for " + f.path); } });
+    });
+    var pos = state.prefs.icons = state.prefs.icons || {};
+    items.forEach(function (it, n) {
+      var d = el("div", "dicon"); d.setAttribute("data-key", it.key);
+      d.appendChild(el("div", "g", it.glyph)); d.appendChild(el("span", null, it.label));
+      var p = pos[it.key] || { x: 12, y: 12 + n * 74 };
+      d.style.left = p.x + "px"; d.style.top = p.y + "px";
+      d.addEventListener("dblclick", it.open);
+      d.addEventListener("mousedown", function (ev) {
+        var sx = ev.clientX, sy = ev.clientY, ox = parseInt(d.style.left, 10), oy = parseInt(d.style.top, 10), moved = false;
+        function mv(m) { moved = true; d.style.left = (ox + m.clientX - sx) + "px"; d.style.top = (oy + m.clientY - sy) + "px"; }
+        function up() {
+          document.removeEventListener("mousemove", mv); document.removeEventListener("mouseup", up);
+          if (moved) { pos[it.key] = { x: parseInt(d.style.left, 10), y: parseInt(d.style.top, 10) }; savePrefs(); }
+        }
+        document.addEventListener("mousemove", mv); document.addEventListener("mouseup", up);
+      });
+      $("desktop").appendChild(d);
+    });
+  }
+
+  /* ---------- prefetch: make the common apps in the background (decision U7) ---------- */
+  // The list is the standard programs of an old Windows desktop. The host can replace it with VIBEOS_PREFETCH_APPS.
+  var PREFETCH_DEFAULT = ["Notepad", "Calculator", "Paint", "Minesweeper", "Solitaire", "WordPad"];
+  state.pre = {}; state.preQueue = []; state.preRunning = 0; state.preSeq = 0;
+  function appWin(name) {
+    var ids = Object.keys(state.wins);
+    for (var i = 0; i < ids.length; i++) if (state.wins[ids[i]].app === name) return state.wins[ids[i]];
+    return null;
+  }
+  function preJobFor(name) {
+    var ids = Object.keys(state.pre);
+    for (var i = 0; i < ids.length; i++) if (state.pre[ids[i]].app === name) return state.pre[ids[i]];
+    return null;
+  }
+  function prefetchStart() {
+    if (!window.VIBE_PREFETCH) return;
+    var list = Array.isArray(window.VIBE_PREFETCH_APPS) ? window.VIBE_PREFETCH_APPS : PREFETCH_DEFAULT;
+    list.forEach(function (n) {
+      n = String(n || "").trim().slice(0, 60);
+      if (!n || state.preQueue.indexOf(n) >= 0) return;
+      var hit = state.cache[n];
+      if (hit && hit.v === CACHE_V && hit.doc) return;
+      if (appWin(n)) return;
+      state.preQueue.push(n);
+    });
+    prefetchPump();
+  }
+  function prefetchPump() {
+    var conc = Math.max(1, Math.min(4, Number(window.VIBE_CONC) || 2));
+    while (state.preRunning < conc && state.preQueue.length) {
+      var n = state.preQueue.shift(), id = "p" + (++state.preSeq);
+      var job = { id: id, app: n, history: [{ role: "user", content: JSON.stringify({ task: "create-app", app: n }) }], buf: "", win: null };
+      state.pre[id] = job; state.preRunning++;
+      post({ id: id, messages: job.history, max: 3500 });
+    }
+  }
+  function preEnd(job) { delete state.pre[job.id]; state.preRunning--; }
+  function preWin(job) { return job.win && state.wins[job.win.id] ? job.win : null; }
+  function preDone(job, trunc) {
+    var doc = stripDoc(job.buf); job.buf = ""; preEnd(job);
+    var w = preWin(job);
+    if (w) { w.busy = false; w.buf = ""; dropPreview(w); }
+    if (trunc || !isDoc(doc)) {
+      if (w) { w.el.classList.add("failed"); w.status.textContent = trunc ? "The app was too big. Close the window and try again." : "The model did not send an app."; }
+      prefetchPump(); return;
+    }
+    job.history.push({ role: "assistant", content: doc });
+    state.cache[job.app] = { doc: doc, history: job.history, v: CACHE_V };
+    post({ control: "savecache", app: job.app, doc: doc, history: job.history, v: CACHE_V });
+    if (w) { w.history = job.history; mount(w, doc); }
+    prefetchPump();
+  }
+  function preFail(job, msg) {
+    preEnd(job);
+    state.preQueue = [];   // one error stops the rest: a wrong key must not cause many failed requests
+    var w = preWin(job);
+    if (w) { w.busy = false; w.buf = ""; dropPreview(w); w.el.classList.add("failed"); w.status.textContent = "Failed: " + String(msg || "unknown error").slice(0, 500); }
+  }
+
+  /* ---------- callbacks from the Swift host ---------- */
+  window.vibeos = {
+    chunk: function (id, t) { if (state.ai[id]) { state.ai[id].buf += t; return; }
+      var j = state.pre[id]; if (j) { j.buf += t; var jw = preWin(j); if (jw) { jw.buf = j.buf; showPreview(jw); } return; }
+      var w = state.wins[id]; if (w) { w.buf += t; showPreview(w); } },
+    done: function (id, trunc) {
+      var a = state.ai[id];
+      if (a) { delete state.ai[id]; if (a.win.iframe && a.win.iframe.contentWindow) a.win.iframe.contentWindow.postMessage(trunc ? { vibe: "ai-result", reqId: a.reqId, error: "The answer was too long." } : { vibe: "ai-result", reqId: a.reqId, text: a.buf }, "*"); return; }
+      if (state.pre[id]) { preDone(state.pre[id], trunc); return; }
+      var w = state.wins[id]; if (!w) return;
+      w.busy = false; dropPreview(w);
+      var doc = stripDoc(w.buf); w.buf = "";
+      if (trunc) {
+        if (w.mode === "update") { if (lastIsUser(w)) w.history.pop(); return; }
+        w.el.classList.add("failed"); w.status.textContent = "The app was too big. Close the window and try again."; return;
+      }
+      if (w.mode === "create") {
+        if (!isDoc(doc)) { w.el.classList.add("failed"); w.status.textContent = "The model did not send an app."; return; }
+        w.history.push({ role: "assistant", content: doc });
+        mount(w, doc); save(w);
+        return;
+      }
+      var patches = parsePatches(doc);
+      if (patches) {
+        w.history.push({ role: "assistant", content: doc });
+        w.iframe.contentWindow.postMessage({ vibe: "patch", patches: patches }, "*");
+        save(w);
+      } else if (isFullDoc(doc)) {
+        w.history.push({ role: "assistant", content: doc });
+        mount(w, doc); save(w);
+      } else if (lastIsUser(w)) w.history.pop();
+    },
+    fail: function (id, msg) {
+      var a = state.ai[id];
+      if (a) { delete state.ai[id]; if (a.win.iframe && a.win.iframe.contentWindow) a.win.iframe.contentWindow.postMessage({ vibe: "ai-result", reqId: a.reqId, error: String(msg || "error").slice(0, 500) }, "*"); return; }
+      if (state.pre[id]) { preFail(state.pre[id], msg); return; }
+      var w = state.wins[id]; if (!w) return;
+      w.busy = false; w.buf = ""; dropPreview(w);
+      if (w.mode === "update") { if (lastIsUser(w)) w.history.pop(); return; }
+      w.el.classList.add("failed"); w.status.textContent = "Failed: " + String(msg || "unknown error").slice(0, 500);
+    },
+    cacheLoaded: function (obj) {
+      state.cache = obj || {}; state.cacheReady = true;
+      var q = state.queue; state.queue = [];
+      q.forEach(start);
+      prefetchStart();
+    },
+    prefsLoaded: function (o) { state.prefs = o || {}; renderIcons(); },
+    fsLoaded: function (a) { state.fs = Array.isArray(a) ? a : []; renderIcons(); },
+    shotDone: function (ok) { notify(ok ? "Screenshot" : "Screenshot", ok ? "The screenshot was saved." : "The screenshot was not saved."); }
+  };
+
+  /* ---------- start menu ---------- */
+  var menu = $("startmenu");
+  $("start").addEventListener("click", function (e) { e.stopPropagation(); menu.classList.toggle("hidden"); if (!menu.classList.contains("hidden")) $("runname").focus(); });
+  document.addEventListener("click", function (e) { if (!menu.contains(e.target) && e.target !== $("start")) menu.classList.add("hidden"); });
+  function run() { var v = $("runname").value; $("runname").value = ""; menu.classList.add("hidden"); openApp(v); }
+  $("runbtn").addEventListener("click", run);
+  function listPrograms() {
+    var box = $("programs"), seen = {}, names = [];
+    box.innerHTML = "";
+    (state.prefs.installed || []).forEach(function (a) { names.push(a.name); });
+    Object.keys(state.cache).forEach(function (n) { names.push(n); });
+    names.forEach(function (n) {
+      if (seen[n]) return; seen[n] = 1;
+      var d = el("div", "prog", n);
+      d.addEventListener("click", function () { menu.classList.add("hidden"); openApp(n); });
+      box.appendChild(d);
+    });
+    if (!names.length) box.appendChild(el("div", null, "(empty)"));
+  }
+  $("mi-programs").addEventListener("click", function () { listPrograms(); $("programs").classList.toggle("hidden"); });
+  $("mi-find").addEventListener("click", function () { $("runlabel").textContent = "Find an app:"; $("runname").focus(); });
+  $("mi-run").addEventListener("click", function () { $("runlabel").textContent = "Run:"; $("runname").focus(); });
+  $("runname").addEventListener("keydown", function (e) { if (e.key === "Enter") run(); });
+  $("restart").addEventListener("click", function () { post({ control: "restart" }); location.reload(); });
+
+  function takeScreenshot() {
+    var d = new Date(), p2 = function (n) { return ("0" + n).slice(-2); };
+    var stamp = d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()) + " at " + p2(d.getHours()) + "." + p2(d.getMinutes()) + "." + p2(d.getSeconds());
+    notify("Screenshot", "Capturing the desktop...");
+    post({ control: "screenshot", name: "VibeOS Screenshot " + stamp + ".png" });
+  }
+  document.addEventListener("keydown", function (e) {
+    if (e.metaKey && e.shiftKey && e.key === "3") { e.preventDefault(); takeScreenshot(); }
+  });
+  post({ control: "loadcache" });
+  post({ control: "loadprefs" });
+  post({ control: "loadfs", user: "user" });
+  if (window.VIBE_AUTOOPEN) openApp(window.VIBE_AUTOOPEN);
+  window.__vibeReady = true;
+})();
+</script></body></html>
