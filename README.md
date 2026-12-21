@@ -85,7 +85,7 @@ to change it later.
 
 The unit tests need [Node.js](https://nodejs.org) on your `PATH`. The client
 tests start a small fake of the Anthropic API from
-[`tests/mock/anthropic-mock.mjs`](tests/mock/anthropic-mock.mjs), so they run
+[`VibeOSTests/anthropic-mock.mjs`](VibeOSTests/anthropic-mock.mjs), so they run
 offline and cost nothing. Run them in Xcode with the `VibeOSTests` scheme
 (**Product → Test**), or from the terminal:
 
@@ -136,8 +136,7 @@ what is sent to the model API you configured.
 | --- | --- |
 | [`VibeOS/`](VibeOS) | The app: SwiftUI entry point, `WKWebView` host, API client, `.env` loader, storage |
 | [`VibeOS/shell.html`](VibeOS/shell.html) | The whole desktop shell and the `vibe` API for apps |
-| [`VibeOSTests/`](VibeOSTests) | Unit tests for the client, `.env` parsing and storage |
-| [`tests/mock/`](tests/mock) | Fake Anthropic API used by the client tests |
+| [`VibeOSTests/`](VibeOSTests) | Unit tests for the client, `.env` parsing and storage, plus the fake Anthropic API they use |
 
 ## License
 
