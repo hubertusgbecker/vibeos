@@ -128,7 +128,7 @@ and Crew1 to Project Manager.
 
 | Goal | Owner | Oracle | Checked by | Status |
 |---|---|---|---|---|
-| **Continuation** | Admin | Admin's context and role are refreshed; the Bootstrap handover, Setup Decision Records and this record agree; acknowledgement is committed before other target writes. | — | open |
+| **Continuation** | Admin | Admin's context and role are refreshed; the Bootstrap handover, Setup Decision Records and this record agree; acknowledgement is committed before other target writes. | — | done @ 62afb8cf46d5f0b361275e026dab3665f431b0ca |
 | **Setup Plan** | Admin | Preflight, execution-path dry run, dispositions and authorization scope are recorded in a reviewable consolidated plan. | User | open |
 | **Project Installation** | Admin | The approved profile inventory is installed and matches the plan and pinned sources. | — | open |
 | **Actors, Crew & Resources** | Admin | The declared Actors, Crew1 and resources are established; seeds, existing memory and ignore boundaries are verified. | — | open |
@@ -146,6 +146,79 @@ this Contract against Syspilot v0.13.0 commit
 `28fe097b15cfb40fc6d00ea75d33d77427ec427f`. Admin accepts Stage 2.
 
 ### Setup Plan
+
+The User confirmed project name `VibeOS` (repository folder `vibeos`) and
+selected all five profile Contracts. The consolidated plan remains open.
+
+**Source and preflight.** Use `enthali/syspilot` tag `v0.13.0`, commit
+`28fe097b15cfb40fc6d00ea75d33d77427ec427f`. All 44 downloaded profile and
+license blobs match the pinned Git tree. There is no source `NOTICE`. The
+repository has no existing documentation configuration, ontology, project
+environment, coding-guidelines file or Crew1 worktree. The only existing Actor
+is root Admin; no resources are declared. Admin's handoff was committed at
+`62afb8cf46d5f0b361275e026dab3665f431b0ca`.
+
+**Branches.** Use existing local `main` for releases and `development` for
+integration; keep `main` unchanged and merge the setup branch into
+`development`. The remote API reports both remote branches at
+`43cd784c90ab9dec81fe2790edbc512de953ab3d`; local `development` includes the
+separately committed Bootstrap resource log. SSH remote inspection failed,
+so no push is authorized or assumed.
+
+**Inventory and preservation.** Install all eight role cards and the five
+selected Contracts in `docs/VibeOS Actors/` and `docs/VibeOS Contracts/`;
+install the profile ontology in `docs/VibeOS Ontology/`, the supplied coding
+guidelines at `docs/coding-guidelines.md`, a neutral documentation scaffold,
+the profile instruction under `.github/instructions/`, all six skills under
+`.jarvis/actors/skills/`, `.syspilot/LICENSE`, a preparing
+`.syspilot/project.toml`, and ignored `.syspilot/stats/`. Keep both Setup
+records, root license, existing workflows and all unrelated files. Bind only
+the release and integration branch placeholders in `change.md` and
+`release.md`; retain `model-considerations.md` unchanged.
+
+**Ignore integration.** `.github/instructions/` is currently ignored, so
+installation is blocked without an approved policy change. Add rules that
+unignore only `syspilot.contract-handling.instructions.md` while keeping the
+existing Jarvis instructions ignored. Add rules for generated
+`.github/agents/`, local Actor folders and messages, `.venv/`,
+`.syspilot/stats/` and `docs/_build/`, while keeping profile skills trackable.
+Preserve the existing untracked Admin metadata and Jarvis messages, and the
+already tracked resource log; record the log's setup side effects separately.
+
+**Toolchain.** Git is 2.54.0; `/opt/homebrew/bin/uv` is 0.13.7; existing
+`/Users/HUB6ST6/.local/share/uv/python/cpython-3.13-macos-aarch64-none/bin/python3.13`
+is 3.13.14. Python 3.13+, uv and Sphinx-Needs 4.1.0+ are required;
+Sphinx-Needs is absent from that Python. Create project `.venv` and
+`vibeos.worktrees/Crew1/.venv` using uv and the existing Python, and install
+the pinned profile's `scaffold/requirements.txt` from the package index into
+each. Do not install host Python or modify a preserved environment. Verify
+each environment's executable and Sphinx-Needs version in a fresh process.
+Run `.venv/bin/sphinx-build -b html docs docs/_build/html -W --keep-going`
+in each checkout and require zero warnings.
+
+**Actors and resources.** Retain root Admin; create root Project Manager and
+Research and the six Crew1 Actors Architect, Admin, Developer, Technical
+Writer, Tester and Quality through Jarvis with rendered profile seeds, no
+initial messages and no model changes. Create Crew1 detached through Jarvis;
+declare `Crew1`, `development`, `main` and `release-slot` resources without
+acquiring them. Verify actor registration, actual metadata paths, ignore state
+and registered worktree independently. After installing its role card, Admin
+replaces its own temporary context with its rendered profile seed. Jarvis
+0.42.0 defaults
+`jarvis.actors.openSessionOnCreate` to true; the effective profile value was
+not established, so creation may open chats. Leave that setting unchanged.
+
+**Dry run and authorization.** The session installer at
+`/Users/HUB6ST6/.copilot/session-state/c8a08ef4-6e09-4a7e-bc09-5c8bc32419bd/files/syspilot_installer.py`
+has SHA-256
+`a7d8b02440a4511e86a8c1bdbe4e0e1af763899d02c94e51b1643d5a7d4572e4`.
+Its same-path dry run reported the inventory above, no differing destinations,
+and the proposed ignore integration; six focused tests passed. Recheck the
+installer digest, source blobs and destination state before applying it.
+The User's plan check authorizes the listed filesystem changes, environment
+provisioning, Actor and resource creation, verification commits, local merge,
+Crew1 sync and Project Manager handoff. No installation, merge, or handoff
+has yet been authorized by this plan check.
 
 ### Project Installation
 
