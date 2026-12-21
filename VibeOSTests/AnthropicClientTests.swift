@@ -1,6 +1,6 @@
 import XCTest
 
-// Runs VibeOSTests/anthropic-mock.mjs as a child process and drives the real client against it.
+// Runs VibeOSTests/Mocks/anthropic-mock.mjs as a child process and drives the real client against it.
 final class AnthropicClientTests: XCTestCase {
     var proc: Process!
     var port = 0
@@ -11,7 +11,7 @@ final class AnthropicClientTests: XCTestCase {
         let dir = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         proc = Process()
         proc.executableURL = URL(fileURLWithPath: "/usr/bin/env")
-        proc.arguments = ["node", dir.appendingPathComponent("anthropic-mock.mjs").path]
+        proc.arguments = ["node", dir.appendingPathComponent("Mocks/anthropic-mock.mjs").path]
         var env = ProcessInfo.processInfo.environment
         env["MOCK_PORT"] = String(port)
         proc.environment = env

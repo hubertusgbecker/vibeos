@@ -1,0 +1,22 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build and test
+        run: >
+          xcodebuild test
+          -project VibeOS.xcodeproj
+          -scheme VibeOS
+          -destination 'platform=macOS'
+          CODE_SIGNING_ALLOWED=NO

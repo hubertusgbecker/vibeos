@@ -85,19 +85,27 @@ to change it later.
 
 The unit tests need [Node.js](https://nodejs.org) on your `PATH`. The client
 tests start a small fake of the Anthropic API from
-[`VibeOSTests/anthropic-mock.mjs`](VibeOSTests/anthropic-mock.mjs), so they run
-offline and cost nothing. Run them in Xcode with the `VibeOSTests` scheme
+[`VibeOSTests/Mocks/anthropic-mock.mjs`](VibeOSTests/Mocks/anthropic-mock.mjs), so they run
+offline and cost nothing. Run them in Xcode with the `VibeOS` scheme
 (**Product → Test**), or from the terminal:
 
 ```sh
-xcodebuild test -project VibeOS.xcodeproj -scheme VibeOSTests -destination 'platform=macOS'
+xcodebuild test -project VibeOS.xcodeproj -scheme VibeOS -destination 'platform=macOS'
 ```
 
 ## Configuration
 
 Settings come from real environment variables first, then from a `.env` file.
-The app is not sandboxed, so it looks for `.env` in the working directory and
-then in the project folder. Never commit your real `.env`; it is git-ignored.
+Nothing is fixed at build time. The app is not sandboxed and takes the first
+`.env` it can read from these places:
+
+1. the file named by `VIBEOS_ENV_FILE` (then no other place is searched)
+2. the working directory
+3. the folder that contains `VibeOS.app`
+4. `~/Library/Application Support/VibeOS/.env`
+
+When you run from Xcode, the shared `VibeOS` scheme sets `VIBEOS_ENV_FILE` to
+the `.env` in the project folder. Never commit your real `.env`; it is git-ignored.
 
 | Variable | Purpose | Default |
 | --- | --- | --- |
@@ -114,6 +122,10 @@ then in the project folder. Never commit your real `.env`; it is git-ignored.
 
 Tip: the default model is the fast and cheap one. For richer apps, try a larger
 model, for example `VIBEOS_MODEL=claude-sonnet-4-6`.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## Using VibeOS
 
@@ -136,7 +148,9 @@ what is sent to the model API you configured.
 | --- | --- |
 | [`VibeOS/`](VibeOS) | The app: SwiftUI entry point, `WKWebView` host, API client, `.env` loader, storage |
 | [`VibeOS/shell.html`](VibeOS/shell.html) | The whole desktop shell and the `vibe` API for apps |
-| [`VibeOSTests/`](VibeOSTests) | Unit tests for the client, `.env` parsing and storage, plus the fake Anthropic API they use |
+| [`VibeOSTests/`](VibeOSTests) | Unit tests for the client, `.env` parsing and storage |
+| [`VibeOSTests/Mocks/`](VibeOSTests/Mocks) | Fake Anthropic API used by the client tests |
+| [`.github/workflows/`](.github/workflows) | CI: build and test on every push and pull request |
 
 ## License
 

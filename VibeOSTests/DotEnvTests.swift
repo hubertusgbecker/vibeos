@@ -25,8 +25,12 @@ final class DotEnvTests: XCTestCase {
         XCTAssertEqual(m["VIBEOS_API_KEY"], "real"); XCTAssertEqual(m["VIBEOS_MODEL"], "m")
     }
     func testSearchOrder() {
-        let c = DotEnv.candidates(env: ["PWD": "/w"], source: "/p/VibeOS/DotEnv.swift").map(\.path)
-        XCTAssertEqual(c, ["/w/.env", "/p/.env"])
+        let c = DotEnv.candidates(env: ["PWD": "/w", "VIBEOS_DATA_DIR": "/d"], bundleDir: URL(fileURLWithPath: "/b")).map(\.path)
+        XCTAssertEqual(c, ["/w/.env", "/b/.env", "/d/.env"])
         XCTAssertEqual(DotEnv.candidates(env: ["VIBEOS_ENV_FILE": "/x/e"]).map(\.path), ["/x/e"])
+    }
+    func testRootWorkingDirectoryIsSkipped() {
+        let c = DotEnv.candidates(env: ["PWD": "/", "VIBEOS_DATA_DIR": "/d"], bundleDir: nil).map(\.path)
+        XCTAssertEqual(c, ["/d/.env"])
     }
 }
