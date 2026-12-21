@@ -140,6 +140,11 @@ and Crew1 to Project Manager.
 
 ### Continuation acknowledgement
 
+Admin reviewed its context and the pinned Admin role card, and verified the
+handover at `963c353`, the Setup Decision Records, the `tool-dev` profile and
+this Contract against Syspilot v0.13.0 commit
+`28fe097b15cfb40fc6d00ea75d33d77427ec427f`. Admin accepts Stage 2.
+
 ### Setup Plan
 
 ### Project Installation
