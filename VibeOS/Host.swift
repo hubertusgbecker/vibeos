@@ -1,0 +1,236 @@
+import SwiftUI
+import WebKit
+import AppKit
+
+// Test hooks (no effect unless the variables are set):
+//   VIBEOS_DEFAULTS_SUITE  API key and model live in this UserDefaults suite
+//   VIBEOS_UI_AUTOANSWER   "save:<path>" | "save:cancel" | "key:<value>" | "key:cancel"
+//   VIBEOS_API_BASE, VIBEOS_TIME_SCALE (client), VIBEOS_DATA_DIR (persistence)
+//   VIBEOS_MODEL, VIBEOS_CONCURRENCY, VIBEOS_API_KEY (or ANTHROPIC_API_KEY), VIBEOS_BASE_URL; see DotEnv.swift
+//   VIBEOS_AUTOOPEN        app name the shell opens at start (process tests)
+//   VIBEOS_PREFETCH        "0", "false" or "off" turns the background making of common apps off. Default: on.
+//   VIBEOS_PREFETCH_APPS   comma list that replaces the default app list. An empty value means no app.
+//   VIBEOS_TRACE_FILE      path of a text file. The host adds one line per event:
+//                          "conc <n>", "push <js>", "savename <name>". Used by process tests only.
+final class Host: NSObject, WKScriptMessageHandler, WKUIDelegate {
+    static let shared = Host()
+
+    let webView: WKWebView
+    let store = Persistence()
+    var client: AnthropicClient?
+
+    // Test hook: add one line to the trace file. Does nothing when the variable is not set.
+    static func trace(_ line: String) {
+        guard let path = ProcessInfo.processInfo.environment["VIBEOS_TRACE_FILE"], !path.isEmpty,
+              let data = (line.replacingOccurrences(of: "\n", with: "\\n") + "\n").data(using: .utf8) else { return }
+        if let h = FileHandle(forWritingAtPath: path) { h.seekToEndOfFile(); h.write(data); h.closeFile() }
+        else { try? data.write(to: URL(fileURLWithPath: path)) }
+    }
+
+    override init() {
+        let config = WKWebViewConfiguration()
+        let conc = Int(ProcessInfo.processInfo.environment["VIBEOS_CONCURRENCY"] ?? "") ?? 2
+        Host.trace("conc \(max(1, min(4, conc)))")
+        let auto = ProcessInfo.processInfo.environment["VIBEOS_AUTOOPEN"] ?? ""
+        let pre = (ProcessInfo.processInfo.environment["VIBEOS_PREFETCH"] ?? "1").lowercased()
+        let prefetch = !(pre == "0" || pre == "false" || pre == "off")
+        // Prefetch: the shell makes the common apps in the background. VIBEOS_PREFETCH_APPS ("A,B,C") replaces the list.
+        var listJS = ""
+        if let raw = ProcessInfo.processInfo.environment["VIBEOS_PREFETCH_APPS"] {
+            let names = raw.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+            listJS = " window.VIBE_PREFETCH_APPS = [" + names.map { Host.js($0) }.joined(separator: ",") + "];"
+        }
+        let script = WKUserScript(source: "window.VIBE_PREFETCH = \(prefetch); window.VIBE_CONC = \(max(1, min(4, conc))); window.VIBE_AUTOOPEN = \(Host.js(auto));" + listJS,
+                                  injectionTime: .atDocumentStart, forMainFrameOnly: true)
+        config.userContentController.addUserScript(script)
+        config.mediaTypesRequiringUserActionForPlayback = []
+        webView = WKWebView(frame: .zero, configuration: config)
+        super.init()
+        config.userContentController.add(self, name: "bridge")
+        webView.uiDelegate = self
+        // The key is asked after the window exists.
+        DispatchQueue.main.async { self.boot() }
+    }
+
+    // MARK: - Boot and key
+
+    func boot() {
+        guard let key = resolveAPIKey() else { NSApp.terminate(nil); return }
+        let c = AnthropicClient(apiKey: key)
+        if let m = DotEnv.merged()["VIBEOS_MODEL"] ?? defaults.string(forKey: "vibeos.model"), !m.isEmpty {
+            c.model = m
+        }
+        client = c
+        loadShell()
+    }
+
+    var defaults: UserDefaults {
+        if let n = ProcessInfo.processInfo.environment["VIBEOS_DEFAULTS_SUITE"], !n.isEmpty,
+           let d = UserDefaults(suiteName: n) { return d }
+        return .standard
+    }
+
+    func autoAnswer(_ kind: String) -> String? {
+        guard let a = ProcessInfo.processInfo.environment["VIBEOS_UI_AUTOANSWER"] else { return nil }
+        for part in a.split(separator: "|", omittingEmptySubsequences: true) where part.hasPrefix(kind + ":") {
+            return String(part.dropFirst(kind.count + 1))
+        }
+        return nil
+    }
+
+    func askSaveURL(title: String, name: String) -> URL? {
+        Host.trace("savename \(name)")
+        if let a = autoAnswer("save") { return a == "cancel" ? nil : URL(fileURLWithPath: a) }
+        let panel = NSSavePanel()
+        panel.title = title
+        panel.nameFieldStringValue = name
+        panel.canCreateDirectories = true
+        return panel.runModal() == .OK ? panel.url : nil
+    }
+
+    func resolveAPIKey() -> String? {
+        if let k = DotEnv.apiKey(DotEnv.merged()) { return k }
+        if let k = defaults.string(forKey: "vibeos.apiKey"), !k.isEmpty { return k }
+        if let a = autoAnswer("key") {
+            if a == "cancel" || a.isEmpty { return nil }
+            defaults.set(a, forKey: "vibeos.apiKey")
+            return a
+        }
+        let alert = NSAlert()
+        alert.messageText = "Welcome to VibeOS"
+        alert.informativeText = "Enter your Anthropic API key. It is stored in this app's preferences on your Mac."
+        let field = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 340, height: 24))
+        field.placeholderString = "sk-ant-..."
+        alert.accessoryView = field
+        alert.window.initialFirstResponder = field
+        alert.addButton(withTitle: "Start")
+        alert.addButton(withTitle: "Quit")
+        if alert.runModal() == .alertFirstButtonReturn {
+            let k = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !k.isEmpty { defaults.set(k, forKey: "vibeos.apiKey"); return k }
+        }
+        return nil
+    }
+
+    func loadShell() {
+        if let url = Bundle.main.url(forResource: "shell", withExtension: "html") {
+            webView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
+        }
+    }
+
+    func restart() { loadShell() }
+
+    func resetKey() {
+        defaults.removeObject(forKey: "vibeos.apiKey")
+        if let key = resolveAPIKey() {
+            let c = AnthropicClient(apiKey: key)
+            c.model = client?.model ?? c.model
+            client = c
+            loadShell()
+        } else {
+            NSApp.terminate(nil)
+        }
+    }
+
+    // MARK: - Bridge
+
+    func userContentController(_ c: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard message.name == "bridge",
+              let text = message.body as? String,
+              let data = text.data(using: .utf8),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
+        if let control = obj["control"] as? String { handleControl(control, obj); return }
+        guard let id = obj["id"] as? String, let raw = obj["messages"] as? [[String: Any]] else { return }
+        let msgs: [ChatMessage] = raw.compactMap {
+            guard let r = $0["role"] as? String, let c = $0["content"] as? String else { return nil }
+            return ChatMessage(role: r, content: c)
+        }
+        guard !msgs.isEmpty, let client = client else { return }
+        client.stream(system: SystemPrompt.text, messages: msgs,
+                      maxTokens: obj["max"] as? Int ?? 3500, modelOverride: obj["model"] as? String) { [weak self] chunk in
+            self?.push("window.vibeos.chunk(\(Self.js(id)),\(Self.js(chunk)))")
+        } onDone: { [weak self] _, truncated in
+            self?.push("window.vibeos.done(\(Self.js(id)),\(truncated))")
+        } onError: { [weak self] err in
+            self?.push("window.vibeos.fail(\(Self.js(id)),\(Self.js(err)))")
+        }
+    }
+
+    func handleControl(_ control: String, _ obj: [String: Any]) {
+        switch control {
+        case "quit": NSApp.terminate(nil)
+        case "resetkey": DispatchQueue.main.async { self.resetKey() }
+        case "restart": break   // the shell reloads itself
+        case "export":
+            let name = obj["name"] as? String ?? "vibeos.txt"
+            let content = obj["content"] as? String ?? ""
+            DispatchQueue.main.async {
+                if let url = self.askSaveURL(title: "Save a file", name: name) {
+                    try? content.write(to: url, atomically: true, encoding: .utf8)
+                }
+            }
+        case "loadcache": push("window.vibeos.cacheLoaded(\(store.loadCacheJSON()))")
+        case "savecache":
+            if let app = obj["app"] as? String {
+                store.saveCache(app: app, doc: obj["doc"] ?? "", history: obj["history"] ?? [], v: obj["v"] ?? 1)
+            }
+        case "delcache": if let app = obj["app"] as? String { store.deleteCache(app: app) }
+        case "savefs":
+            if let u = obj["user"] as? String, let fs = obj["fs"] { store.saveFs(user: u, fs: fs) }
+        case "loadfs":
+            if let u = obj["user"] as? String { push("window.vibeos.fsLoaded(\(store.loadFsJSON(user: u)))") }
+        case "delfs": if let u = obj["user"] as? String { store.deleteFs(user: u) }
+        case "saveprefs": if let p = obj["prefs"] { store.savePrefs(p) }
+        case "loadprefs": push("window.vibeos.prefsLoaded(\(store.loadPrefsJSON()))")
+        case "screenshot":
+            let name = obj["name"] as? String ?? "VibeOS-screenshot.png"
+            DispatchQueue.main.async {
+                self.webView.takeSnapshot(with: WKSnapshotConfiguration()) { image, _ in
+                    guard let image = image, let tiff = image.tiffRepresentation,
+                          let rep = NSBitmapImageRep(data: tiff),
+                          let png = rep.representation(using: .png, properties: [:]) else {
+                        self.push("window.vibeos.shotDone(false)"); return
+                    }
+                    if let url = self.askSaveURL(title: "Save Screenshot", name: name) {
+                        try? png.write(to: url)
+                        self.push("window.vibeos.shotDone(true)")
+                    } else {
+                        self.push("window.vibeos.shotDone(false)")
+                    }
+                }
+            }
+        default: break
+        }
+    }
+
+    static func js(_ s: String) -> String {
+        guard let d = try? JSONEncoder().encode(s), let r = String(data: d, encoding: .utf8) else { return "\"\"" }
+        return r
+    }
+
+    func push(_ js: String) {
+        Host.trace("push \(js)")
+        DispatchQueue.main.async { self.webView.evaluateJavaScript(js, completionHandler: nil) }
+    }
+
+    // MARK: - JS dialogs and media
+
+    func webView(_ w: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
+                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
+        let a = NSAlert(); a.messageText = "VibeOS"; a.informativeText = message; a.addButton(withTitle: "OK")
+        a.runModal(); completionHandler()
+    }
+
+    func webView(_ w: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
+                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
+        let a = NSAlert(); a.messageText = "VibeOS"; a.informativeText = message
+        a.addButton(withTitle: "OK"); a.addButton(withTitle: "Cancel")
+        completionHandler(a.runModal() == .alertFirstButtonReturn)
+    }
+
+    func webView(_ w: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin,
+                 initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType,
+                 decisionHandler: @escaping (WKPermissionDecision) -> Void) {
+        decisionHandler(.grant)   // macOS still shows its own permission prompt the first time
+    }
+}
