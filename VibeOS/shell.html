@@ -699,10 +699,10 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     var old = document.querySelectorAll(".dicon"); for (var i = 0; i < old.length; i++) old[i].remove();
     var items = [];
     var installedNames = [];
-    (state.prefs.installed || []).forEach(function (a) { installedNames.push(a.name); items.push({ key: "app:" + a.name, label: a.name, glyph: a.icon, svg: knownIcon(a.name), open: function () { openApp(a.name); } }); });
-    // One icon per prefetch app. An installed app of the same name keeps its own icon. Shown also when VIBEOS_PREFETCH is off.
+    (state.prefs.installed || []).forEach(function (a) { installedNames.push(String(a.name || "").trim().toLowerCase()); items.push({ key: "app:" + a.name, label: a.name, glyph: a.icon, svg: knownIcon(a.name), open: function () { openApp(a.name); } }); });
+    // One icon per prefetch app. An installed app of the same name (trimmed, case-insensitive) keeps its own icon. Shown also when VIBEOS_PREFETCH is off.
     prefetchList().forEach(function (n) {
-      if (installedNames.indexOf(n) >= 0) return;
+      if (installedNames.indexOf(n.toLowerCase()) >= 0) return;
       items.push({ key: "app:" + n, label: n, glyph: "*", svg: iconFor(n), open: function () { openApp(n); } });
     });
     state.fs.forEach(function (f) {
