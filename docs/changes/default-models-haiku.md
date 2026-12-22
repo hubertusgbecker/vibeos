@@ -3,8 +3,8 @@
 **Status:** active<br>
 **Definitions:** `docs/VibeOS Contracts/change.md`. Read it first; this Contract applies.<br>
 **Contract owner:** Project Manager<br>
-**Current responsibility:** Project Manager<br>
-**Current blocker:** User check on `Intent & Release` is open. No other Goal starts before it.<br>
+**Current responsibility:** Architect@Crew1<br>
+**Current blocker:** none<br>
 **Created:** 2026-12-22<br>
 **Assigned crew:** Crew1<br>
 **Branch:** `feature/default-models-haiku`<br>
@@ -14,12 +14,13 @@
 
 | Date-Time | From Actor | To Actor | Note |
 |---|---|---|---|
+| 2026-12-22 12:32 +0100 | Project Manager | Architect@Crew1 | User released the Contract (Intent & Release checked @ b850544). Start Architecture & Specification. |
 
 ## Resources
 
 | Resource | Held by | Status |
 |---|---|---|
-| `Crew1` | Project Manager | not held (free after the Change `prefetch-app-desktop-icons`; acquired when the User releases this Contract) |
+| `Crew1` | Project Manager | held |
 | `development` | Project Manager | not held |
 
 ## Intent
@@ -66,7 +67,7 @@ rebuild. `.env.example` and the README show both variables with their defaults.
 
 | Goal | Owner | Oracle | Checked by | Status |
 |---|---|---|---|---|
-| **Intent & Release** | Project Manager | Goal, Value, Scope, Observable Outcome, mode, and feature branch are recorded; User releases the Contract. | User | open |
+| **Intent & Release** | Project Manager | Goal, Value, Scope, Observable Outcome, mode, and feature branch are recorded; User releases the Contract. | User | checked @ b850544 |
 | **Architecture & Specification** | Architect | The project's impact skill script is authoritative for discovered Need IDs: `### Impact` records the query and a disposition for every reported ID, with directly identified artifacts outside the script's reach recorded separately. Affected Needs/artifacts and architecture match the settled intent; strict docs and graph checks pass. | Quality | open |
 | **Infrastructure Impact** | Admin | `### Infrastructure & Tooling` records directly confirmed changes or no-change assessments for affected infrastructure and tooling. | Quality | open |
 | **Implementation** | Developer | Code/templates realize the specification. | Quality | open |
