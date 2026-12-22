@@ -108,7 +108,7 @@ below were identified directly; they are not impact-tool evidence.
 
 | Artifact or Need | Disposition | Rationale | Commit |
 |---|---|---|---|
-| `VibeOS/shell.html` | changed | Desktop icons for the effective prefetch list; one list function shared with `prefetchStart` | — |
+| `VibeOS/shell.html` | changed | Desktop icons for the effective prefetch list; one list function shared with `prefetchStart`; SVG icon art and `iconFor` (see Icon Design) | — |
 | `VibeOS/Host.swift` | changed | Reads `VIBEOS_PREFETCH`, `VIBEOS_PREFETCH_APPS`, `VIBEOS_CONCURRENCY`, `VIBEOS_AUTOOPEN` through `DotEnv.merged()` | — |
 | `VibeOS/DotEnv.swift` | reused, no change | `merged()` already gives the real environment precedence over `.env` | — |
 | `VibeOS/AnthropicClient.swift` | no change | Already reads its settings through `DotEnv.merged()` | — |
@@ -128,6 +128,7 @@ below were identified directly; they are not impact-tool evidence.
 | `Host.swift` reads the four settings through `DotEnv.merged()`, the path already used by `VIBEOS_MODEL` and `AnthropicClient`. The real environment still wins. | One settings path and one parser; `.env` values take effect without a second reader. | — |
 | The shell gets settings only through the window globals set at document start (`VIBE_PREFETCH`, `VIBE_PREFETCH_APPS`, `VIBE_CONC`, `VIBE_AUTOOPEN`). No new bridge message. | The globals exist before the shell script runs, so no extra round trip or ordering rule is needed. | — |
 | The effective prefetch list has one definition in `shell.html`, used by the desktop icons and by `prefetchStart`. | The icons and the background work cannot drift apart. | — |
+| Icon art is kept as SVG string constants in `shell.html`, looked up by app name in one function (`iconFor`). | Single-file shell; no asset pipeline or image file. | — |
 
 ### Design Decision Records (DDR)
 
@@ -135,13 +136,92 @@ below were identified directly; they are not impact-tool evidence.
 |---|---|---|
 | One icon per name, with key `app:NAME`, the same key as installed apps. An installed app of the same name keeps its own icon and no second icon is added. | One icon per app; saved icon positions keep working. | — |
 | Prefetch icons show whether `VIBEOS_PREFETCH` is on or off. | The Observable Outcome names icons for the effective list with no prefetch condition. Easy to reverse; see Findings. | — |
-| Prefetch icons use glyph `*`, the default for installed apps. No new icon design. | Excluded by Scope until round 4. Superseded by the scope change in round 4: own Windows 95 style SVG icons for the six default apps and one better default icon. The Architect records the new DDR. | — |
+| The six default apps (Notepad, Calculator, Paint, Minesweeper, Solitaire, WordPad) get their own inline SVG icon in Windows 95 style, drawn for this project (see Icon Design). The name match ignores case and surrounding spaces. Installed apps with one of these names use the same SVG. | Intent, round 4: each default app shows its own Windows 95 style icon. | — |
+| Every other prefetch app gets the default SVG icon (a grey window with a navy title bar). Installed apps with other names keep their text glyph from `install`. | Intent says "every other app shows the better default icon". This reads it as every other prefetch app, because installed apps keep the icon the model chose. Reading to confirm with Quality. | — |
+| SVG markup is inserted only from constants in `shell.html`. Installed glyphs stay text, set with `textContent`. | A model-supplied icon string must not inject markup. | — |
+| Icon art is 32 by 32 px, shown inside the existing `.dicon .g` box. No image file is added. | The shell is one HTML file; the existing icon box size stays. | — |
 | An empty `VIBEOS_PREFETCH_APPS` shows no icons. | Matches the Host comment: an empty value means no app. | — |
 | Name handling matches `prefetchStart`: trim, cut at 60 characters, drop empty names, drop duplicates. | One rule for the icons and the prefetch. | — |
 | Double click calls the existing `openApp(name)`. `start()` already uses the cache or the running prefetch job. The open path is not changed. | Intent: the icon uses the prefetched app when it is ready. | — |
 | `.env.example` lists the ten README settings variables. Each shows its default. Every variable is a commented line with its default, except the active lines of the chosen option. Option A (keep the LiteLLM values): active `VIBEOS_API_KEY`, `VIBEOS_BASE_URL`, `VIBEOS_MODEL` and `VIBEOS_SYSTEM_IN_USER=1`. Option B (defaults): active `VIBEOS_API_KEY` only; the LiteLLM values appear as comments. The Developer chooses A or B (see the OPEN row). | Copying the file must keep the built-in defaults; the Observable Outcome needs every variable with its default visible. | — |
 | `VIBEOS_ENV_FILE` and `VIBEOS_DATA_DIR` are real-environment-only. A value in `.env` has no effect. Exact wording. README "Configuration", first paragraph, after "...then from a `.env` file.": "`VIBEOS_ENV_FILE` and `VIBEOS_DATA_DIR` are the exception: set them as real environment variables (the shared Xcode scheme sets `VIBEOS_ENV_FILE`); a value in `.env` has no effect." README settings table: append to the Purpose cell of both rows: "Real environment only; a value in `.env` has no effect." `.env.example` header, after "Real environment variables win over `.env` values.": "`VIBEOS_ENV_FILE` and `VIBEOS_DATA_DIR` are read only from the real environment; a value in this file has no effect." Each of the two commented lines gets the same note. | `VIBEOS_ENV_FILE` selects the `.env`; `VIBEOS_DATA_DIR` is read by `Persistence` from the process environment and also locates the `.env`. | — |
 | Decided by Developer (Option B): `.env.example` shows the defaults. The only active line is `VIBEOS_API_KEY`. The LiteLLM values (`VIBEOS_BASE_URL`, `VIBEOS_MODEL`, `VIBEOS_SYSTEM_IN_USER=1`) are commented in the file. | Copying the file keeps the built-in defaults, as the DDR above requires. | bfac927 |
+
+### Icon Design
+
+Drawn for this project in the Windows 95 style: flat grey face `#c0c0c0`, dark
+outline `#000000`, navy title `#000080`, teal `#008080`, white `#ffffff`, shadow
+grey `#808080`. Each icon is a 32 by 32 `viewBox`. No Microsoft artwork is copied.
+Lookup: `iconFor(name)` trims the name, lowercases it, and returns the matching
+SVG or the default. The SVG is inserted as markup only from these constants.
+
+| App key (lowercase) | Drawing |
+|---|---|
+| `notepad` | White page with a navy title band and grey text lines. |
+| `calculator` | Grey body, teal display, nine white keys. |
+| `paint` | Tan palette with four coloured paint dots. |
+| `minesweeper` | Grey tile with a black mine and spikes. |
+| `solitaire` | White playing card with a black spade. |
+| `wordpad` | White page with a grey ruler and navy text lines. |
+| default (any other name) | Grey window with a navy title bar and a white panel. |
+
+```xml
+<!-- notepad -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" shape-rendering="crispEdges">
+  <rect x="6" y="3" width="20" height="26" fill="#ffffff" stroke="#000000"/>
+  <rect x="6" y="3" width="20" height="5" fill="#000080"/>
+  <path d="M10 13h12M10 17h12M10 21h12M10 25h8" stroke="#808080"/>
+</svg>
+
+<!-- calculator -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" shape-rendering="crispEdges">
+  <rect x="6" y="3" width="20" height="26" fill="#c0c0c0" stroke="#000000"/>
+  <rect x="9" y="6" width="14" height="5" fill="#008080" stroke="#000000"/>
+  <g fill="#ffffff" stroke="#808080">
+    <rect x="9" y="14" width="4" height="3"/><rect x="14" y="14" width="4" height="3"/><rect x="19" y="14" width="4" height="3"/>
+    <rect x="9" y="19" width="4" height="3"/><rect x="14" y="19" width="4" height="3"/><rect x="19" y="19" width="4" height="3"/>
+    <rect x="9" y="24" width="4" height="3"/><rect x="14" y="24" width="4" height="3"/><rect x="19" y="24" width="4" height="3"/>
+  </g>
+</svg>
+
+<!-- paint -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <path d="M16 3C8 3 3 9 3 16c0 6 5 10 9 10 2 0 2-2 1-3s0-3 2-3h3c5 0 10-3 10-8C28 8 23 3 16 3z" fill="#e8c888" stroke="#000000"/>
+  <circle cx="10" cy="12" r="2" fill="#ff0000"/>
+  <circle cx="16" cy="9" r="2" fill="#00a000"/>
+  <circle cx="22" cy="12" r="2" fill="#0000ff"/>
+  <circle cx="9" cy="19" r="2" fill="#ffff00"/>
+</svg>
+
+<!-- minesweeper -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" shape-rendering="crispEdges">
+  <rect x="4" y="4" width="24" height="24" fill="#c0c0c0" stroke="#000000"/>
+  <path d="M16 6v20M6 16h20M9 9l14 14M23 9L9 23" stroke="#000000"/>
+  <circle cx="16" cy="16" r="6" fill="#000000"/>
+  <rect x="13" y="13" width="2" height="2" fill="#ffffff"/>
+</svg>
+
+<!-- solitaire -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <rect x="7" y="3" width="18" height="26" rx="2" fill="#ffffff" stroke="#000000"/>
+  <path d="M16 9C12 13 9 15 10 18c.6 1.6 2.6 1.4 3.4.4L12 23h8l-1.4-4.6c.8 1 2.8 1.2 3.4.4C23 15 20 13 16 9z" fill="#000000"/>
+</svg>
+
+<!-- wordpad -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" shape-rendering="crispEdges">
+  <rect x="6" y="3" width="20" height="26" fill="#ffffff" stroke="#000000"/>
+  <rect x="8" y="6" width="16" height="3" fill="#c0c0c0" stroke="#808080"/>
+  <path d="M8 6v3M11 6v1M14 6v3M17 6v1M20 6v3M23 6v1" stroke="#000000"/>
+  <path d="M9 14h14M9 18h14M9 22h10" stroke="#000080" stroke-width="2"/>
+</svg>
+
+<!-- default -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" shape-rendering="crispEdges">
+  <rect x="3" y="5" width="26" height="22" fill="#c0c0c0" stroke="#000000"/>
+  <rect x="4" y="6" width="24" height="4" fill="#000080"/>
+  <rect x="6" y="13" width="20" height="10" fill="#ffffff" stroke="#808080"/>
+</svg>
+```
 
 ### Infrastructure & Tooling
 
@@ -190,3 +270,4 @@ below were identified directly; they are not impact-tool evidence.
 | 4 | High | User Validation | User | Outcome: needs changes. The icons are too plain. The User wants each icon as close as possible to the original Windows icons. Scope excludes "a new icon design", so this is a scope change for Project Manager and User to decide. No design change is made by Quality. Observed at 1f380b5 from the crew worktree build. | — |
 | 4 | — | User Validation | Project Manager | Scope decided by the User with Project Manager: icon design is now in Scope (see Intent). Six own icons for the default apps, plus one better default icon. Own drawn SVG in Windows 95 style; no copy of Microsoft artwork (copyright). Same Change, not a follow-up. Goals Architecture & Specification, Implementation, User Documentation and Acceptance Testing must be reopened by Quality and redone for the icons. | — |
 | 5 | — | Architecture & Specification, Implementation, User Documentation, Acceptance Testing | Quality | Reopened for round 4 scope: icon design is in Scope (Intent @ 394a50a). Specify six own icons for the default apps and one default icon for other apps, drawn inline SVG in Windows 95 style, not copying Microsoft artwork. | — |
+| 6 | — | Architecture & Specification | Architect | Icon Design specified (SVG per app, lookup `iconFor`, DDR superseded). Two readings to confirm with Quality: (a) "every other app" is read as every other prefetch app, so installed apps with other names keep their text glyph; (b) the six names match case-insensitively, and an installed app with one of them uses the SVG. | — |
