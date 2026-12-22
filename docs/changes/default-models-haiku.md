@@ -3,7 +3,7 @@
 **Status:** active<br>
 **Definitions:** `docs/VibeOS Contracts/change.md`. Read it first; this Contract applies.<br>
 **Contract owner:** Project Manager<br>
-**Current responsibility:** Quality<br>
+**Current responsibility:** Admin@Crew1<br>
 **Current blocker:** none<br>
 **Created:** 2026-12-22<br>
 **Assigned crew:** Crew1<br>
@@ -16,6 +16,7 @@
 |---|---|---|---|
 | 2026-12-22 12:32 +0100 | Project Manager | Architect@Crew1 | User released the Contract (Intent & Release checked @ b850544). Start Architecture & Specification. |
 | 2026-12-22 12:35 +0100 | Architect@Crew1 | Quality@Crew1 | Architecture & Specification done @ ea4ab5d. Model IDs checked against Anthropic docs; LiteLLM names unverified. Open for Project Manager: legacy `claude-sonnet-5-5` (Findings). Please check the Oracle. |
+| 2026-12-22 12:45 +0100 | Quality@Crew1 | Admin@Crew1 | Architecture & Specification checked @ ea4ab5d. Model IDs verified on the Anthropic pages (`claude-haiku-5-5` Latest; `claude-sonnet-5-5` Legacy). Line references in Impact verified. Strict build exit 0. Start Infrastructure Impact. |
 
 ## Resources
 
@@ -69,7 +70,7 @@ rebuild. `.env.example` and the README show both variables with their defaults.
 | Goal | Owner | Oracle | Checked by | Status |
 |---|---|---|---|---|
 | **Intent & Release** | Project Manager | Goal, Value, Scope, Observable Outcome, mode, and feature branch are recorded; User releases the Contract. | User | checked @ b850544 |
-| **Architecture & Specification** | Architect | The project's impact skill script is authoritative for discovered Need IDs: `### Impact` records the query and a disposition for every reported ID, with directly identified artifacts outside the script's reach recorded separately. Affected Needs/artifacts and architecture match the settled intent; strict docs and graph checks pass. | Quality | done @ ea4ab5d87e6d15ee77a45715f7ca2251d3ec92a7 |
+| **Architecture & Specification** | Architect | The project's impact skill script is authoritative for discovered Need IDs: `### Impact` records the query and a disposition for every reported ID, with directly identified artifacts outside the script's reach recorded separately. Affected Needs/artifacts and architecture match the settled intent; strict docs and graph checks pass. | Quality | checked @ ea4ab5d87e6d15ee77a45715f7ca2251d3ec92a7 |
 | **Infrastructure Impact** | Admin | `### Infrastructure & Tooling` records directly confirmed changes or no-change assessments for affected infrastructure and tooling. | Quality | open |
 | **Implementation** | Developer | Code/templates realize the specification. | Quality | open |
 | **User Documentation** | Technical Writer | Affected guides and available documentation links are coherent, reviewed, and build cleanly. | Quality | open |
@@ -149,3 +150,4 @@ below were identified directly; they are not impact-tool evidence.
 | 0 | Info | Intent & Release | Project Manager | Model names are used as the User gave them (`claude-haiku-5-5`, `claude-sonnet-5-5`). The README today shows names with a date or a dot version (`claude-haiku-4-5-20251001`, `claude-sonnet-4-6`). The Architect checks that the new names are valid for the Anthropic API and for the LiteLLM gateway in `.env.example`, and records the result in the ADR. | — |
 | 1 | — | Architecture & Specification | Architect | Names verified for the Claude API (ADR). `claude-haiku-5-5` is the current Haiku. `claude-sonnet-5-5` is "Active (legacy)", with the current Sonnet at `claude-sonnet-5-6`. The LiteLLM gateway names could not be verified from this environment. The User must check them. | — |
 | 1 | minor | Architecture & Specification | Project Manager | Decision needed for Project Manager and User: keep `claude-sonnet-5-5` (the Intent's name, legacy, retirement not sooner than 2027-09-28) or switch to `claude-sonnet-5-6` (current, same $2 / $10 price). The Architect did not change the name. | — |
+| 2 | Low | Architecture & Specification | Quality | Checked @ ea4ab5d. Model IDs verified; Impact line references verified. Structural nit for Admin: an empty `| Surface | Change or assessment | Rationale | Commit |` table header sits under the ADR section with no heading; it belongs under `### Infrastructure & Tooling`, which Admin fills. No Oracle failure. | — |
