@@ -80,25 +80,55 @@ rebuild. `.env.example` and the README show both variables with their defaults.
 
 ### Impact
 
-Impact query: not run yet. The Architect runs the impact skill script. The
-ontology holds no Needs yet, so the Architect also records the affected files
-directly: `VibeOS/AnthropicClient.swift`, `VibeOS/Host.swift`,
-`VibeOS/DotEnv.swift`, `VibeOS/shell.html`, `.env.example`, `README.md`,
-`CHANGELOG.md`, `VibeOSTests/AnthropicClientTests.swift` and
-`VibeOSTests/DotEnvTests.swift`.
+Impact query: no start IDs, so no traversal. Command:
+`.venv/bin/python .jarvis/actors/skills/syspilot.impact-python/scripts/get_need_links.py <NEED_ID> --direction both --depth 2 --no-build`
+(`.venv` Python 3.13 is needed). The ontology holds 0 Need instances. The strict
+build (`.venv/bin/sphinx-build -b html docs docs/_build/html -W --keep-going`,
+exit 0) writes 0 per-ID Need files, so the script exits 3 with `Needs data not available`.
+No Need ID was reported, so no per-ID disposition is required. The artifacts
+below were identified directly; they are not impact-tool evidence.
 
 | Artifact or Need | Disposition | Rationale | Commit |
 |---|---|---|---|
+| `VibeOS/AnthropicClient.swift` | changed | Default model `claude-haiku-5-5` (line 12, was `claude-haiku-4-5-20251001`); holds the two default constants | — |
+| `VibeOS/Host.swift` | changed | `boot()` keeps reading `VIBEOS_MODEL`; reads `VIBEOS_MODEL_COMPLEX` through `DotEnv`; injects it as `window.VIBE_MODEL_COMPLEX`; header comment lists the new key | — |
+| `VibeOS/DotEnv.swift` | changed | Adds the empty-value fallback helper used for both model settings; header comment lists the new key | — |
+| `VibeOS/shell.html` | changed | `sendEvent` (update) adds `model: window.VIBE_MODEL_COMPLEX` to its request; `create-app` and `ai` send no `model` | — |
+| `VibeOSTests/AnthropicClientTests.swift` | changed | Golden request expects the new default `claude-haiku-5-5` (line 76) | — |
+| `VibeOSTests/DotEnvTests.swift` | changed | One test for the fallback helper: empty or unset gives the default, a value wins | — |
+| `.env.example` | changed | `VIBEOS_MODEL` default line updated; `VIBEOS_MODEL_COMPLEX` line added; LiteLLM example uses both names | — |
+| `README.md` | changed | Settings table rows for both variables with defaults; model tip (line 129) | — |
+| `CHANGELOG.md` | changed | Unreleased entry for the default model and the new variable | — |
+| `VibeOS/SystemPrompt.swift` | no change | Prompt text does not name a model | — |
+| `VibeOS/Persistence.swift` | no change | The `vibeos.model` UserDefaults fallback stays as is (Scope: excluded) | — |
+| `VibeOS.xcodeproj` | no change | No file is added or removed | — |
+| `.github/workflows` (CI) | no change | Tests run without `.env`; the golden test's new default is in the code, not the workflow | — |
+
 
 ### Architecture Decision Records (ADR)
 
 | Decision | Rationale | Commit |
 |---|---|---|
+| Models are chosen per request. `create-app` and `ai` send no `model` field and use the host's `VIBEOS_MODEL`. The shell's update (`sendEvent`) sends `model: window.VIBE_MODEL_COMPLEX`. The host forwards it as `modelOverride`, as today. No protocol or client change. | The host already accepts a per-request model; the shell needs only one field. | — |
+| The host injects `window.VIBE_MODEL_COMPLEX` in the same user script as the other globals, with the value already resolved (setting or default). | The shell never reads settings; the host resolves them in one place, as for `VIBE_CONC`. | — |
+| Default model names are defined once in `AnthropicClient` (`defaultModel = "claude-haiku-5-5"`, `complexModel = "claude-sonnet-5-5"`). `Host` and the tests use these names. | One place per default; the golden test checks the same value. | — |
+| Model names verified. `claude-haiku-5-5` is the Claude API ID of Claude Haiku 5.5 ("Latest", released 2026-10-07, retirement not sooner than 2027-10-07), per [Models overview](https://platform.claude.com/docs/en/models/overview) and [Haiku 5.5 page](https://platform.claude.com/docs/en/models/haiku-5-5/overview). `claude-sonnet-5-5` is the Claude API ID of Claude Sonnet 5.5, status "Active (legacy)", released 2026-09-28, retirement not sooner than 2027-09-28, per [Sonnet 5.5 page](https://platform.claude.com/docs/en/models/sonnet-5-5/overview). The current Sonnet is `claude-sonnet-5-6`. LiteLLM gateway names: NOT verified. They depend on the gateway's `model_list`, which this Architect cannot read. The User must check the gateway. | Anthropic's own docs confirm both IDs for the API. The gateway is outside this environment. | — |
+| `claude-sonnet-5-5` is legacy. Keeping it is an open decision for Project Manager and User; see Findings. This Architect keeps the Intent's name. | Scope is fixed by the Intent. | — |
+
+| Surface | Change or assessment | Rationale | Commit |
+|---|---|---|---|
 
 ### Design Decision Records (DDR)
 
 | Decision | Rationale | Commit |
 |---|---|---|
+| Default `VIBEOS_MODEL` is `claude-haiku-5-5`; default `VIBEOS_MODEL_COMPLEX` is `claude-sonnet-5-5`. | Intent: the fast model by default, the stronger one for updates. | — |
+| `VIBEOS_MODEL_COMPLEX` is read with `DotEnv.merged()` through a helper `DotEnv.setting(_:in:default:)`. The helper returns the value unless it is missing or empty; then the default. `VIBEOS_MODEL` keeps its current chain in `Host.boot()` (the `.env`, then the UserDefaults value, then the `AnthropicClient` default). Its empty value keeps today's `!m.isEmpty` rule. | The complex setting is new, so it gets the helper. Changing `VIBEOS_MODEL` handling is out of scope. | — |
+| The shell update request (`sendEvent`) adds `model` only for updates. `create-app` (`start`, `prefetchPump`) and `ai` send none. | Intent: the kind of task decides the model. Only one place sends a model override. | — |
+| `window.VIBE_MODEL_COMPLEX` is always set (default filled in by the host), so `sendEvent` needs no fallback. | The shell has no fallback of its own. | — |
+| Tests: `AnthropicClientTests` golden default changes to `claude-haiku-5-5`. One `DotEnvTests` case covers the helper: unset and empty give the default, a value wins. Host wiring and the shell path are checked by the Tester. | New behavior gets one focused test; the helper is pure and testable. | — |
+| `.env.example`: `VIBEOS_MODEL` default line shows `claude-haiku-5-5`; `VIBEOS_MODEL_COMPLEX` shows `claude-sonnet-5-5`, commented, like the other settings. The LiteLLM example shows `VIBEOS_MODEL=claude-haiku-5-5` and `VIBEOS_MODEL_COMPLEX=claude-sonnet-5-5`, with a note that gateway model names must match the gateway's configuration. | Copying the file keeps defaults; the LiteLLM example stays consistent with the new defaults. The gateway names are unverified (see ADR). | — |
+| README settings table: `VIBEOS_MODEL` row (model for new apps and AI calls, default `claude-haiku-5-5`); new `VIBEOS_MODEL_COMPLEX` row (model for changes to an existing app, default `claude-sonnet-5-5`). The model tip (line 129) reads: set `VIBEOS_MODEL` to a larger model, for example `claude-sonnet-5-6`, which is the verified current Sonnet ID. | The tip example must not name a legacy model. `claude-sonnet-5-6` is verified in the ADR. | — |
 
 ### Infrastructure & Tooling
 
@@ -116,3 +146,5 @@ directly: `VibeOS/AnthropicClient.swift`, `VibeOS/Host.swift`,
 |---|---|---|---|---|---|
 | 0 | Info | Intent & Release | Project Manager | Dependency resolved: PR #3 (Change `prefetch-app-desktop-icons`) is merged into `development` at `5179884`, so this Change builds on `.env.example`, `README.md` and `CHANGELOG.md` as they are there. This PR targets `development`. | — |
 | 0 | Info | Intent & Release | Project Manager | Model names are used as the User gave them (`claude-haiku-5-5`, `claude-sonnet-5-5`). The README today shows names with a date or a dot version (`claude-haiku-4-5-20251001`, `claude-sonnet-4-6`). The Architect checks that the new names are valid for the Anthropic API and for the LiteLLM gateway in `.env.example`, and records the result in the ADR. | — |
+| 1 | — | Architecture & Specification | Architect | Names verified for the Claude API (ADR). `claude-haiku-5-5` is the current Haiku. `claude-sonnet-5-5` is "Active (legacy)", with the current Sonnet at `claude-sonnet-5-6`. The LiteLLM gateway names could not be verified from this environment. The User must check them. | — |
+| 1 | minor | Architecture & Specification | Project Manager | Decision needed for Project Manager and User: keep `claude-sonnet-5-5` (the Intent's name, legacy, retirement not sooner than 2027-09-28) or switch to `claude-sonnet-5-6` (current, same $2 / $10 price). The Architect did not change the name. | — |
