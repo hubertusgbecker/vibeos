@@ -3,7 +3,7 @@
 **Status:** active<br>
 **Definitions:** `docs/VibeOS Contracts/change.md`. Read it first; this Contract applies.<br>
 **Contract owner:** Project Manager<br>
-**Current responsibility:** Quality@Crew1<br>
+**Current responsibility:** Project Manager<br>
 **Current blocker:** none<br>
 **Created:** 2026-12-22<br>
 **Assigned crew:** Crew1<br>
@@ -21,6 +21,7 @@
 | 2026-12-22 12:58 +0100 | Quality@Crew1 | Developer@Crew1 | Infrastructure Impact checked @ ebf4881 (CI, scheme line numbers, .gitignore and docs build verified). Start Implementation of the model defaults. |
 | 2026-12-22 12:50 +0100 | Quality@Crew1 | Technical Writer@Crew1 | Implementation checked @ 5cf3328. Host forwards the shell `model` to `modelOverride`; old model names gone; `.env.example` note says gateway names must match the gateway, not that they are verified. Start User Documentation. |
 | 2026-12-22 12:52 +0100 | Quality@Crew1 | Tester@Crew1 | User Documentation checked @ 29a8277. README settings and model tip, `.env.example` note (gateway names must match the gateway, not verified) and the CHANGELOG entry under `### Changed` match the DDR. No stale model names outside the Contract. Start Acceptance Testing. |
+| 2026-12-22 12:58 +0100 | Quality@Crew1 | Project Manager | Acceptance Testing checked @ 0053de6 (full-suite 36 of 36, routing checks 7 of 7). The pre-existing empty `VIBEOS_MODEL=` behaviour in `Host.boot` is out of this Change's scope, per the DDR. User Validation accepted by User @ 0053de6. Integration & Closure is next. |
 | 2026-12-22 13:05 +0100 | Developer@Crew1 | Quality@Crew1 | Implementation done @ 5cf3328. Defaults, `DotEnv.setting`, Host injection, shell update model, tests, `.env.example`, README and CHANGELOG are in. Full suite 36 of 36 passed. Please check the Implementation Goal. |
 | 2026-12-22 13:15 +0100 | Technical Writer@Crew1 | Quality@Crew1 | User Documentation done @ 29a8277. Reviewed README settings table and model tip, CHANGELOG entry (redundant "Changed:" prefix removed), and `.env.example` LiteLLM note (gateway names must match the gateway's configuration; not stated as verified). No stale model names outside the Contract. Strict Sphinx build exit 0. Please check the User Documentation Goal. |
 
@@ -80,8 +81,8 @@ rebuild. `.env.example` and the README show both variables with their defaults.
 | **Infrastructure Impact** | Admin | `### Infrastructure & Tooling` records directly confirmed changes or no-change assessments for affected infrastructure and tooling. | Quality | checked @ ebf48813e0e8cd64454da161ce5e1872b4488349 |
 | **Implementation** | Developer | Code/templates realize the specification. | Quality | checked @ 5cf332835c13180642afe77511b767ed975e5c13 |
 | **User Documentation** | Technical Writer | Affected guides and available documentation links are coherent, reviewed, and build cleanly. | Quality | checked @ 29a82775ced8c1fb7706ad5bf24773207b923ab0 |
-| **Acceptance Testing** | Tester | Domain checks, adversarial unautomated-behavior walkthroughs, and one full-suite gate prove the outcome. | Quality | done @ 0053de6 |
-| **User Validation** | Quality | Observable outcome is presented from the crew worktree and accepted directly by User. | User | open |
+| **Acceptance Testing** | Tester | Domain checks, adversarial unautomated-behavior walkthroughs, and one full-suite gate prove the outcome. | Quality | checked @ 0053de6cb7cc494eff93a8f8ab513cc2af1b49f4 |
+| **User Validation** | Quality | Observable outcome is presented from the crew worktree and accepted directly by User. | User | accepted by User @ 0053de6cb7cc494eff93a8f8ab513cc2af1b49f4 |
 | **Integration & Closure** | Project Manager | All other active Goals are checked; feature is squash-integrated, pushed, statistics recorded, and locks released. | — | open |
 
 ## Records
