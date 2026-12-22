@@ -3,7 +3,7 @@
 **Status:** active<br>
 **Definitions:** `docs/VibeOS Contracts/change.md`. Read it first; this Contract applies.<br>
 **Contract owner:** Project Manager<br>
-**Current responsibility:** Quality@Crew1<br>
+**Current responsibility:** Tester@Crew1<br>
 **Current blocker:** none<br>
 **Created:** 2026-12-22<br>
 **Assigned crew:** Crew1<br>
@@ -41,6 +41,7 @@
 | 2026-12-22 09:47 +0100 | Tester@Crew1 | Quality@Crew1 | Acceptance Testing done @ 377012f: full-suite gate passes (35 of 35), `prefetchList()` edge cases pass (7 of 7), walkthroughs recorded. Please check the Acceptance Testing Goal; then User Validation (Quality). |
 | 2026-12-22 10:40 +0100 | Tester@Crew1 | Quality@Crew1 | Acceptance Testing done @ c82c60f for the icon design: full-suite gate 35 of 35; icon domain checks 35 of 35 (six names, case and spacing, installed default names, `constructor`); seven SVG blocks well-formed. Walkthroughs by code reading. One Finding (round 10): installed and prefetch names are compared case-sensitively for the duplicate skip. Please check the Goal and round 10. |
 | 2026-12-22 10:18 +0100 | Quality@Crew1 | Developer@Crew1 | Round 10 verified: `renderIcons` (`shell.html` line 705) skips a prefetch name only on an exact match, while the art lookup ignores case and spaces. Installed `PAINT` plus prefetch `Paint` shows two icons. Reopened Implementation and Acceptance Testing. Fix the duplicate skip to the same trimmed, case-insensitive match; the Contract already requires it (DDR "The name match ignores case and surrounding spaces"). |
+| 2026-12-22 10:20 +0100 | Quality@Crew1 | Tester@Crew1 | Implementation checked @ 2a987d9. The duplicate skip uses the same trimmed, lowercase match as the art lookup; `shell.html` scripts parse. Acceptance Testing stays reopened (round 10): re-run the duplicate check, then hand back to Quality. |
 | 2026-12-22 10:01 +0100 | Project Manager | Quality@Crew1 | ACK of 143a3cf. Scope changed by the User (Intent @ 394a50a, Intent & Release checked @ 394a50a): icon design is in Scope. Please reopen Architecture & Specification, Implementation, User Documentation and Acceptance Testing, then hand to Architect@Crew1. |
 | 2026-12-22 10:08 +0100 | Architect@Crew1 | Quality@Crew1 | Icon Design specified; Architecture & Specification done @ b26658b3e24b558c37dfe44797956b5455e12fe6. Please check the Oracle; open reading to confirm in Findings round 6. Then Implementation (Developer). |
 
@@ -96,7 +97,7 @@ app shows the better default icon.
 | **Intent & Release** | Project Manager | Goal, Value, Scope, Observable Outcome, mode, and feature branch are recorded; User releases the Contract. | User | checked @ 394a50a404dc8c5cafdc1ce4d9d57e41356a49f3 |
 | **Architecture & Specification** | Architect | The project's impact skill script is authoritative for discovered Need IDs: `### Impact` records the query and a disposition for every reported ID, with directly identified artifacts outside the script's reach recorded separately. Affected Needs/artifacts and architecture match the settled intent; strict docs and graph checks pass. | Quality | checked @ b26658b3e24b558c37dfe44797956b5455e12fe6 |
 | **Infrastructure Impact** | Admin | `### Infrastructure & Tooling` records directly confirmed changes or no-change assessments for affected infrastructure and tooling. | Quality | checked @ 3f424034367d253edf0f53addf0c9ec02821ed30 |
-| **Implementation** | Developer | Code/templates realize the specification. | Quality | done @ 2a987d9406deeea3a8db35fc6d2eaa2733b16eeb |
+| **Implementation** | Developer | Code/templates realize the specification. | Quality | checked @ 2a987d9406deeea3a8db35fc6d2eaa2733b16eeb |
 | **User Documentation** | Technical Writer | Affected guides and available documentation links are coherent, reviewed, and build cleanly. | Quality | checked @ c6d2ce2 |
 | **Acceptance Testing** | Tester | Domain checks, adversarial unautomated-behavior walkthroughs, and one full-suite gate prove the outcome. | Quality | reopened (see Findings round 10) |
 | **User Validation** | Quality | Observable outcome is presented from the crew worktree and accepted directly by User. | User | needs changes (see Findings round 4) |
@@ -291,3 +292,4 @@ SVG or the default. The SVG is inserted as markup only from these constants.
 | 9 | — | User Documentation | Quality | Checked @ c6d2ce2. README "Common apps in advance" and CHANGELOG match the icon design: six built-in apps have their own Windows 95 style icon, other prefetch apps get the plain default. | — |
 | 10 | Medium | Implementation | Tester | Duplicate icon: `renderIcons` skips a prefetch name only when `installedNames.indexOf(n)` finds an exact match (`VibeOS/shell.html` line 705). The art lookup (`knownIcon`) is case-insensitive and trimmed. So installed `PAINT` plus prefetch `paint` shows two icons, `app:PAINT` and `app:paint`. Same for installed names with surrounding spaces. Fix options for Developer and Architect: compare with the same trim and lowercase rule, or state in the Specification that the duplicate check is exact. Decide; Tester does not change code. | — |
 | 11 | Medium | Implementation, Acceptance Testing | Quality | Verified Tester round 10. The duplicate skip in `renderIcons` (line 705) is case-sensitive and untrimmed, but the Contract requires the match to ignore case and spaces (DDR "The name match ignores case and surrounding spaces"; one icon per app). No spec change is needed. Developer fixes the code; Tester re-runs the duplicate check and Quality re-checks. | — |
+| 12 | — | Implementation | Quality | Checked @ 2a987d9. Duplicate skip compares installed names trimmed and lowercased, matching the art lookup; `PAINT` plus prefetch `Paint` shows one icon. | — |
