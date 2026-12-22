@@ -3,7 +3,7 @@
 **Status:** active<br>
 **Definitions:** `docs/VibeOS Contracts/change.md`. Read it first; this Contract applies.<br>
 **Contract owner:** Project Manager<br>
-**Current responsibility:** Quality@Crew1<br>
+**Current responsibility:** Project Manager<br>
 **Current blocker:** none<br>
 **Created:** 2026-12-22<br>
 **Assigned crew:** Crew1<br>
@@ -45,6 +45,7 @@
 | 2026-12-22 10:20 +0100 | Quality@Crew1 | Tester@Crew1 | Implementation checked @ 2a987d9. The duplicate skip uses the same trimmed, lowercase match as the art lookup; `shell.html` scripts parse. Acceptance Testing stays reopened (round 10): re-run the duplicate check, then hand back to Quality. |
 | 2026-12-22 10:01 +0100 | Project Manager | Quality@Crew1 | ACK of 143a3cf. Scope changed by the User (Intent @ 394a50a, Intent & Release checked @ 394a50a): icon design is in Scope. Please reopen Architecture & Specification, Implementation, User Documentation and Acceptance Testing, then hand to Architect@Crew1. |
 | 2026-12-22 10:23 +0100 | Quality@Crew1 | Quality@Crew1 | Acceptance Testing checked @ af4d9db (duplicate checks 8 of 8, full-suite 35 of 35, strict build exit 0). Round 11 case-variant prefetch names (`Paint` and `paint`) left as an open decision for Architect: the DDR drops exact duplicates only. Quality presents User Validation next. |
+| 2026-12-22 10:31 +0100 | Quality@Crew1 | Project Manager | User Validation accepted by User @ d30e9a8 for the icon design (rebuilt app: six built-in icons, plain default for other prefetch apps, double click opens). Integration & Closure is next. Open for Architect: round 11 case-variant prefetch names. |
 | 2026-12-22 10:08 +0100 | Architect@Crew1 | Quality@Crew1 | Icon Design specified; Architecture & Specification done @ b26658b3e24b558c37dfe44797956b5455e12fe6. Please check the Oracle; open reading to confirm in Findings round 6. Then Implementation (Developer). |
 
 ## Resources
@@ -102,7 +103,7 @@ app shows the better default icon.
 | **Implementation** | Developer | Code/templates realize the specification. | Quality | checked @ 2a987d9406deeea3a8db35fc6d2eaa2733b16eeb |
 | **User Documentation** | Technical Writer | Affected guides and available documentation links are coherent, reviewed, and build cleanly. | Quality | checked @ c6d2ce2 |
 | **Acceptance Testing** | Tester | Domain checks, adversarial unautomated-behavior walkthroughs, and one full-suite gate prove the outcome. | Quality | checked @ af4d9db0fd7d1bc9a5907bc892624c486124bc0b |
-| **User Validation** | Quality | Observable outcome is presented from the crew worktree and accepted directly by User. | User | needs changes (see Findings round 4) |
+| **User Validation** | Quality | Observable outcome is presented from the crew worktree and accepted directly by User. | User | accepted by User @ d30e9a854e83dff1f88eea4ee03a27249741790d |
 | **Integration & Closure** | Project Manager | All other active Goals are checked; feature is squash-integrated, pushed, statistics recorded, and locks released. | — | open |
 
 ## Records
@@ -299,3 +300,4 @@ SVG or the default. The SVG is inserted as markup only from these constants.
 | 12 | — | Implementation | Quality | Checked @ 2a987d9. Duplicate skip compares installed names trimmed and lowercased, matching the art lookup; `PAINT` plus prefetch `Paint` shows one icon. | — |
 | 11 | Low | Implementation | Tester | Observation at af4d9db: prefetch names `Paint` and `paint` with no installed app give two icons. `prefetchList` drops only exact duplicates, but the installed-name skip is case-insensitive. Decide with Architect: keep (names differ as typed) or drop case variants too, as the installed rule now does. Not a regression of round 10. | — |
 | 13 | — | Acceptance Testing | Quality | Checked @ af4d9db. Duplicate-icon checks 8 of 8, full-suite gate 35 of 35, strict build exit 0. Round 11 (Low) is an open decision for Architect: prefetch names `Paint` and `paint` give two icons because the prefetch list drops exact duplicates only, as the DDR says. | — |
+| 14 | — | User Validation | User | Accepted: the observable outcome is confirmed on the rebuilt app at d30e9a8 (six built-in icons, plain default for other prefetch apps, double click opens). | — |
