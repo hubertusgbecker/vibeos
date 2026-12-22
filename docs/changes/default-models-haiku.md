@@ -4,7 +4,7 @@
 **Definitions:** `docs/VibeOS Contracts/change.md`. Read it first; this Contract applies.<br>
 **Contract owner:** Project Manager<br>
 **Current responsibility:** Project Manager<br>
-**Current blocker:** Crew1 is held by the Change `prefetch-app-desktop-icons` until it is integrated. The crew starts after that Change closes and this Contract is released by the User.<br>
+**Current blocker:** User check on `Intent & Release` is open. No other Goal starts before it.<br>
 **Created:** 2026-12-22<br>
 **Assigned crew:** Crew1<br>
 **Branch:** `feature/default-models-haiku`<br>
@@ -19,7 +19,7 @@
 
 | Resource | Held by | Status |
 |---|---|---|
-| `Crew1` | Project Manager | not held (held by `prefetch-app-desktop-icons`) |
+| `Crew1` | Project Manager | not held (free after the Change `prefetch-app-desktop-icons`; acquired when the User releases this Contract) |
 | `development` | Project Manager | not held |
 
 ## Intent
@@ -113,5 +113,5 @@ directly: `VibeOS/AnthropicClient.swift`, `VibeOS/Host.swift`,
 
 | Round | Severity | Goal | Owner | Finding or approval | Commit |
 |---|---|---|---|---|---|
-| 0 | Info | Intent & Release | Project Manager | Dependency: this Change is stacked on `feature/prefetch-app-desktop-icons` (PR #3), because both change `.env.example`, `README.md` and `CHANGELOG.md`. Retarget this PR to `development` after PR #3 is merged. | — |
+| 0 | Info | Intent & Release | Project Manager | Dependency resolved: PR #3 (Change `prefetch-app-desktop-icons`) is merged into `development` at `5179884`, so this Change builds on `.env.example`, `README.md` and `CHANGELOG.md` as they are there. This PR targets `development`. | — |
 | 0 | Info | Intent & Release | Project Manager | Model names are used as the User gave them (`claude-haiku-5-5`, `claude-sonnet-5-5`). The README today shows names with a date or a dot version (`claude-haiku-4-5-20251001`, `claude-sonnet-4-6`). The Architect checks that the new names are valid for the Anthropic API and for the LiteLLM gateway in `.env.example`, and records the result in the ADR. | — |
