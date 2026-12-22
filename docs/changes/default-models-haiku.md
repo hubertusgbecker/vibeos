@@ -117,9 +117,6 @@ below were identified directly; they are not impact-tool evidence.
 | Model names verified. `claude-haiku-5-5` is the Claude API ID of Claude Haiku 5.5 ("Latest", released 2026-10-07, retirement not sooner than 2027-10-07), per [Models overview](https://platform.claude.com/docs/en/models/overview) and [Haiku 5.5 page](https://platform.claude.com/docs/en/models/haiku-5-5/overview). `claude-sonnet-5-5` is the Claude API ID of Claude Sonnet 5.5, status "Active (legacy)", released 2026-09-28, retirement not sooner than 2027-09-28, per [Sonnet 5.5 page](https://platform.claude.com/docs/en/models/sonnet-5-5/overview). The current Sonnet is `claude-sonnet-5-6`. LiteLLM gateway names: NOT verified. They depend on the gateway's `model_list`, which this Architect cannot read. The User must check the gateway. | Anthropic's own docs confirm both IDs for the API. The gateway is outside this environment. | — |
 | `claude-sonnet-5-5` is legacy. Keeping it is an open decision for Project Manager and User; see Findings. This Architect keeps the Intent's name. | Scope is fixed by the Intent. | — |
 
-| Surface | Change or assessment | Rationale | Commit |
-|---|---|---|---|
-
 ### Design Decision Records (DDR)
 
 | Decision | Rationale | Commit |
@@ -136,6 +133,12 @@ below were identified directly; they are not impact-tool evidence.
 
 | Surface | Change or assessment | Rationale | Commit |
 |---|---|---|---|
+| `.github/workflows/ci.yml` | no change | Runs `xcodebuild test` with no `VIBEOS_*` variable and no `.env` on the runner. The new default is in code (`AnthropicClient`), so the golden test in CI sees it with no workflow change. | — |
+| `VibeOS.xcodeproj/xcshareddata/xcschemes/VibeOS.xcscheme` | no change | `VIBEOS_ENV_FILE` is set only in `LaunchAction` (the variable is at line 65; `EnvironmentVariables` lines 63–69; `LaunchAction` lines 43–70). `TestAction` (lines 25–42) is unchanged. `VIBEOS_MODEL_COMPLEX` needs no scheme entry: its default is in code and `.env` can set it. | — |
+| `VibeOS.xcodeproj` (`project.pbxproj`) | no change | No source or test file is added or removed. The branch diff against `5179884` adds only the Contract. | — |
+| `.gitignore` | no change | `.env` is ignored (line 1). `.env.example` stays tracked. | — |
+| `docs/conf.py`, Sphinx build (`sphinx-build -W`) | no change | The build reads `docs/` only. No file under `docs/` includes `README.md` or `CHANGELOG.md`. | — |
+| `.env.example` | no tooling change | Read by no tool, workflow or script. Referenced by `README.md` (line 77) and `CONTRIBUTING.md` (line 8, still accurate). Content is an Implementation task. | — |
 
 ### Verification
 
