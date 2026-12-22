@@ -1,9 +1,9 @@
 # Tool Development Admin Setup
 
-**Status:** active<br>
+**Status:** closed<br>
 **Definitions:** inline below<br>
 **Contract owner:** Admin<br>
-**Current responsibility:** Project Manager<br>
+**Current responsibility:** none<br>
 **Current blocker:** none<br>
 **Target project root:** {path}<br>
 **Flight profile:** `tool-dev`<br>
@@ -119,6 +119,7 @@
 | Date-Time | From Actor | To Actor | Note |
 |---|---|---|---|
 | 2026-12-22 08:09 +0100 | Admin | Project Manager | Verified tool-dev setup and synchronized Crew1; review ontology fit. |
+| 2026-12-22 09:01 +0100 | Project Manager | none | ACK of Handoff Readiness at d79fe96; Contract closed; ontology fit reviewed. |
 
 ## Intent
 
@@ -135,7 +136,7 @@ and Crew1 to Project Manager.
 | **Actors, Crew & Resources** | Admin | The declared Actors, Crew1 and resources are established; seeds, existing memory and ignore boundaries are verified. | — | done @ 30f450f781b10ade638097c59a9547b0b70219f7 |
 | **Verification & Baseline** | Admin | Integrity, inventory, preservation and the zero-warning documentation build pass; the verified baseline agrees with this record. | — | done @ 80a244f26e30a41926cf90e01b6e28704dd287bf |
 | **Integration & Crew1 Sync** | Admin | The approved outputs are integrated, committed license assets verified, and Crew1 synced with a zero-warning build. | — | done @ d79fe96515703adbdb2833ac89e9e5a9605af84b |
-| **Handoff Readiness** | Admin | Verified Setup is integrated, Crew1 is synchronized, and the handoff summary is recorded. | Project Manager | done @ d79fe96515703adbdb2833ac89e9e5a9605af84b |
+| **Handoff Readiness** | Admin | Verified Setup is integrated, Crew1 is synchronized, and the handoff summary is recorded. | Project Manager | checked @ d79fe96515703adbdb2833ac89e9e5a9605af84b |
 
 ## Records
 
@@ -275,3 +276,43 @@ Transfer `tool-dev` on `development`, with releases on `main`, to Project
 Manager. All five Contracts are installed under `docs/VibeOS Contracts/`;
 the project-owned seven-type ontology is `docs/VibeOS Ontology/ontology.toml`.
 Ask Project Manager to review the ontology's fit with VibeOS.
+
+### Project Manager acknowledgement
+
+Project Manager refreshed its context and role card, and verified the transfer
+at `c944b15` (Current responsibility: Project Manager; Handover log entry
+present). Verified at `d79fe96`: the cited commits `5d090f5`, `80a244f` and
+`62afb8c` are on `development`; `git status` is clean for tracked files; the
+five Contracts, eight role cards, ontology and six skills are installed; and
+`.syspilot/project.toml` reads `baseline_status = "verified"`. A fresh strict
+build (`.venv/bin/sphinx-build -b html docs docs/_build/... -W --keep-going`)
+exits 0 with no warnings, and `docs/conf.py` loads `VibeOS Ontology/ontology.toml`.
+Handoff Readiness is checked at `d79fe96`; this ACK closes the Contract.
+
+Open observations for Admin, not blocking closure: `.jarvis/resourcelogs/2026-12-22.jsonl`
+is untracked; `.syspilot/stats/` and `docs/_build/` are ignored, as planned.
+
+### Ontology fit review (Project Manager)
+
+Verdict: **fits VibeOS; adopt**, subject to the User's decision. Reasons:
+
+- VibeOS is a Swift macOS app with XCTest suites (`VibeOSTests/`) and a Sphinx
+  docs site. The `req` → `design` → `vc` chain maps to specifications and tests,
+  and the `realized_by` option points to Swift sources such as `VibeOS/Host.swift`,
+  which the seven-type ontology supports without code-level tracing.
+- The mandatory-link warnings in `ontology.toml` apply only to Needs that exist.
+  The docs contain no Needs yet, so the strict build stays clean now and the
+  first Change can introduce the graph.
+
+Conditions and gaps, for a normal Change to address (ontology changes go
+through Change per `docs/VibeOS Ontology/ontology.md`):
+
+1. Exactly one `root` is required by the ontology but not enforced by any
+   warning. The first Change adding a `story` must also add the single `root`.
+2. VibeOS generates apps with a language model at runtime. Requirements on
+   generated app behaviour are non-deterministic, so their `vc` needs a defined
+   check, and `ac` (human-judged) carries most of that weight.
+3. `ontology.toml` line 3 describes itself as an "Example ontology". For a
+   project-owned ontology this text is misleading and should be corrected.
+
+Decision owner: User (adoption); Project Manager proposes the first Change.
