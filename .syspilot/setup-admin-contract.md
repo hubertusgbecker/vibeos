@@ -130,8 +130,8 @@ and Crew1 to Project Manager.
 |---|---|---|---|---|
 | **Continuation** | Admin | Admin's context and role are refreshed; the Bootstrap handover, Setup Decision Records and this record agree; acknowledgement is committed before other target writes. | — | done @ 62afb8cf46d5f0b361275e026dab3665f431b0ca |
 | **Setup Plan** | Admin | Preflight, execution-path dry run, dispositions and authorization scope are recorded in a reviewable consolidated plan. | User | checked @ 6c2f4ad62848ca1b293b66563e4e52a59a03721e |
-| **Project Installation** | Admin | The approved profile inventory is installed and matches the plan and pinned sources. | — | open |
-| **Actors, Crew & Resources** | Admin | The declared Actors, Crew1 and resources are established; seeds, existing memory and ignore boundaries are verified. | — | open |
+| **Project Installation** | Admin | The approved profile inventory is installed and matches the plan and pinned sources. | — | done @ 30f450f781b10ade638097c59a9547b0b70219f7 |
+| **Actors, Crew & Resources** | Admin | The declared Actors, Crew1 and resources are established; seeds, existing memory and ignore boundaries are verified. | — | done @ 30f450f781b10ade638097c59a9547b0b70219f7 |
 | **Verification & Baseline** | Admin | Integrity, inventory, preservation and the zero-warning documentation build pass; the verified baseline agrees with this record. | — | open |
 | **Integration & Crew1 Sync** | Admin | The approved outputs are integrated, committed license assets verified, and Crew1 synced with a zero-warning build. | — | open |
 | **Handoff Readiness** | Admin | Verified Setup is integrated, Crew1 is synchronized, and the handoff summary is recorded. | Project Manager | open |
