@@ -125,6 +125,12 @@ below were identified directly; they are not impact-tool evidence.
 
 | Surface | Change or assessment | Rationale | Commit |
 |---|---|---|---|
+| `.github/workflows/ci.yml` | no change | Runs `xcodebuild test -scheme VibeOS` with no `VIBEOS_*` variable set. The runner has no `.env` (git-ignored), so `Host` keeps the built-in defaults, as today. | — |
+| `VibeOS.xcodeproj/xcshareddata/xcschemes/VibeOS.xcscheme` | no change | `VIBEOS_ENV_FILE` is set only in `LaunchAction` (lines 63–69). `TestAction` (lines 25–42) does not read it, so CI tests are unaffected. | — |
+| `.github/workflows/branch-policy.yml` | no change | Checks only the head branch of pull requests into `main`. No settings involved. | — |
+| `.gitignore` | no change | `.env` is ignored (line 1). `git check-ignore` matches `.env` only, so `.env.example` stays tracked. | — |
+| `docs/conf.py`, Sphinx build (`sphinx-build -W`) | no change | The build reads `docs/` only. No file under `docs/` includes `README.md` or `CHANGELOG.md`, so the README and CHANGELOG edits do not affect it. | — |
+| `.env.example` | no tooling change | No tool, workflow or script reads it. Referenced only by `README.md` (line 77) and `CONTRIBUTING.md` (line 8, still accurate). Content is an Implementation task. | — |
 
 ### Verification
 
