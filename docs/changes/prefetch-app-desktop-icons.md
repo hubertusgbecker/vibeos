@@ -3,7 +3,7 @@
 **Status:** active<br>
 **Definitions:** `docs/VibeOS Contracts/change.md`. Read it first; this Contract applies.<br>
 **Contract owner:** Project Manager<br>
-**Current responsibility:** Developer@Crew1<br>
+**Current responsibility:** Quality@Crew1<br>
 **Current blocker:** none<br>
 **Created:** 2026-12-22<br>
 **Assigned crew:** Crew1<br>
@@ -22,6 +22,7 @@
 | 2026-12-22 09:28 +0100 | Quality@Crew1 | Project Manager | Architecture & Specification checked @ f3a8bb6. Round 1 fixes verified. Next open Goals: Infrastructure Impact (Admin), Implementation (Developer). |
 | 2026-12-22 09:24 +0100 | Project Manager | Admin@Crew1 | ACK of cb5722b. Start Infrastructure Impact. Implementation (Developer) follows after your handback. |
 | 2026-12-22 09:40 +0100 | Admin@Crew1 | Developer@Crew1 | Infrastructure Impact done @ 3f42403. No CI, scheme, `.gitignore` or docs-build change is needed; `.env.example` is content only. Start Implementation. Quality: please check the Infrastructure Impact Goal. |
+| 2026-12-22 09:28 +0100 | Developer@Crew1 | Quality@Crew1 | Implementation done @ bfac927. Build and `DotEnvTests` pass (6 of 6); shell script parses. Please check the Implementation Goal. The OPEN DDR is decided (`.env.example` shows defaults, LiteLLM values as comments). |
 
 ## Resources
 
@@ -66,7 +67,7 @@ a rebuild. `.env.example` shows all standard variables with their defaults.
 | **Intent & Release** | Project Manager | Goal, Value, Scope, Observable Outcome, mode, and feature branch are recorded; User releases the Contract. | User | checked @ 0c6e245e9f409d70132fa7b3479421d8b8f4a3c1 |
 | **Architecture & Specification** | Architect | The project's impact skill script is authoritative for discovered Need IDs: `### Impact` records the query and a disposition for every reported ID, with directly identified artifacts outside the script's reach recorded separately. Affected Needs/artifacts and architecture match the settled intent; strict docs and graph checks pass. | Quality | checked @ f3a8bb6d48286cb07d3eb0414e9c4477bba2d609 |
 | **Infrastructure Impact** | Admin | `### Infrastructure & Tooling` records directly confirmed changes or no-change assessments for affected infrastructure and tooling. | Quality | done @ 3f424034367d253edf0f53addf0c9ec02821ed30 |
-| **Implementation** | Developer | Code/templates realize the specification. | Quality | open |
+| **Implementation** | Developer | Code/templates realize the specification. | Quality | done @ bfac927c01e99a8a511295dbf2236de568c10254 |
 | **User Documentation** | Technical Writer | Affected guides and available documentation links are coherent, reviewed, and build cleanly. | Quality | open |
 | **Acceptance Testing** | Tester | Domain checks, adversarial unautomated-behavior walkthroughs, and one full-suite gate prove the outcome. | Quality | open |
 | **User Validation** | Quality | Observable outcome is presented from the crew worktree and accepted directly by User. | User | open |
@@ -120,7 +121,7 @@ below were identified directly; they are not impact-tool evidence.
 | Double click calls the existing `openApp(name)`. `start()` already uses the cache or the running prefetch job. The open path is not changed. | Intent: the icon uses the prefetched app when it is ready. | — |
 | `.env.example` lists the ten README settings variables. Each shows its default. Every variable is a commented line with its default, except the active lines of the chosen option. Option A (keep the LiteLLM values): active `VIBEOS_API_KEY`, `VIBEOS_BASE_URL`, `VIBEOS_MODEL` and `VIBEOS_SYSTEM_IN_USER=1`. Option B (defaults): active `VIBEOS_API_KEY` only; the LiteLLM values appear as comments. The Developer chooses A or B (see the OPEN row). | Copying the file must keep the built-in defaults; the Observable Outcome needs every variable with its default visible. | — |
 | `VIBEOS_ENV_FILE` and `VIBEOS_DATA_DIR` are real-environment-only. A value in `.env` has no effect. Exact wording. README "Configuration", first paragraph, after "...then from a `.env` file.": "`VIBEOS_ENV_FILE` and `VIBEOS_DATA_DIR` are the exception: set them as real environment variables (the shared Xcode scheme sets `VIBEOS_ENV_FILE`); a value in `.env` has no effect." README settings table: append to the Purpose cell of both rows: "Real environment only; a value in `.env` has no effect." `.env.example` header, after "Real environment variables win over `.env` values.": "`VIBEOS_ENV_FILE` and `VIBEOS_DATA_DIR` are read only from the real environment; a value in this file has no effect." Each of the two commented lines gets the same note. | `VIBEOS_ENV_FILE` selects the `.env`; `VIBEOS_DATA_DIR` is read by `Persistence` from the process environment and also locates the `.env`. | — |
-| OPEN for Developer: keep the LiteLLM example values (`VIBEOS_BASE_URL`, `VIBEOS_MODEL`, `VIBEOS_SYSTEM_IN_USER=1`) or show the defaults with LiteLLM values as comments. | Findings row 0 assigns this to the Developer in a DDR. This Architect does not decide it. | — |
+| Decided by Developer (Option B): `.env.example` shows the defaults. The only active line is `VIBEOS_API_KEY`. The LiteLLM values (`VIBEOS_BASE_URL`, `VIBEOS_MODEL`, `VIBEOS_SYSTEM_IN_USER=1`) are commented in the file. | Copying the file keeps the built-in defaults, as the DDR above requires. | bfac927 |
 
 ### Infrastructure & Tooling
 
@@ -137,6 +138,9 @@ below were identified directly; they are not impact-tool evidence.
 
 | Owner | Command, walkthrough, or review | Outcome | Commit |
 |---|---|---|---|
+| Developer | `xcodebuild test -project VibeOS.xcodeproj -scheme VibeOS -destination 'platform=macOS' -only-testing:VibeOSTests/DotEnvTests` | Build succeeded; 6 of 6 passed | bfac927 |
+| Developer | `node` `vm.Script` parse of the `<script>` blocks of `VibeOS/shell.html` | Parses | bfac927 |
+| Developer | Not run: the icons, prefetch list and `.env` wiring in the running app. Tester checks these per the Acceptance Testing Goal. | — | — |
 
 ### Findings & Final Approval
 
