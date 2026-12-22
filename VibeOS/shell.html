@@ -628,7 +628,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     if (w.busy) return;
     w.history.push({ role: "user", content: text });
     w.buf = ""; w.mode = "update"; w.busy = true;
-    post({ id: w.id, messages: w.history, max: 3500 });
+    post({ id: w.id, messages: w.history, max: 3500, model: window.VIBE_MODEL_COMPLEX });
   }
   function save(w) { post({ control: "savecache", app: w.app, doc: w.doc || "", history: w.history, v: CACHE_V }); }
 

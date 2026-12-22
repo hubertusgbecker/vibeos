@@ -13,6 +13,11 @@ final class DotEnvTests: XCTestCase {
         XCTAssertEqual(DotEnv.baseURL(["VIBEOS_API_BASE": "http://a", "VIBEOS_BASE_URL": "http://b"]), "http://a")
         XCTAssertEqual(DotEnv.baseURL([:]), "https://api.anthropic.com")
     }
+    func testSettingFallsBackOnlyWhenMissingOrEmpty() {
+        XCTAssertEqual(DotEnv.setting("K", in: [:], default: "d"), "d")
+        XCTAssertEqual(DotEnv.setting("K", in: ["K": ""], default: "d"), "d")
+        XCTAssertEqual(DotEnv.setting("K", in: ["K": "v"], default: "d"), "v")
+    }
     func testKeyOrder() {
         XCTAssertEqual(DotEnv.apiKey(["VIBEOS_API_KEY": "a", "ANTHROPIC_API_KEY": "b"]), "a")
         XCTAssertEqual(DotEnv.apiKey(["ANTHROPIC_API_KEY": "b"]), "b")

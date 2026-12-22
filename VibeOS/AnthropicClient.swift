@@ -8,8 +8,12 @@ struct ChatMessage {
 // Streams one chat request to the Messages API.
 // Test hooks: VIBEOS_API_BASE changes the host. VIBEOS_TIME_SCALE scales all retry waits.
 final class AnthropicClient {
+    // Default models: the fast one for new apps and AI calls, the stronger one for changes to an existing app.
+    static let defaultModel = "claude-haiku-5-5"
+    static let complexModel = "claude-sonnet-5-5"
+
     let apiKey: String
-    var model = "claude-haiku-4-5-20251001"
+    var model = AnthropicClient.defaultModel
 
     init(apiKey: String) { self.apiKey = apiKey }
 
