@@ -1,10 +1,10 @@
 # Tool Development Admin Setup
 
-**Status:** blocked<br>
+**Status:** active<br>
 **Definitions:** inline below<br>
 **Contract owner:** Admin<br>
 **Current responsibility:** Admin<br>
-**Current blocker:** User check of revised dependency plan<br>
+**Current blocker:** none<br>
 **Target project root:** {path}<br>
 **Flight profile:** `tool-dev`<br>
 
@@ -129,7 +129,7 @@ and Crew1 to Project Manager.
 | Goal | Owner | Oracle | Checked by | Status |
 |---|---|---|---|---|
 | **Continuation** | Admin | Admin's context and role are refreshed; the Bootstrap handover, Setup Decision Records and this record agree; acknowledgement is committed before other target writes. | — | done @ 62afb8cf46d5f0b361275e026dab3665f431b0ca |
-| **Setup Plan** | Admin | Preflight, execution-path dry run, dispositions and authorization scope are recorded in a reviewable consolidated plan. | User | reopened |
+| **Setup Plan** | Admin | Preflight, execution-path dry run, dispositions and authorization scope are recorded in a reviewable consolidated plan. | User | checked @ 6c2f4ad62848ca1b293b66563e4e52a59a03721e |
 | **Project Installation** | Admin | The approved profile inventory is installed and matches the plan and pinned sources. | — | open |
 | **Actors, Crew & Resources** | Admin | The declared Actors, Crew1 and resources are established; seeds, existing memory and ignore boundaries are verified. | — | open |
 | **Verification & Baseline** | Admin | Integrity, inventory, preservation and the zero-warning documentation build pass; the verified baseline agrees with this record. | — | open |
@@ -149,8 +149,8 @@ this Contract against Syspilot v0.13.0 commit
 
 The User confirmed project name `VibeOS` (repository folder `vibeos`),
 selected all five profile Contracts, and approved the initial plan at
-`7e1ac83259874148c177ebe185bed3f609d0ad1b`. The dependency constraint below
-is a material revision and awaits User approval.
+`7e1ac83259874148c177ebe185bed3f609d0ad1b`, then approved the revised
+dependency plan at `6c2f4ad62848ca1b293b66563e4e52a59a03721e`.
 
 **Source and preflight.** Use `enthali/syspilot` tag `v0.13.0`, commit
 `28fe097b15cfb40fc6d00ea75d33d77427ec427f`. All 44 downloaded profile and
@@ -242,7 +242,7 @@ per-Actor path verification and Crew1 environment provisioning remain open.
 
 Sphinx-Needs 9.4.0 produced three deprecation warnings. A fresh strict build
 with Sphinx-Needs 6.0.0 and Sphinx 8.2.3 succeeded with zero warnings; the
-reproducible constraint requires the User's revised-plan approval.
+reproducible constraint was approved in the revised plan.
 
 ### Integration & Crew1 Sync
 
