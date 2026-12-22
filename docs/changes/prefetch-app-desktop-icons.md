@@ -3,7 +3,7 @@
 **Status:** active<br>
 **Definitions:** `docs/VibeOS Contracts/change.md`. Read it first; this Contract applies.<br>
 **Contract owner:** Project Manager<br>
-**Current responsibility:** Tester@Crew1<br>
+**Current responsibility:** Quality@Crew1<br>
 **Current blocker:** none<br>
 **Created:** 2026-12-22<br>
 **Assigned crew:** Crew1<br>
@@ -29,6 +29,7 @@
 | 2026-12-22 09:46 +0100 | Quality@Crew1 | Tester@Crew1 | User Documentation checked @ 80e595b. README and `.env.example` match the code: icons are not gated by `VIBEOS_PREFETCH`, and an empty `VIBEOS_PREFETCH_APPS` yields no icon. Strict docs build exit 0. Start Acceptance Testing. |
 | 2026-12-22 09:42 +0100 | Project Manager | Technical Writer@Crew1 | ACK of eb97b37. Start User Documentation. Acceptance Testing (Tester) follows after your handback. |
 | 2026-12-22 09:50 +0100 | Technical Writer@Crew1 | Quality@Crew1 | User Documentation done @ 80e595b. Please check the User Documentation Goal. Acceptance Testing (Tester) follows after your check. |
+| 2026-12-22 09:47 +0100 | Tester@Crew1 | Quality@Crew1 | Acceptance Testing done @ 377012f: full-suite gate passes (35 of 35), `prefetchList()` edge cases pass (7 of 7), walkthroughs recorded. Please check the Acceptance Testing Goal; then User Validation (Quality). |
 
 ## Resources
 
@@ -75,7 +76,7 @@ a rebuild. `.env.example` shows all standard variables with their defaults.
 | **Infrastructure Impact** | Admin | `### Infrastructure & Tooling` records directly confirmed changes or no-change assessments for affected infrastructure and tooling. | Quality | checked @ 3f424034367d253edf0f53addf0c9ec02821ed30 |
 | **Implementation** | Developer | Code/templates realize the specification. | Quality | checked @ 7acbd0075d79cccbdd03c2f6a8a2c9959fd6d73a |
 | **User Documentation** | Technical Writer | Affected guides and available documentation links are coherent, reviewed, and build cleanly. | Quality | checked @ 80e595b |
-| **Acceptance Testing** | Tester | Domain checks, adversarial unautomated-behavior walkthroughs, and one full-suite gate prove the outcome. | Quality | open |
+| **Acceptance Testing** | Tester | Domain checks, adversarial unautomated-behavior walkthroughs, and one full-suite gate prove the outcome. | Quality | done @ 377012f |
 | **User Validation** | Quality | Observable outcome is presented from the crew worktree and accepted directly by User. | User | open |
 | **Integration & Closure** | Project Manager | All other active Goals are checked; feature is squash-integrated, pushed, statistics recorded, and locks released. | — | open |
 
@@ -149,6 +150,9 @@ below were identified directly; they are not impact-tool evidence.
 | Developer | `node` `vm.Script` parse of the `<script>` blocks of `VibeOS/shell.html` | Parses | bfac927 |
 | Developer | Not run: the icons, prefetch list and `.env` wiring in the running app. Tester checks these per the Acceptance Testing Goal. | — | — |
 | Technical Writer | Read README (settings table, Using VibeOS, Configuration), CHANGELOG and `.env.example` against `Host.swift` and `shell.html` (`prefetchList`, icon loop). Strict Sphinx build (`-W --keep-going`) exit 0. | Done: README now says icons follow `VIBEOS_PREFETCH_APPS`, stay when `VIBEOS_PREFETCH` is off, empty means no icon, double click opens. `.env.example` has a note on `VIBEOS_PREFETCH_APPS`. CHANGELOG unchanged (already accurate). | 80e595b |
+| Tester | Full-suite gate: `xcodebuild test -project VibeOS.xcodeproj -scheme VibeOS -destination 'platform=macOS'` at 377012f. | 35 of 35 passed (`DotEnvTests` 6, `PersistenceTests` 13, `AnthropicClientTests` 16). `TEST SUCCEEDED`. | 377012f |
+| Tester | Domain check: loaded `prefetchList()` from `VibeOS/shell.html` in Node and ran 7 inputs: unset list (default), empty list, whitespace and empty names, duplicates after trim, duplicates after the 60-character cut, `null` and number entries, order kept. Scratch script, not committed. | 7 of 7 as specified. Empty host list gives no icons; duplicates collapse to one icon key. | 377012f |
+| Tester | Walkthrough by code reading (not run in the GUI): (1) `VIBEOS_PREFETCH=0` with default list: `renderIcons` does not read `VIBE_PREFETCH`, so icons show. (2) `VIBEOS_PREFETCH_APPS=` (empty) in `.env`: `Host` sets `[]`, no icons. (3) Installed `Paint` plus prefetch `Paint`: one icon, the installed one (`renderIcons` skips the prefetch name). (4) Real env `VIBEOS_PREFETCH_APPS` set and `.env` differs: real value wins (`DotEnv.merged`). (5) `VIBEOS_ENV_FILE` set to a missing path: no fallback to other `.env` files. (6) `VIBEOS_PREFETCH_APPS=Paint, WordPad` in `.env`: names trimmed. (7) Double click: `dblclick` calls `openApp(n)`. | Pass by code reading. Not observed on a running app: the desktop icons, double click, and `.env` changes without rebuild. These belong to User Validation. | 377012f |
 
 ### Findings & Final Approval
 
@@ -169,3 +173,4 @@ below were identified directly; they are not impact-tool evidence.
 | 3 | Low | Infrastructure Impact | Admin | Citation in the `VibeOS.xcscheme` row (`lines 63–69`) is not applied in the Records. Admin's correction is the text to use: `LaunchAction` lines 43–70, `VIBEOS_ENV_FILE` line 65, `EnvironmentVariables` lines 63–69, `TestAction` lines 25–42. The Goal stays `done`, not `checked`, until this is applied. | — |
 | 3 | — | Implementation | Quality | Closed by Quality @ 7acbd00: the empty-value `.env.example` lines are bare; the comment lines above carry the descriptions. | 7acbd00 |
 | 3 | — | Infrastructure Impact | Quality | Closed by Quality @ 3f42403: the `VibeOS.xcscheme` citation is corrected to Admin's text. | 6a2ba69 |
+| 4 | Info | Acceptance Testing | Tester | Parser limit, not changed by this Change: `DotEnv.parse` reads `KEY=   # note` (empty value, then comment) as the value `# note`, because the comment cut needs a space before `#`. Only an uncommented line with an empty value followed by a comment triggers it. `.env.example` avoids this shape (round 3 fix). For Project Manager: decide whether to fix `DotEnv.parse` in a separate Change. | — |
