@@ -7,7 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 - First version of VibeOS: a native macOS shell that lets a Claude model create the apps of a retro desktop on demand.
-- Desktop icon for each app of the prefetch list (`VIBEOS_PREFETCH_APPS` or the built-in list). A double click opens the app.
+- Desktop icon for each app of the prefetch list (`VIBEOS_PREFETCH_APPS` or the built-in list). A double click opens the app. The six built-in apps have their own Windows 95 style icon; other apps get a plain default icon.
 - `.env.example` lists every setting with its default value.
 - MIT license and README.
 - Unit tests with a local fake of the Anthropic API.

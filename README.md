@@ -26,8 +26,9 @@ Inspired by the vibeOS idea shown by Steve Sanderson at
   instantly the next time, also after a restart.
 - **Common apps in advance.** At start the shell quietly prepares Notepad,
   Calculator, Paint, Minesweeper, Solitaire and WordPad in the background. Each
-  of them also has a desktop icon; a double click opens it. You can change this
-  list with `VIBEOS_PREFETCH_APPS`.
+  of them has its own desktop icon in the Windows 95 style, and a double click
+  opens it. Any other app in the list gets a plain default icon. You can change
+  this list with `VIBEOS_PREFETCH_APPS`.
 - **A shared file system.** Apps read and write the same persistent files, so a
   note saved in one app can be opened in another. Files in `/Desktop/` show up
   as desktop icons.
