@@ -229,20 +229,36 @@ Crew1 sync and Project Manager handoff.
 
 ### Project Installation
 
-Profile files and the approved ignore integration were installed. The baseline
-remains `preparing`; final inventory and preservation verification are open.
+Profile inventory and approved ignore integration were committed at
+`31ebf7c11ebe458e46d1e444447665c020583554`. The revised installer dry run
+retained every installed destination byte-for-byte; source profile and license
+matched all 44 pinned Git blobs. The root license and unrelated ignored Jarvis
+instructions remain unchanged.
 
 ### Actors, Crew & Resources
 
-Jarvis registered the nine planned Actors and declared the four planned
-resources; Crew1 exists as a detached registered worktree. Independent
-per-Actor path verification and Crew1 environment provisioning remain open.
+Jarvis created root `Project Manager` and `Research`, and `Architect`,
+`Admin`, `Developer`, `Technical Writer`, `Tester` and `Quality` at `Crew1`;
+root `Admin` was created at Bootstrap. `jarvis_listActors` registered all nine.
+Their metadata directories are `.jarvis/actors/<role>` for root and
+`.jarvis/actors/Crew1/<role>` for crew; all resolve to the main checkout and
+are ignored there. All nine context paragraphs match the rendered seeds.
+Registration does not establish a live session's working directory.
+
+`git worktree list` reports `vibeos.worktrees/Crew1` as detached. Resources
+`Crew1`, `development`, `main` and `release-slot` were declared with no
+holders. Crew1's Python is
+`/Users/HUB6ST6/Projects/GitHub/hubertusgbecker/vibeos.worktrees/Crew1/.venv/bin/python`;
+it reports Sphinx-Needs 6.0.0 and Sphinx 8.2.3.
 
 ### Verification & Baseline
 
 Sphinx-Needs 9.4.0 produced three deprecation warnings. A fresh strict build
 with Sphinx-Needs 6.0.0 and Sphinx 8.2.3 succeeded with zero warnings; the
 reproducible constraint was approved in the revised plan.
+The approved command `.venv/bin/sphinx-build -b html docs docs/_build/strict
+-W --keep-going` succeeded in the main checkout with zero warnings. The
+profile's original requirements file is byte-identical to its source.
 
 ### Integration & Crew1 Sync
 
