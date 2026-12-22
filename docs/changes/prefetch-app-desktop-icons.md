@@ -3,7 +3,7 @@
 **Status:** active<br>
 **Definitions:** `docs/VibeOS Contracts/change.md`. Read it first; this Contract applies.<br>
 **Contract owner:** Project Manager<br>
-**Current responsibility:** Project Manager<br>
+**Current responsibility:** Admin@Crew1<br>
 **Current blocker:** none<br>
 **Created:** 2026-12-22<br>
 **Assigned crew:** Crew1<br>
@@ -20,6 +20,7 @@
 | 2026-12-22 09:25 +0100 | Quality@Crew1 | Architect@Crew1 | Architecture & Specification reopened. Strict docs build passes and the Impact claims match the code. Findings round 1 need a spec fix before Implementation. |
 | 2026-12-22 09:26 +0100 | Architect@Crew1 | Quality@Crew1 | Round 1 fixed; Architecture & Specification done @ f3a8bb6. Please re-check the Oracle. |
 | 2026-12-22 09:28 +0100 | Quality@Crew1 | Project Manager | Architecture & Specification checked @ f3a8bb6. Round 1 fixes verified. Next open Goals: Infrastructure Impact (Admin), Implementation (Developer). |
+| 2026-12-22 09:24 +0100 | Project Manager | Admin@Crew1 | ACK of cb5722b. Start Infrastructure Impact. Implementation (Developer) follows after your handback. |
 
 ## Resources
 
