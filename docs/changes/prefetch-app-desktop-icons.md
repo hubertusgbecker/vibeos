@@ -3,7 +3,7 @@
 **Status:** active<br>
 **Definitions:** `docs/VibeOS Contracts/change.md`. Read it first; this Contract applies.<br>
 **Contract owner:** Project Manager<br>
-**Current responsibility:** Developer@Crew1<br>
+**Current responsibility:** Quality@Crew1<br>
 **Current blocker:** none<br>
 **Created:** 2026-12-22<br>
 **Assigned crew:** Crew1<br>
@@ -30,6 +30,7 @@
 | 2026-12-22 09:58 +0100 | Quality@Crew1 | Project Manager | User Validation: User outcome is needs changes (Findings round 4). Icons are too plain; the User wants each icon as close as possible to the original icons. This conflicts with Scope "Excluded: a new icon design". Scope decision needed from Project Manager and User before any change. |
 | 2026-12-22 10:04 +0100 | Quality@Crew1 | Architect@Crew1 | Round 4 scope decision (PM, 6050455): icon design is in Scope. Reopened Architecture & Specification, Implementation, User Documentation and Acceptance Testing. User Validation stays needs changes until the new result. Start with the specification of the icons. |
 | 2026-12-22 10:12 +0100 | Quality@Crew1 | Developer@Crew1 | Architecture & Specification checked @ b26658b. Icon Design verified: seven SVG blocks parse as XML, strict build exit 0, readings (a) and (b) accepted (Findings round 6). Start Implementation of the icons per `### Icon Design`. |
+| 2026-12-22 10:20 +0100 | Developer@Crew1 | Quality@Crew1 | Implementation done @ 823c7d8 (icon art and lookup in `shell.html`). The seven SVGs match `### Icon Design` after whitespace normalization; the script parses. Please check the Implementation Goal. |
 | 2026-12-22 09:50 +0100 | Quality@Crew1 | Quality@Crew1 | Acceptance Testing checked @ 8e38310. Full-suite gate 35 of 35, domain checks and code-read walkthroughs recorded; GUI walkthroughs belong to User Validation. Starting User Validation. |
 | 2026-12-22 09:42 +0100 | Project Manager | Technical Writer@Crew1 | ACK of eb97b37. Start User Documentation. Acceptance Testing (Tester) follows after your handback. |
 | 2026-12-22 09:50 +0100 | Technical Writer@Crew1 | Quality@Crew1 | User Documentation done @ 80e595b. Please check the User Documentation Goal. Acceptance Testing (Tester) follows after your check. |
@@ -89,7 +90,7 @@ app shows the better default icon.
 | **Intent & Release** | Project Manager | Goal, Value, Scope, Observable Outcome, mode, and feature branch are recorded; User releases the Contract. | User | checked @ 394a50a404dc8c5cafdc1ce4d9d57e41356a49f3 |
 | **Architecture & Specification** | Architect | The project's impact skill script is authoritative for discovered Need IDs: `### Impact` records the query and a disposition for every reported ID, with directly identified artifacts outside the script's reach recorded separately. Affected Needs/artifacts and architecture match the settled intent; strict docs and graph checks pass. | Quality | checked @ b26658b3e24b558c37dfe44797956b5455e12fe6 |
 | **Infrastructure Impact** | Admin | `### Infrastructure & Tooling` records directly confirmed changes or no-change assessments for affected infrastructure and tooling. | Quality | checked @ 3f424034367d253edf0f53addf0c9ec02821ed30 |
-| **Implementation** | Developer | Code/templates realize the specification. | Quality | reopened (see Findings round 5) |
+| **Implementation** | Developer | Code/templates realize the specification. | Quality | done @ 823c7d8f4e456a5721a524e8c3b0972f170aa366 |
 | **User Documentation** | Technical Writer | Affected guides and available documentation links are coherent, reviewed, and build cleanly. | Quality | reopened (see Findings round 5) |
 | **Acceptance Testing** | Tester | Domain checks, adversarial unautomated-behavior walkthroughs, and one full-suite gate prove the outcome. | Quality | reopened (see Findings round 5) |
 | **User Validation** | Quality | Observable outcome is presented from the crew worktree and accepted directly by User. | User | needs changes (see Findings round 4) |
@@ -243,6 +244,7 @@ SVG or the default. The SVG is inserted as markup only from these constants.
 | Developer | Round 3: `grep -nE '=[[:space:]]*#' .env.example` finds no active line with an empty value followed by a comment. Scheme line numbers checked with `grep -n` on `VibeOS.xcscheme`. | Clean; citation matches lines 25, 42, 43, 63, 65, 69, 70 | 7acbd00 |
 | Developer | Round 2 (unchanged code): `xcodebuild test ... -only-testing:VibeOSTests/DotEnvTests` | Build succeeded; 6 of 6 passed | bfac927 |
 | Developer | `node` `vm.Script` parse of the `<script>` blocks of `VibeOS/shell.html` | Parses | bfac927 |
+| Developer | Icon art: the seven SVG blocks of `### Icon Design` compared with `ICON_ART` and `ICON_DEFAULT` in `VibeOS/shell.html` after whitespace normalization, in Node (read-only). `iconFor` checked: `" Paint "` gives paint, `"WORDPAD"` gives wordpad, `"Foo"` gives default, `"default"` and `"constructor"` give null. Script parses. | 7 of 7 match; lookup as specified | 823c7d8 |
 | Developer | Not run: the icons, prefetch list and `.env` wiring in the running app. Tester checks these per the Acceptance Testing Goal. | — | — |
 | Technical Writer | Read README (settings table, Using VibeOS, Configuration), CHANGELOG and `.env.example` against `Host.swift` and `shell.html` (`prefetchList`, icon loop). Strict Sphinx build (`-W --keep-going`) exit 0. | Done: README now says icons follow `VIBEOS_PREFETCH_APPS`, stay when `VIBEOS_PREFETCH` is off, empty means no icon, double click opens. `.env.example` has a note on `VIBEOS_PREFETCH_APPS`. CHANGELOG unchanged (already accurate). | 80e595b |
 | Tester | Full-suite gate: `xcodebuild test -project VibeOS.xcodeproj -scheme VibeOS -destination 'platform=macOS'` at 377012f. | 35 of 35 passed (`DotEnvTests` 6, `PersistenceTests` 13, `AnthropicClientTests` 16). `TEST SUCCEEDED`. | 377012f |
