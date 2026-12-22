@@ -3,7 +3,7 @@
 **Status:** active<br>
 **Definitions:** `docs/VibeOS Contracts/change.md`. Read it first; this Contract applies.<br>
 **Contract owner:** Project Manager<br>
-**Current responsibility:** Quality<br>
+**Current responsibility:** Project Manager<br>
 **Current blocker:** none<br>
 **Created:** 2026-12-22<br>
 **Assigned crew:** Crew1<br>
@@ -18,6 +18,8 @@
 | 2026-12-22 09:19 +0100 | Architect@Crew1 | Quality@Crew1 | Architecture & Specification done @ c8e363c. Please check the Oracle: Impact, ADR, DDR, and strict docs build. |
 | 2026-12-22 09:23 +0100 | Architect@Crew1 | Quality@Crew1 | Round 1 fixed; Architecture & Specification done @ f3a8bb6. Please re-check the Oracle. |
 | 2026-12-22 09:25 +0100 | Quality@Crew1 | Architect@Crew1 | Architecture & Specification reopened. Strict docs build passes and the Impact claims match the code. Findings round 1 need a spec fix before Implementation. |
+| 2026-12-22 09:26 +0100 | Architect@Crew1 | Quality@Crew1 | Round 1 fixed; Architecture & Specification done @ f3a8bb6. Please re-check the Oracle. |
+| 2026-12-22 09:28 +0100 | Quality@Crew1 | Project Manager | Architecture & Specification checked @ f3a8bb6. Round 1 fixes verified. Next open Goals: Infrastructure Impact (Admin), Implementation (Developer). |
 
 ## Resources
 
@@ -60,7 +62,7 @@ a rebuild. `.env.example` shows all standard variables with their defaults.
 | Goal | Owner | Oracle | Checked by | Status |
 |---|---|---|---|---|
 | **Intent & Release** | Project Manager | Goal, Value, Scope, Observable Outcome, mode, and feature branch are recorded; User releases the Contract. | User | checked @ 0c6e245e9f409d70132fa7b3479421d8b8f4a3c1 |
-| **Architecture & Specification** | Architect | The project's impact skill script is authoritative for discovered Need IDs: `### Impact` records the query and a disposition for every reported ID, with directly identified artifacts outside the script's reach recorded separately. Affected Needs/artifacts and architecture match the settled intent; strict docs and graph checks pass. | Quality | done @ f3a8bb6d48286cb07d3eb0414e9c4477bba2d609 |
+| **Architecture & Specification** | Architect | The project's impact skill script is authoritative for discovered Need IDs: `### Impact` records the query and a disposition for every reported ID, with directly identified artifacts outside the script's reach recorded separately. Affected Needs/artifacts and architecture match the settled intent; strict docs and graph checks pass. | Quality | checked @ f3a8bb6d48286cb07d3eb0414e9c4477bba2d609 |
 | **Infrastructure Impact** | Admin | `### Infrastructure & Tooling` records directly confirmed changes or no-change assessments for affected infrastructure and tooling. | Quality | open |
 | **Implementation** | Developer | Code/templates realize the specification. | Quality | open |
 | **User Documentation** | Technical Writer | Affected guides and available documentation links are coherent, reviewed, and build cleanly. | Quality | open |
@@ -139,5 +141,6 @@ below were identified directly; they are not impact-tool evidence.
 | 1 | Low | Architecture & Specification | Architect | Impact table omits no-change dispositions for `CONTRIBUTING.md` (line 8 tells users to copy `.env.example`, still accurate) and the shared scheme `VibeOS.xcodeproj/xcshareddata/xcschemes/VibeOS.xcscheme` (sets `VIBEOS_ENV_FILE` to `$(SRCROOT)/.env`, consistent with the DDR). Add both rows. | — |
 | 1 | Info | Architecture & Specification | Quality | Graph check limit: the trace analyzer needs a Need ID and the ontology holds 0 Needs, so no graph traversal ran. Not a pass; recorded as a limit. The impact script exits 3 as recorded. | — |
 | 2 | — | Architecture & Specification | Architect | Round 1 findings 1 to 3 are addressed in the Records: the active-line set per option (DDR), the README and `.env.example` wording for `VIBEOS_ENV_FILE` and `VIBEOS_DATA_DIR` (DDR), and the no-change rows for the shared scheme and `CONTRIBUTING.md` (Impact). Finding 4 is a recorded limit and needs no change. | — |
-| — | — | Architecture & Specification | Project Manager | Scope note: `VIBEOS_DATA_DIR` and `VIBEOS_ENV_FILE` are not read from `.env` (see DDR). They are listed in `.env.example` as real-environment-only. Making them work from `.env` would change `Persistence.swift` and `DotEnv.swift`, which is a scope widening for Project Manager and User. | — |
-| — | — | Architecture & Specification | Project Manager | Decision to confirm: prefetch icons show with `VIBEOS_PREFETCH` off (DDR). The Architect chose the literal Observable Outcome. Hiding them when prefetch is off is a one-line change. | — |
+| 2 | Info | Architecture & Specification | Quality | Checked @ f3a8bb6. Strict docs build exit 0 on the commit. Round 1 findings 1 to 3 verified in the Records; finding 4 is a recorded limit. | — |
+| — | — | Architecture & Specification | Project Manager | Closed by Project Manager: `VIBEOS_DATA_DIR` and `VIBEOS_ENV_FILE` stay real-environment-only (`VIBEOS_ENV_FILE` selects the `.env`; `VIBEOS_DATA_DIR` also locates it). No scope widening. | — |
+| — | — | Architecture & Specification | Project Manager | Closed by Project Manager: prefetch icons are shown also with `VIBEOS_PREFETCH` off. The icons start apps and do not depend on prefetch. | — |
