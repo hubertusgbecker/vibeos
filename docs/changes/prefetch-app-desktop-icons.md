@@ -1,9 +1,9 @@
 # Change Contract: Desktop icons for prefetch apps
 
-**Status:** active<br>
+**Status:** closed<br>
 **Definitions:** `docs/VibeOS Contracts/change.md`. Read it first; this Contract applies.<br>
 **Contract owner:** Project Manager<br>
-**Current responsibility:** Project Manager<br>
+**Current responsibility:** none<br>
 **Current blocker:** none<br>
 **Created:** 2026-12-22<br>
 **Assigned crew:** Crew1<br>
@@ -52,8 +52,8 @@
 
 | Resource | Held by | Status |
 |---|---|---|
-| `Crew1` | Project Manager | held |
-| `development` | Project Manager | not held |
+| `Crew1` | Project Manager | released at closure |
+| `development` | Project Manager | released at closure |
 
 ## Intent
 
@@ -104,7 +104,7 @@ app shows the better default icon.
 | **User Documentation** | Technical Writer | Affected guides and available documentation links are coherent, reviewed, and build cleanly. | Quality | checked @ c6d2ce2 |
 | **Acceptance Testing** | Tester | Domain checks, adversarial unautomated-behavior walkthroughs, and one full-suite gate prove the outcome. | Quality | checked @ af4d9db0fd7d1bc9a5907bc892624c486124bc0b |
 | **User Validation** | Quality | Observable outcome is presented from the crew worktree and accepted directly by User. | User | accepted by User @ d30e9a854e83dff1f88eea4ee03a27249741790d |
-| **Integration & Closure** | Project Manager | All other active Goals are checked; feature is squash-integrated, pushed, statistics recorded, and locks released. | — | open |
+| **Integration & Closure** | Project Manager | All other active Goals are checked; feature is squash-integrated, pushed, statistics recorded, and locks released. | — | done @ closure commit of PR #3 (squash merge into `development`) |
 
 ## Records
 
@@ -302,3 +302,4 @@ SVG or the default. The SVG is inserted as markup only from these constants.
 | 13 | — | Acceptance Testing | Quality | Checked @ af4d9db. Duplicate-icon checks 8 of 8, full-suite gate 35 of 35, strict build exit 0. Round 11 (Low) is an open decision for Architect: prefetch names `Paint` and `paint` give two icons because the prefetch list drops exact duplicates only, as the DDR says. | — |
 | 14 | — | User Validation | User | Accepted: the observable outcome is confirmed on the rebuilt app at d30e9a8 (six built-in icons, plain default for other prefetch apps, double click opens). | — |
 | 15 | — | Implementation | Project Manager | Round 11 (Low) closed. Architect decision accepted: the DDR stays and prefetch names dedupe on the exact name only. The shell compares app names with case (cache, open window, prefetch job), so `Paint` and `paint` are two apps and both show the same Paint icon. No change to the Records or code. | — |
+| 16 | — | Integration & Closure | Project Manager | Statistics recorded in `.syspilot/stats/prefetch-app-desktop-icons-stat.md` (local, ignored by Git): 423 model calls, 675.8 AIU, 85 minutes wall clock from the start gate; 4% of AIU before the first handover to Quality. PR #2 (Syspilot setup) merged first at `35c2046`; PR #3 is squash-integrated into `development`. Locks `Crew1` and `development` are released at closure. | — |
