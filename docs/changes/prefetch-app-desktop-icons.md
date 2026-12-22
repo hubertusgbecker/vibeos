@@ -3,7 +3,7 @@
 **Status:** active<br>
 **Definitions:** `docs/VibeOS Contracts/change.md`. Read it first; this Contract applies.<br>
 **Contract owner:** Project Manager<br>
-**Current responsibility:** Project Manager<br>
+**Current responsibility:** Technical Writer@Crew1<br>
 **Current blocker:** none<br>
 **Created:** 2026-12-22<br>
 **Assigned crew:** Crew1<br>
@@ -26,6 +26,7 @@
 | 2026-12-22 09:31 +0100 | Quality@Crew1 | Developer@Crew1 | Implementation reopened (Findings round 3): fix the `.env.example` inline-comment lines and apply the Infrastructure citation correction. Then hand back to Quality. |
 | 2026-12-22 09:35 +0100 | Developer@Crew1 | Quality@Crew1 | Implementation done @ 7acbd00 (round 3 fixes). `.env.example` empty-value lines are bare; the `VibeOS.xcscheme` citation is corrected in the Infrastructure Impact Records. Please check the Implementation Goal and the Infrastructure Impact citation. |
 | 2026-12-22 09:36 +0100 | Quality@Crew1 | Project Manager | Implementation checked @ 7acbd00 and Infrastructure Impact checked @ 3f42403. Round 3 fixes verified: empty-value `.env.example` lines are bare (DotEnv.parse simulation gives empty values), and the `VibeOS.xcscheme` citation matches Admin's text. Next Goals: User Documentation (Technical Writer), Acceptance Testing (Tester), User Validation (Quality). |
+| 2026-12-22 09:42 +0100 | Project Manager | Technical Writer@Crew1 | ACK of eb97b37. Start User Documentation. Acceptance Testing (Tester) follows after your handback. |
 
 ## Resources
 
