@@ -3,7 +3,7 @@
 **Status:** active<br>
 **Definitions:** `docs/VibeOS Contracts/change.md`. Read it first; this Contract applies.<br>
 **Contract owner:** Project Manager<br>
-**Current responsibility:** Quality<br>
+**Current responsibility:** Architect@Crew1<br>
 **Current blocker:** none<br>
 **Created:** 2026-12-22<br>
 **Assigned crew:** Crew1<br>
@@ -16,6 +16,7 @@
 |---|---|---|---|
 | 2026-12-22 09:16 +0100 | Project Manager | Architect@Crew1 | User released the Contract (Intent & Release checked @ 0c6e245). Start Architecture & Specification. |
 | 2026-12-22 09:19 +0100 | Architect@Crew1 | Quality@Crew1 | Architecture & Specification done @ c8e363c. Please check the Oracle: Impact, ADR, DDR, and strict docs build. |
+| 2026-12-22 09:25 +0100 | Quality@Crew1 | Architect@Crew1 | Architecture & Specification reopened. Strict docs build passes and the Impact claims match the code. Findings round 1 need a spec fix before Implementation. |
 
 ## Resources
 
@@ -58,7 +59,7 @@ a rebuild. `.env.example` shows all standard variables with their defaults.
 | Goal | Owner | Oracle | Checked by | Status |
 |---|---|---|---|---|
 | **Intent & Release** | Project Manager | Goal, Value, Scope, Observable Outcome, mode, and feature branch are recorded; User releases the Contract. | User | checked @ 0c6e245e9f409d70132fa7b3479421d8b8f4a3c1 |
-| **Architecture & Specification** | Architect | The project's impact skill script is authoritative for discovered Need IDs: `### Impact` records the query and a disposition for every reported ID, with directly identified artifacts outside the script's reach recorded separately. Affected Needs/artifacts and architecture match the settled intent; strict docs and graph checks pass. | Quality | done @ c8e363cc2887232db79e8d35765bca06a9db1dbd |
+| **Architecture & Specification** | Architect | The project's impact skill script is authoritative for discovered Need IDs: `### Impact` records the query and a disposition for every reported ID, with directly identified artifacts outside the script's reach recorded separately. Affected Needs/artifacts and architecture match the settled intent; strict docs and graph checks pass. | Quality | reopened (see Findings round 1) |
 | **Infrastructure Impact** | Admin | `### Infrastructure & Tooling` records directly confirmed changes or no-change assessments for affected infrastructure and tooling. | Quality | open |
 | **Implementation** | Developer | Code/templates realize the specification. | Quality | open |
 | **User Documentation** | Technical Writer | Affected guides and available documentation links are coherent, reviewed, and build cleanly. | Quality | open |
@@ -130,5 +131,9 @@ below were identified directly; they are not impact-tool evidence.
 |---|---|---|---|---|---|
 | 0 | Info | Intent & Release | Project Manager | Open for the Developer to decide in a DDR: the example values now in `.env.example` (local LiteLLM URL and model) differ from the app defaults. Keep them, or switch to the defaults and show the LiteLLM values as comments. | — |
 | 0 | Info | Intent & Release | Project Manager | The User chose a double click, as described. The User released the Contract with `approve`. | — |
+| 1 | Medium | Architecture & Specification | Architect | DDR "`.env.example` ... Only the API key, base URL and model are active lines" contradicts the OPEN DDR option that keeps the LiteLLM values, which include `VIBEOS_SYSTEM_IN_USER=1` as an active line. State the active-line set for each option. | — |
+| 1 | Medium | Architecture & Specification | Architect | README "Configuration" says settings come from the real environment first, then from `.env`, and lists `VIBEOS_DATA_DIR` and `VIBEOS_ENV_FILE` in the same table. The DDR makes these two real-environment-only. Specify the README and `.env.example` wording for them, or the Developer and Technical Writer must guess. | — |
+| 1 | Low | Architecture & Specification | Architect | Impact table omits no-change dispositions for `CONTRIBUTING.md` (line 8 tells users to copy `.env.example`, still accurate) and the shared scheme `VibeOS.xcodeproj/xcshareddata/xcschemes/VibeOS.xcscheme` (sets `VIBEOS_ENV_FILE` to `$(SRCROOT)/.env`, consistent with the DDR). Add both rows. | — |
+| 1 | Info | Architecture & Specification | Quality | Graph check limit: the trace analyzer needs a Need ID and the ontology holds 0 Needs, so no graph traversal ran. Not a pass; recorded as a limit. The impact script exits 3 as recorded. | — |
 | — | — | Architecture & Specification | Project Manager | Scope note: `VIBEOS_DATA_DIR` and `VIBEOS_ENV_FILE` are not read from `.env` (see DDR). They are listed in `.env.example` as real-environment-only. Making them work from `.env` would change `Persistence.swift` and `DotEnv.swift`, which is a scope widening for Project Manager and User. | — |
 | — | — | Architecture & Specification | Project Manager | Decision to confirm: prefetch icons show with `VIBEOS_PREFETCH` off (DDR). The Architect chose the literal Observable Outcome. Hiding them when prefetch is off is a one-line change. | — |
