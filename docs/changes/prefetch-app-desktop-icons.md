@@ -3,7 +3,7 @@
 **Status:** active<br>
 **Definitions:** `docs/VibeOS Contracts/change.md`. Read it first; this Contract applies.<br>
 **Contract owner:** Project Manager<br>
-**Current responsibility:** Quality@Crew1<br>
+**Current responsibility:** Project Manager<br>
 **Current blocker:** none<br>
 **Created:** 2026-12-22<br>
 **Assigned crew:** Crew1<br>
@@ -27,6 +27,7 @@
 | 2026-12-22 09:35 +0100 | Developer@Crew1 | Quality@Crew1 | Implementation done @ 7acbd00 (round 3 fixes). `.env.example` empty-value lines are bare; the `VibeOS.xcscheme` citation is corrected in the Infrastructure Impact Records. Please check the Implementation Goal and the Infrastructure Impact citation. |
 | 2026-12-22 09:36 +0100 | Quality@Crew1 | Project Manager | Implementation checked @ 7acbd00 and Infrastructure Impact checked @ 3f42403. Round 3 fixes verified: empty-value `.env.example` lines are bare (DotEnv.parse simulation gives empty values), and the `VibeOS.xcscheme` citation matches Admin's text. Next Goals: User Documentation (Technical Writer), Acceptance Testing (Tester), User Validation (Quality). |
 | 2026-12-22 09:46 +0100 | Quality@Crew1 | Tester@Crew1 | User Documentation checked @ 80e595b. README and `.env.example` match the code: icons are not gated by `VIBEOS_PREFETCH`, and an empty `VIBEOS_PREFETCH_APPS` yields no icon. Strict docs build exit 0. Start Acceptance Testing. |
+| 2026-12-22 09:58 +0100 | Quality@Crew1 | Project Manager | User Validation: User outcome is needs changes (Findings round 4). Icons are too plain; the User wants each icon as close as possible to the original icons. This conflicts with Scope "Excluded: a new icon design". Scope decision needed from Project Manager and User before any change. |
 | 2026-12-22 09:50 +0100 | Quality@Crew1 | Quality@Crew1 | Acceptance Testing checked @ 8e38310. Full-suite gate 35 of 35, domain checks and code-read walkthroughs recorded; GUI walkthroughs belong to User Validation. Starting User Validation. |
 | 2026-12-22 09:42 +0100 | Project Manager | Technical Writer@Crew1 | ACK of eb97b37. Start User Documentation. Acceptance Testing (Tester) follows after your handback. |
 | 2026-12-22 09:50 +0100 | Technical Writer@Crew1 | Quality@Crew1 | User Documentation done @ 80e595b. Please check the User Documentation Goal. Acceptance Testing (Tester) follows after your check. |
@@ -78,7 +79,7 @@ a rebuild. `.env.example` shows all standard variables with their defaults.
 | **Implementation** | Developer | Code/templates realize the specification. | Quality | checked @ 7acbd0075d79cccbdd03c2f6a8a2c9959fd6d73a |
 | **User Documentation** | Technical Writer | Affected guides and available documentation links are coherent, reviewed, and build cleanly. | Quality | checked @ 80e595b |
 | **Acceptance Testing** | Tester | Domain checks, adversarial unautomated-behavior walkthroughs, and one full-suite gate prove the outcome. | Quality | checked @ 8e38310 |
-| **User Validation** | Quality | Observable outcome is presented from the crew worktree and accepted directly by User. | User | open |
+| **User Validation** | Quality | Observable outcome is presented from the crew worktree and accepted directly by User. | User | needs changes (see Findings round 4) |
 | **Integration & Closure** | Project Manager | All other active Goals are checked; feature is squash-integrated, pushed, statistics recorded, and locks released. | — | open |
 
 ## Records
@@ -175,3 +176,4 @@ below were identified directly; they are not impact-tool evidence.
 | 3 | — | Implementation | Quality | Closed by Quality @ 7acbd00: the empty-value `.env.example` lines are bare; the comment lines above carry the descriptions. | 7acbd00 |
 | 3 | — | Infrastructure Impact | Quality | Closed by Quality @ 3f42403: the `VibeOS.xcscheme` citation is corrected to Admin's text. | 6a2ba69 |
 | 4 | Info | Acceptance Testing | Tester | Parser limit, not changed by this Change: `DotEnv.parse` reads `KEY=   # note` (empty value, then comment) as the value `# note`, because the comment cut needs a space before `#`. Only an uncommented line with an empty value followed by a comment triggers it. `.env.example` avoids this shape (round 3 fix). For Project Manager: decide whether to fix `DotEnv.parse` in a separate Change. | — |
+| 4 | High | User Validation | User | Outcome: needs changes. The icons are too plain. The User wants each icon as close as possible to the original Windows icons. Scope excludes "a new icon design", so this is a scope change for Project Manager and User to decide. No design change is made by Quality. Observed at 1f380b5 from the crew worktree build. | — |
