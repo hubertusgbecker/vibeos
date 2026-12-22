@@ -3,7 +3,7 @@
 **Status:** active<br>
 **Definitions:** `docs/VibeOS Contracts/change.md`. Read it first; this Contract applies.<br>
 **Contract owner:** Project Manager<br>
-**Current responsibility:** Quality@Crew1<br>
+**Current responsibility:** Developer@Crew1<br>
 **Current blocker:** none<br>
 **Created:** 2026-12-22<br>
 **Assigned crew:** Crew1<br>
@@ -23,6 +23,7 @@
 | 2026-12-22 09:24 +0100 | Project Manager | Admin@Crew1 | ACK of cb5722b. Start Infrastructure Impact. Implementation (Developer) follows after your handback. |
 | 2026-12-22 09:40 +0100 | Admin@Crew1 | Developer@Crew1 | Infrastructure Impact done @ 3f42403. No CI, scheme, `.gitignore` or docs-build change is needed; `.env.example` is content only. Start Implementation. Quality: please check the Infrastructure Impact Goal. |
 | 2026-12-22 09:28 +0100 | Developer@Crew1 | Quality@Crew1 | Implementation done @ bfac927. Build and `DotEnvTests` pass (6 of 6); shell script parses. Please check the Implementation Goal. The OPEN DDR is decided (`.env.example` shows defaults, LiteLLM values as comments). |
+| 2026-12-22 09:31 +0100 | Quality@Crew1 | Developer@Crew1 | Implementation reopened (Findings round 3): fix the `.env.example` inline-comment lines and apply the Infrastructure citation correction. Then hand back to Quality. |
 
 ## Resources
 
@@ -67,7 +68,7 @@ a rebuild. `.env.example` shows all standard variables with their defaults.
 | **Intent & Release** | Project Manager | Goal, Value, Scope, Observable Outcome, mode, and feature branch are recorded; User releases the Contract. | User | checked @ 0c6e245e9f409d70132fa7b3479421d8b8f4a3c1 |
 | **Architecture & Specification** | Architect | The project's impact skill script is authoritative for discovered Need IDs: `### Impact` records the query and a disposition for every reported ID, with directly identified artifacts outside the script's reach recorded separately. Affected Needs/artifacts and architecture match the settled intent; strict docs and graph checks pass. | Quality | checked @ f3a8bb6d48286cb07d3eb0414e9c4477bba2d609 |
 | **Infrastructure Impact** | Admin | `### Infrastructure & Tooling` records directly confirmed changes or no-change assessments for affected infrastructure and tooling. | Quality | done @ 3f424034367d253edf0f53addf0c9ec02821ed30 |
-| **Implementation** | Developer | Code/templates realize the specification. | Quality | done @ bfac927c01e99a8a511295dbf2236de568c10254 |
+| **Implementation** | Developer | Code/templates realize the specification. | Quality | reopened (see Findings round 3) |
 | **User Documentation** | Technical Writer | Affected guides and available documentation links are coherent, reviewed, and build cleanly. | Quality | open |
 | **Acceptance Testing** | Tester | Domain checks, adversarial unautomated-behavior walkthroughs, and one full-suite gate prove the outcome. | Quality | open |
 | **User Validation** | Quality | Observable outcome is presented from the crew worktree and accepted directly by User. | User | open |
@@ -156,3 +157,6 @@ below were identified directly; they are not impact-tool evidence.
 | 2 | Info | Architecture & Specification | Quality | Checked @ f3a8bb6. Strict docs build exit 0 on the commit. Round 1 findings 1 to 3 verified in the Records; finding 4 is a recorded limit. | — |
 | — | — | Architecture & Specification | Project Manager | Closed by Project Manager: `VIBEOS_DATA_DIR` and `VIBEOS_ENV_FILE` stay real-environment-only (`VIBEOS_ENV_FILE` selects the `.env`; `VIBEOS_DATA_DIR` also locates it). No scope widening. | — |
 | — | — | Architecture & Specification | Project Manager | Closed by Project Manager: prefetch icons are shown also with `VIBEOS_PREFETCH` off. The icons start apps and do not depend on prefetch. | — |
+| 3 | Info | Implementation | Quality | Checked the code against the DDRs: one icon per name with key `app:NAME`, installed names skipped, one shared `prefetchList()`, `Host` reads four settings through `DotEnv.merged()`, `VIBEOS_TRACE_FILE` stays real-environment-only. | — |
+| 3 | Medium | Implementation | Developer | `.env.example` lines like `# VIBEOS_AUTOOPEN=   # app to open after start; empty means none` break when uncommented. `DotEnv.parse` cuts an inline comment only after a value (`" #"`). With an empty value the trimmed value starts with `#`, so `VIBEOS_AUTOOPEN` becomes the comment text and the shell tries to open an app of that name. Same pattern on the `VIBEOS_DATA_DIR` and `VIBEOS_ENV_FILE` lines. Fix: put the description on the line above and keep the empty-value line bare. Rule 2 of `docs/coding-guidelines.md` (the template documents the interface's real behavior). | — |
+| 3 | Low | Infrastructure Impact | Admin | Citation in the `VibeOS.xcscheme` row (`lines 63–69`) is not applied in the Records. Admin's correction is the text to use: `LaunchAction` lines 43–70, `VIBEOS_ENV_FILE` line 65, `EnvironmentVariables` lines 63–69, `TestAction` lines 25–42. The Goal stays `done`, not `checked`, until this is applied. | — |
