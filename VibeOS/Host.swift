@@ -29,14 +29,16 @@ final class Host: NSObject, WKScriptMessageHandler, WKUIDelegate {
 
     override init() {
         let config = WKWebViewConfiguration()
-        let conc = Int(ProcessInfo.processInfo.environment["VIBEOS_CONCURRENCY"] ?? "") ?? 2
+        // Real environment first, then .env (DotEnv.merged). VIBEOS_TRACE_FILE stays read from the real environment only (test hook).
+        let settings = DotEnv.merged()
+        let conc = Int(settings["VIBEOS_CONCURRENCY"] ?? "") ?? 2
         Host.trace("conc \(max(1, min(4, conc)))")
-        let auto = ProcessInfo.processInfo.environment["VIBEOS_AUTOOPEN"] ?? ""
-        let pre = (ProcessInfo.processInfo.environment["VIBEOS_PREFETCH"] ?? "1").lowercased()
+        let auto = settings["VIBEOS_AUTOOPEN"] ?? ""
+        let pre = (settings["VIBEOS_PREFETCH"] ?? "1").lowercased()
         let prefetch = !(pre == "0" || pre == "false" || pre == "off")
         // Prefetch: the shell makes the common apps in the background. VIBEOS_PREFETCH_APPS ("A,B,C") replaces the list.
         var listJS = ""
-        if let raw = ProcessInfo.processInfo.environment["VIBEOS_PREFETCH_APPS"] {
+        if let raw = settings["VIBEOS_PREFETCH_APPS"] {
             let names = raw.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
             listJS = " window.VIBE_PREFETCH_APPS = [" + names.map { Host.js($0) }.joined(separator: ",") + "];"
         }
