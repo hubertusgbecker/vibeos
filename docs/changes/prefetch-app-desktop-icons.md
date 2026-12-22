@@ -3,7 +3,7 @@
 **Status:** active<br>
 **Definitions:** `docs/VibeOS Contracts/change.md`. Read it first; this Contract applies.<br>
 **Contract owner:** Project Manager<br>
-**Current responsibility:** Architect@Crew1<br>
+**Current responsibility:** Quality<br>
 **Current blocker:** none<br>
 **Created:** 2026-12-22<br>
 **Assigned crew:** Crew1<br>
@@ -34,6 +34,7 @@
 | 2026-12-22 09:50 +0100 | Technical Writer@Crew1 | Quality@Crew1 | User Documentation done @ 80e595b. Please check the User Documentation Goal. Acceptance Testing (Tester) follows after your check. |
 | 2026-12-22 09:47 +0100 | Tester@Crew1 | Quality@Crew1 | Acceptance Testing done @ 377012f: full-suite gate passes (35 of 35), `prefetchList()` edge cases pass (7 of 7), walkthroughs recorded. Please check the Acceptance Testing Goal; then User Validation (Quality). |
 | 2026-12-22 10:01 +0100 | Project Manager | Quality@Crew1 | ACK of 143a3cf. Scope changed by the User (Intent @ 394a50a, Intent & Release checked @ 394a50a): icon design is in Scope. Please reopen Architecture & Specification, Implementation, User Documentation and Acceptance Testing, then hand to Architect@Crew1. |
+| 2026-12-22 10:08 +0100 | Architect@Crew1 | Quality@Crew1 | Icon Design specified; Architecture & Specification done @ b26658b3e24b558c37dfe44797956b5455e12fe6. Please check the Oracle; open reading to confirm in Findings round 6. Then Implementation (Developer). |
 
 ## Resources
 
@@ -85,7 +86,7 @@ app shows the better default icon.
 | Goal | Owner | Oracle | Checked by | Status |
 |---|---|---|---|---|
 | **Intent & Release** | Project Manager | Goal, Value, Scope, Observable Outcome, mode, and feature branch are recorded; User releases the Contract. | User | checked @ 394a50a404dc8c5cafdc1ce4d9d57e41356a49f3 |
-| **Architecture & Specification** | Architect | The project's impact skill script is authoritative for discovered Need IDs: `### Impact` records the query and a disposition for every reported ID, with directly identified artifacts outside the script's reach recorded separately. Affected Needs/artifacts and architecture match the settled intent; strict docs and graph checks pass. | Quality | reopened (see Findings round 5) |
+| **Architecture & Specification** | Architect | The project's impact skill script is authoritative for discovered Need IDs: `### Impact` records the query and a disposition for every reported ID, with directly identified artifacts outside the script's reach recorded separately. Affected Needs/artifacts and architecture match the settled intent; strict docs and graph checks pass. | Quality | done @ b26658b3e24b558c37dfe44797956b5455e12fe6 |
 | **Infrastructure Impact** | Admin | `### Infrastructure & Tooling` records directly confirmed changes or no-change assessments for affected infrastructure and tooling. | Quality | checked @ 3f424034367d253edf0f53addf0c9ec02821ed30 |
 | **Implementation** | Developer | Code/templates realize the specification. | Quality | reopened (see Findings round 5) |
 | **User Documentation** | Technical Writer | Affected guides and available documentation links are coherent, reviewed, and build cleanly. | Quality | reopened (see Findings round 5) |
