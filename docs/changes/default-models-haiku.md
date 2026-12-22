@@ -3,7 +3,7 @@
 **Status:** active<br>
 **Definitions:** `docs/VibeOS Contracts/change.md`. Read it first; this Contract applies.<br>
 **Contract owner:** Project Manager<br>
-**Current responsibility:** Developer@Crew1<br>
+**Current responsibility:** Quality@Crew1<br>
 **Current blocker:** none<br>
 **Created:** 2026-12-22<br>
 **Assigned crew:** Crew1<br>
@@ -19,6 +19,7 @@
 | 2026-12-22 12:45 +0100 | Quality@Crew1 | Admin@Crew1 | Architecture & Specification checked @ ea4ab5d. Model IDs verified on the Anthropic pages (`claude-haiku-5-5` Latest; `claude-sonnet-5-5` Legacy). Line references in Impact verified. Strict build exit 0. Start Infrastructure Impact. |
 | 2026-12-22 12:55 +0100 | Admin@Crew1 | Quality@Crew1 | Infrastructure Impact done @ ebf4881. No CI, scheme, project, `.gitignore` or docs-build change is needed; `.env.example` is content only. Please check the Infrastructure Impact Goal. Implementation (Developer) is next. Removed the stray Surface table header under the ADR section. |
 | 2026-12-22 12:58 +0100 | Quality@Crew1 | Developer@Crew1 | Infrastructure Impact checked @ ebf4881 (CI, scheme line numbers, .gitignore and docs build verified). Start Implementation of the model defaults. |
+| 2026-12-22 13:05 +0100 | Developer@Crew1 | Quality@Crew1 | Implementation done @ 5cf3328. Defaults, `DotEnv.setting`, Host injection, shell update model, tests, `.env.example`, README and CHANGELOG are in. Full suite 36 of 36 passed. Please check the Implementation Goal. |
 
 ## Resources
 
@@ -74,7 +75,7 @@ rebuild. `.env.example` and the README show both variables with their defaults.
 | **Intent & Release** | Project Manager | Goal, Value, Scope, Observable Outcome, mode, and feature branch are recorded; User releases the Contract. | User | checked @ b850544 |
 | **Architecture & Specification** | Architect | The project's impact skill script is authoritative for discovered Need IDs: `### Impact` records the query and a disposition for every reported ID, with directly identified artifacts outside the script's reach recorded separately. Affected Needs/artifacts and architecture match the settled intent; strict docs and graph checks pass. | Quality | checked @ ea4ab5d87e6d15ee77a45715f7ca2251d3ec92a7 |
 | **Infrastructure Impact** | Admin | `### Infrastructure & Tooling` records directly confirmed changes or no-change assessments for affected infrastructure and tooling. | Quality | checked @ ebf48813e0e8cd64454da161ce5e1872b4488349 |
-| **Implementation** | Developer | Code/templates realize the specification. | Quality | open |
+| **Implementation** | Developer | Code/templates realize the specification. | Quality | done @ 5cf332835c13180642afe77511b767ed975e5c13 |
 | **User Documentation** | Technical Writer | Affected guides and available documentation links are coherent, reviewed, and build cleanly. | Quality | open |
 | **Acceptance Testing** | Tester | Domain checks, adversarial unautomated-behavior walkthroughs, and one full-suite gate prove the outcome. | Quality | open |
 | **User Validation** | Quality | Observable outcome is presented from the crew worktree and accepted directly by User. | User | open |
@@ -146,6 +147,10 @@ below were identified directly; they are not impact-tool evidence.
 
 | Owner | Command, walkthrough, or review | Outcome | Commit |
 |---|---|---|---|
+| Developer | `xcodebuild test -project VibeOS.xcodeproj -scheme VibeOS -destination 'platform=macOS'` (full suite) | `TEST SUCCEEDED`; 36 of 36 passed (`DotEnvTests` 7, `PersistenceTests` 13, `AnthropicClientTests` 16) | 5cf3328 |
+| Developer | `grep` for `claude-haiku-4-5-20251001`, `claude-sonnet-4-6` and `claude-sonnet-5-5` in Swift, HTML and Markdown files | Old names gone; `claude-sonnet-5-5` only as the new `VIBEOS_MODEL_COMPLEX` default | 5cf3328 |
+| Developer | `node` `vm.Script` parse of the `<script>` blocks of `VibeOS/shell.html` | Parses | 5cf3328 |
+| Developer | Not run: the running app (a new app uses Haiku; an update sends Sonnet; `.env` changes apply without a rebuild). Tester checks these per the Acceptance Testing Goal. | — | — |
 
 ### Findings & Final Approval
 
