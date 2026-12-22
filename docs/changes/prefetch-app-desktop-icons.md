@@ -43,9 +43,10 @@
 ## Intent
 
 **User story:** As a VibeOS user, I want a desktop icon for every app in the
-prefetch list, so that I can start each app directly from the desktop. I also
-want all standard settings listed in `.env.example`, so that I can see and
-change them quickly.<br>
+prefetch list, so that I can start each app directly from the desktop. I want
+each icon to look as close as possible to the Windows 95 original, so that the
+desktop feels real. I also want all standard settings listed in `.env.example`,
+so that I can see and change them quickly.<br>
 **Scope:**
 
 - Included: the apps in the effective prefetch list, which is `VIBEOS_PREFETCH_APPS`
@@ -60,20 +61,28 @@ change them quickly.<br>
   `VibeOS/Host.swift` reads them only from the real process environment, so an
   entry in `.env.example` would have no effect. This is part of the Change
   because the `.env.example` goal is not met without it.
+- Included (scope change, round 4, decided by the User on 2026-12-22): icon
+  design. Each of the six default apps (Notepad, Calculator, Paint, Minesweeper,
+  Solitaire, WordPad) gets its own icon, and all other apps get one better
+  default icon. The icons are drawn for this project as small inline SVG in the
+  Windows 95 style. They look as close as possible to the original style. They
+  do not copy any Microsoft artwork, because the original icons are protected by
+  copyright. The shell is a single HTML file, so no image file is added.
 - Included: README and CHANGELOG match the new behavior.
-- Excluded: a new icon design, new apps, and changes to how apps are generated
-  or cached.
+- Excluded: new apps, and changes to how apps are generated or cached.
 
 **Observable outcome:** After start, the desktop shows one icon for each app in
 the effective prefetch list. A double click on an icon runs that app. A value
 set in `.env` for any of the four variables above changes the behavior without
-a rebuild. `.env.example` shows all standard variables with their defaults.
+a rebuild. `.env.example` shows all standard variables with their defaults. Each
+of the six default apps shows its own Windows 95 style icon, and every other
+app shows the better default icon.
 
 ## Goals
 
 | Goal | Owner | Oracle | Checked by | Status |
 |---|---|---|---|---|
-| **Intent & Release** | Project Manager | Goal, Value, Scope, Observable Outcome, mode, and feature branch are recorded; User releases the Contract. | User | checked @ 0c6e245e9f409d70132fa7b3479421d8b8f4a3c1 |
+| **Intent & Release** | Project Manager | Goal, Value, Scope, Observable Outcome, mode, and feature branch are recorded; User releases the Contract. | User | reopened (scope change, round 4: icon design added; see Intent) |
 | **Architecture & Specification** | Architect | The project's impact skill script is authoritative for discovered Need IDs: `### Impact` records the query and a disposition for every reported ID, with directly identified artifacts outside the script's reach recorded separately. Affected Needs/artifacts and architecture match the settled intent; strict docs and graph checks pass. | Quality | checked @ f3a8bb6d48286cb07d3eb0414e9c4477bba2d609 |
 | **Infrastructure Impact** | Admin | `### Infrastructure & Tooling` records directly confirmed changes or no-change assessments for affected infrastructure and tooling. | Quality | checked @ 3f424034367d253edf0f53addf0c9ec02821ed30 |
 | **Implementation** | Developer | Code/templates realize the specification. | Quality | checked @ 7acbd0075d79cccbdd03c2f6a8a2c9959fd6d73a |
@@ -124,7 +133,7 @@ below were identified directly; they are not impact-tool evidence.
 |---|---|---|
 | One icon per name, with key `app:NAME`, the same key as installed apps. An installed app of the same name keeps its own icon and no second icon is added. | One icon per app; saved icon positions keep working. | — |
 | Prefetch icons show whether `VIBEOS_PREFETCH` is on or off. | The Observable Outcome names icons for the effective list with no prefetch condition. Easy to reverse; see Findings. | — |
-| Prefetch icons use glyph `*`, the default for installed apps. No new icon design. | Excluded by Scope. | — |
+| Prefetch icons use glyph `*`, the default for installed apps. No new icon design. | Excluded by Scope until round 4. Superseded by the scope change in round 4: own Windows 95 style SVG icons for the six default apps and one better default icon. The Architect records the new DDR. | — |
 | An empty `VIBEOS_PREFETCH_APPS` shows no icons. | Matches the Host comment: an empty value means no app. | — |
 | Name handling matches `prefetchStart`: trim, cut at 60 characters, drop empty names, drop duplicates. | One rule for the icons and the prefetch. | — |
 | Double click calls the existing `openApp(name)`. `start()` already uses the cache or the running prefetch job. The open path is not changed. | Intent: the icon uses the prefetched app when it is ready. | — |
@@ -177,3 +186,4 @@ below were identified directly; they are not impact-tool evidence.
 | 3 | — | Infrastructure Impact | Quality | Closed by Quality @ 3f42403: the `VibeOS.xcscheme` citation is corrected to Admin's text. | 6a2ba69 |
 | 4 | Info | Acceptance Testing | Tester | Parser limit, not changed by this Change: `DotEnv.parse` reads `KEY=   # note` (empty value, then comment) as the value `# note`, because the comment cut needs a space before `#`. Only an uncommented line with an empty value followed by a comment triggers it. `.env.example` avoids this shape (round 3 fix). For Project Manager: decide whether to fix `DotEnv.parse` in a separate Change. | — |
 | 4 | High | User Validation | User | Outcome: needs changes. The icons are too plain. The User wants each icon as close as possible to the original Windows icons. Scope excludes "a new icon design", so this is a scope change for Project Manager and User to decide. No design change is made by Quality. Observed at 1f380b5 from the crew worktree build. | — |
+| 4 | — | User Validation | Project Manager | Scope decided by the User with Project Manager: icon design is now in Scope (see Intent). Six own icons for the default apps, plus one better default icon. Own drawn SVG in Windows 95 style; no copy of Microsoft artwork (copyright). Same Change, not a follow-up. Goals Architecture & Specification, Implementation, User Documentation and Acceptance Testing must be reopened by Quality and redone for the icons. | — |
