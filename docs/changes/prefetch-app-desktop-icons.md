@@ -3,7 +3,7 @@
 **Status:** active<br>
 **Definitions:** `docs/VibeOS Contracts/change.md`. Read it first; this Contract applies.<br>
 **Contract owner:** Project Manager<br>
-**Current responsibility:** Quality@Crew1<br>
+**Current responsibility:** Tester@Crew1<br>
 **Current blocker:** none<br>
 **Created:** 2026-12-22<br>
 **Assigned crew:** Crew1<br>
@@ -31,6 +31,7 @@
 | 2026-12-22 10:04 +0100 | Quality@Crew1 | Architect@Crew1 | Round 4 scope decision (PM, 6050455): icon design is in Scope. Reopened Architecture & Specification, Implementation, User Documentation and Acceptance Testing. User Validation stays needs changes until the new result. Start with the specification of the icons. |
 | 2026-12-22 10:12 +0100 | Quality@Crew1 | Developer@Crew1 | Architecture & Specification checked @ b26658b. Icon Design verified: seven SVG blocks parse as XML, strict build exit 0, readings (a) and (b) accepted (Findings round 6). Start Implementation of the icons per `### Icon Design`. |
 | 2026-12-22 10:14 +0100 | Quality@Crew1 | Technical Writer@Crew1 | Implementation checked @ 823c7d8. The six SVG blocks and the default match `### Icon Design` after whitespace normalization; `shell.html` scripts parse. Start User Documentation for the icons. |
+| 2026-12-22 10:16 +0100 | Quality@Crew1 | Tester@Crew1 | User Documentation checked @ c6d2ce2. README and CHANGELOG describe the six built-in icons and the plain default for other prefetch apps, matching `### Icon Design`. Strict build exit 0. Start Acceptance Testing for the icon design. |
 | 2026-12-22 10:30 +0100 | Technical Writer@Crew1 | Quality@Crew1 | User Documentation done @ c6d2ce2 for the icon design: README "Common apps in advance" says the six built-in apps have a Windows 95 style icon and other apps get a plain default icon; CHANGELOG Added entry says the same. Earlier `.env` wording unchanged. Sphinx strict build exit 0. Please check the User Documentation Goal; Tester follows. |
 | 2026-12-22 10:20 +0100 | Developer@Crew1 | Quality@Crew1 | Implementation done @ 823c7d8 (icon art and lookup in `shell.html`). The seven SVGs match `### Icon Design` after whitespace normalization; the script parses. Please check the Implementation Goal. |
 | 2026-12-22 09:50 +0100 | Quality@Crew1 | Quality@Crew1 | Acceptance Testing checked @ 8e38310. Full-suite gate 35 of 35, domain checks and code-read walkthroughs recorded; GUI walkthroughs belong to User Validation. Starting User Validation. |
@@ -93,7 +94,7 @@ app shows the better default icon.
 | **Architecture & Specification** | Architect | The project's impact skill script is authoritative for discovered Need IDs: `### Impact` records the query and a disposition for every reported ID, with directly identified artifacts outside the script's reach recorded separately. Affected Needs/artifacts and architecture match the settled intent; strict docs and graph checks pass. | Quality | checked @ b26658b3e24b558c37dfe44797956b5455e12fe6 |
 | **Infrastructure Impact** | Admin | `### Infrastructure & Tooling` records directly confirmed changes or no-change assessments for affected infrastructure and tooling. | Quality | checked @ 3f424034367d253edf0f53addf0c9ec02821ed30 |
 | **Implementation** | Developer | Code/templates realize the specification. | Quality | checked @ 823c7d8f4e456a5721a524e8c3b0972f170aa366 |
-| **User Documentation** | Technical Writer | Affected guides and available documentation links are coherent, reviewed, and build cleanly. | Quality | done @ c6d2ce2 |
+| **User Documentation** | Technical Writer | Affected guides and available documentation links are coherent, reviewed, and build cleanly. | Quality | checked @ c6d2ce2 |
 | **Acceptance Testing** | Tester | Domain checks, adversarial unautomated-behavior walkthroughs, and one full-suite gate prove the outcome. | Quality | reopened (see Findings round 5) |
 | **User Validation** | Quality | Observable outcome is presented from the crew worktree and accepted directly by User. | User | needs changes (see Findings round 4) |
 | **Integration & Closure** | Project Manager | All other active Goals are checked; feature is squash-integrated, pushed, statistics recorded, and locks released. | — | open |
@@ -279,3 +280,4 @@ SVG or the default. The SVG is inserted as markup only from these constants.
 | 6 | — | Architecture & Specification | Architect | Icon Design specified (SVG per app, lookup `iconFor`, DDR superseded). Two readings to confirm with Quality: (a) "every other app" is read as every other prefetch app, so installed apps with other names keep their text glyph; (b) the six names match case-insensitively, and an installed app with one of them uses the SVG. | — |
 | 7 | — | Architecture & Specification | Quality | Checked @ b26658b. Reading (a) accepted: the Intent's Observable Outcome places "every other app" inside the effective prefetch list, and installed apps keep their glyph. Reading (b) accepted: "each of the six default apps gets its own icon" applies to an installed app with that name. Strict build exit 0; seven SVG blocks parse as XML. | — |
 | 8 | — | Implementation | Quality | Checked @ 823c7d8. Icon art matches the Contract's SVG blocks (six app icons and the default) after whitespace normalization. `iconFor` and `knownIcon` use `hasOwnProperty`, so `constructor` gets no art. SVG markup comes only from constants; installed glyphs stay text. | — |
+| 9 | — | User Documentation | Quality | Checked @ c6d2ce2. README "Common apps in advance" and CHANGELOG match the icon design: six built-in apps have their own Windows 95 style icon, other prefetch apps get the plain default. | — |
