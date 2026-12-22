@@ -69,23 +69,49 @@ a rebuild. `.env.example` shows all standard variables with their defaults.
 
 ### Impact
 
-Impact query: not run yet. The Architect runs the impact skill script. The
-ontology holds no Needs yet, so the Architect also records the affected files
-directly: `VibeOS/shell.html`, `VibeOS/Host.swift`, `VibeOS/DotEnv.swift`,
-`.env.example`, `README.md`, `CHANGELOG.md` and the tests in `VibeOSTests/`.
+Impact query: no start IDs, so no traversal. Command:
+`.venv/bin/python .jarvis/actors/skills/syspilot.impact-python/scripts/get_need_links.py <NEED_ID> --direction both --depth 2 --no-build`
+(`.venv` Python 3.13 is needed; the system `python3` has no `tomllib`). The
+ontology holds 0 Need instances. The strict build
+(`.venv/bin/sphinx-build -b html docs docs/_build/html -W --keep-going`, exit 0)
+writes 0 per-ID Need files, so the script exits 3 with `Needs data not available`.
+No Need ID was reported, so no per-ID disposition is required. The artifacts
+below were identified directly; they are not impact-tool evidence.
 
 | Artifact or Need | Disposition | Rationale | Commit |
 |---|---|---|---|
+| `VibeOS/shell.html` | changed | Desktop icons for the effective prefetch list; one list function shared with `prefetchStart` | — |
+| `VibeOS/Host.swift` | changed | Reads `VIBEOS_PREFETCH`, `VIBEOS_PREFETCH_APPS`, `VIBEOS_CONCURRENCY`, `VIBEOS_AUTOOPEN` through `DotEnv.merged()` | — |
+| `VibeOS/DotEnv.swift` | reused, no change | `merged()` already gives the real environment precedence over `.env` | — |
+| `VibeOS/AnthropicClient.swift` | no change | Already reads its settings through `DotEnv.merged()` | — |
+| `VibeOS/Persistence.swift` | no change | Reads `VIBEOS_DATA_DIR` from the real environment only; stays so (see Findings) | — |
+| `VibeOS.xcodeproj` | no change | No file is added or removed | — |
+| `.env.example` | changed | Lists every README settings variable with its default | — |
+| `README.md` | changed | Settings table and "Using VibeOS" describe the icons and `.env` reading | — |
+| `CHANGELOG.md` | changed | Unreleased entries for the icons and `.env` reading | — |
+| `VibeOSTests/DotEnvTests.swift` | no change | `testRealEnvWins` covers the merge; Host wiring is checked by the Tester | — |
 
 ### Architecture Decision Records (ADR)
 
 | Decision | Rationale | Commit |
 |---|---|---|
+| `Host.swift` reads the four settings through `DotEnv.merged()`, the path already used by `VIBEOS_MODEL` and `AnthropicClient`. The real environment still wins. | One settings path and one parser; `.env` values take effect without a second reader. | — |
+| The shell gets settings only through the window globals set at document start (`VIBE_PREFETCH`, `VIBE_PREFETCH_APPS`, `VIBE_CONC`, `VIBE_AUTOOPEN`). No new bridge message. | The globals exist before the shell script runs, so no extra round trip or ordering rule is needed. | — |
+| The effective prefetch list has one definition in `shell.html`, used by the desktop icons and by `prefetchStart`. | The icons and the background work cannot drift apart. | — |
 
 ### Design Decision Records (DDR)
 
 | Decision | Rationale | Commit |
 |---|---|---|
+| One icon per name, with key `app:NAME`, the same key as installed apps. An installed app of the same name keeps its own icon and no second icon is added. | One icon per app; saved icon positions keep working. | — |
+| Prefetch icons show whether `VIBEOS_PREFETCH` is on or off. | The Observable Outcome names icons for the effective list with no prefetch condition. Easy to reverse; see Findings. | — |
+| Prefetch icons use glyph `*`, the default for installed apps. No new icon design. | Excluded by Scope. | — |
+| An empty `VIBEOS_PREFETCH_APPS` shows no icons. | Matches the Host comment: an empty value means no app. | — |
+| Name handling matches `prefetchStart`: trim, cut at 60 characters, drop empty names, drop duplicates. | One rule for the icons and the prefetch. | — |
+| Double click calls the existing `openApp(name)`. `start()` already uses the cache or the running prefetch job. The open path is not changed. | Intent: the icon uses the prefetched app when it is ready. | — |
+| `.env.example` lists the ten README settings variables. Each shows its default. Only the API key, base URL and model are active lines; every other variable is a commented line with its default. | Copying the file must keep the built-in defaults; the Observable Outcome needs every variable with its default visible. | — |
+| `VIBEOS_ENV_FILE` and `VIBEOS_DATA_DIR` are documented as real-environment-only. | `VIBEOS_ENV_FILE` selects the `.env`; `VIBEOS_DATA_DIR` is read by `Persistence` from the process environment. A value in `.env` would not take effect. | — |
+| OPEN for Developer: keep the LiteLLM example values (`VIBEOS_BASE_URL`, `VIBEOS_MODEL`, `VIBEOS_SYSTEM_IN_USER=1`) or show the defaults with LiteLLM values as comments. | Findings row 0 assigns this to the Developer in a DDR. This Architect does not decide it. | — |
 
 ### Infrastructure & Tooling
 
@@ -103,3 +129,5 @@ directly: `VibeOS/shell.html`, `VibeOS/Host.swift`, `VibeOS/DotEnv.swift`,
 |---|---|---|---|---|---|
 | 0 | Info | Intent & Release | Project Manager | Open for the Developer to decide in a DDR: the example values now in `.env.example` (local LiteLLM URL and model) differ from the app defaults. Keep them, or switch to the defaults and show the LiteLLM values as comments. | — |
 | 0 | Info | Intent & Release | Project Manager | The User chose a double click, as described. The User released the Contract with `approve`. | — |
+| — | — | Architecture & Specification | Project Manager | Scope note: `VIBEOS_DATA_DIR` and `VIBEOS_ENV_FILE` are not read from `.env` (see DDR). They are listed in `.env.example` as real-environment-only. Making them work from `.env` would change `Persistence.swift` and `DotEnv.swift`, which is a scope widening for Project Manager and User. | — |
+| — | — | Architecture & Specification | Project Manager | Decision to confirm: prefetch icons show with `VIBEOS_PREFETCH` off (DDR). The Architect chose the literal Observable Outcome. Hiding them when prefetch is off is a one-line change. | — |
