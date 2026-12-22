@@ -1,0 +1,17 @@
+{"timestamp":"2026-12-21T20:45:18.279Z","actor":"User","resource":"*","operation":"list","result":"ok"}
+{"timestamp":"2026-12-21T20:50:19.781Z","actor":"Admin","resource":"*","operation":"list","result":"ok"}
+{"timestamp":"2026-12-21T20:57:39.569Z","actor":"Admin","resource":"*","operation":"list","result":"ok"}
+{"timestamp":"2026-12-21T21:06:20.378Z","actor":"Admin","resource":"*","operation":"list","result":"ok"}
+{"timestamp":"2026-12-21T21:53:38.565Z","actor":"Admin","resource":"Crew1","operation":"create","result":"created"}
+{"timestamp":"2026-12-21T21:53:38.571Z","actor":"User","resource":"*","operation":"list","result":"ok"}
+{"timestamp":"2026-12-21T21:53:38.865Z","actor":"User","resource":"*","operation":"list","result":"ok"}
+{"timestamp":"2026-12-21T21:54:01.525Z","actor":"Admin","resource":"development","operation":"create","result":"created"}
+{"timestamp":"2026-12-21T21:54:01.542Z","actor":"User","resource":"*","operation":"list","result":"ok"}
+{"timestamp":"2026-12-21T21:54:01.823Z","actor":"User","resource":"*","operation":"list","result":"ok"}
+{"timestamp":"2026-12-21T21:54:15.234Z","actor":"Admin","resource":"main","operation":"create","result":"created"}
+{"timestamp":"2026-12-21T21:54:15.240Z","actor":"User","resource":"*","operation":"list","result":"ok"}
+{"timestamp":"2026-12-21T21:54:15.533Z","actor":"User","resource":"*","operation":"list","result":"ok"}
+{"timestamp":"2026-12-21T21:54:26.588Z","actor":"Admin","resource":"release-slot","operation":"create","result":"created"}
+{"timestamp":"2026-12-21T21:54:26.600Z","actor":"User","resource":"*","operation":"list","result":"ok"}
+{"timestamp":"2026-12-21T21:54:26.884Z","actor":"User","resource":"*","operation":"list","result":"ok"}
+{"timestamp":"2026-12-21T21:55:03.207Z","actor":"Admin","resource":"*","operation":"list","result":"ok"}
