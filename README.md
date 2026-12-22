@@ -26,7 +26,8 @@ Inspired by the vibeOS idea shown by Steve Sanderson at
   instantly the next time, also after a restart.
 - **Common apps in advance.** At start the shell quietly prepares Notepad,
   Calculator, Paint, Minesweeper, Solitaire and WordPad in the background. Each
-  of them also has a desktop icon; a double click opens it.
+  of them also has a desktop icon; a double click opens it. You can change this
+  list with `VIBEOS_PREFETCH_APPS`.
 - **A shared file system.** Apps read and write the same persistent files, so a
   note saved in one app can be opened in another. Files in `/Desktop/` show up
   as desktop icons.
@@ -117,8 +118,8 @@ the `.env` in the project folder. Never commit your real `.env`; it is git-ignor
 | `VIBEOS_MODEL` | Model used for all apps | `claude-haiku-4-5-20251001` |
 | `VIBEOS_SYSTEM_IN_USER` | Put the rules in the first user message, for gateways that drop the `system` field | off |
 | `VIBEOS_CONCURRENCY` | Parallel generations, from 1 to 4 | `2` |
-| `VIBEOS_PREFETCH` | `0`, `false` or `off` disables background preparation | on |
-| `VIBEOS_PREFETCH_APPS` | Comma separated list that replaces the default apps. Each app also gets a desktop icon. | built-in list |
+| `VIBEOS_PREFETCH` | `0`, `false` or `off` disables background preparation. The desktop icons stay. | on |
+| `VIBEOS_PREFETCH_APPS` | Comma separated list that replaces the default apps. Each app gets a desktop icon. An empty value means no app and no icon. | built-in list |
 | `VIBEOS_AUTOOPEN` | App to open right after start | none |
 | `VIBEOS_DATA_DIR` | Where cache, files and preferences are stored. Real environment only; a value in `.env` has no effect. | `~/Library/Application Support/VibeOS` |
 | `VIBEOS_ENV_FILE` | Use exactly this `.env` file. Real environment only; a value in `.env` has no effect. | search order above |
@@ -132,7 +133,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Changes are listed in [CHANGELOG.md](CHA
 
 ## Using VibeOS
 
-- **Open an app:** Start → Programs, Start → Run…, or a desktop icon. The prefetch apps have a desktop icon each.
+- **Open an app:** Start → Programs, Start → Run…, or a desktop icon. Each app in the prefetch list has its own desktop icon; double-click it to open the app.
 - **Reset the app cache:** delete the `cache` folder inside the data directory.
 - **Restart the desktop:** Start → Restart, or `Shift+Cmd+R`.
 - **Take a screenshot:** `Cmd+Shift+3`, then choose where to save the PNG.
