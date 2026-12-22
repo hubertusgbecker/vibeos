@@ -3,7 +3,7 @@
 **Status:** active<br>
 **Definitions:** `docs/VibeOS Contracts/change.md`. Read it first; this Contract applies.<br>
 **Contract owner:** Project Manager<br>
-**Current responsibility:** Developer@Crew1<br>
+**Current responsibility:** Quality@Crew1<br>
 **Current blocker:** none<br>
 **Created:** 2026-12-22<br>
 **Assigned crew:** Crew1<br>
@@ -24,6 +24,7 @@
 | 2026-12-22 09:40 +0100 | Admin@Crew1 | Developer@Crew1 | Infrastructure Impact done @ 3f42403. No CI, scheme, `.gitignore` or docs-build change is needed; `.env.example` is content only. Start Implementation. Quality: please check the Infrastructure Impact Goal. |
 | 2026-12-22 09:28 +0100 | Developer@Crew1 | Quality@Crew1 | Implementation done @ bfac927. Build and `DotEnvTests` pass (6 of 6); shell script parses. Please check the Implementation Goal. The OPEN DDR is decided (`.env.example` shows defaults, LiteLLM values as comments). |
 | 2026-12-22 09:31 +0100 | Quality@Crew1 | Developer@Crew1 | Implementation reopened (Findings round 3): fix the `.env.example` inline-comment lines and apply the Infrastructure citation correction. Then hand back to Quality. |
+| 2026-12-22 09:35 +0100 | Developer@Crew1 | Quality@Crew1 | Implementation done @ 7acbd00 (round 3 fixes). `.env.example` empty-value lines are bare; the `VibeOS.xcscheme` citation is corrected in the Infrastructure Impact Records. Please check the Implementation Goal and the Infrastructure Impact citation. |
 
 ## Resources
 
@@ -68,7 +69,7 @@ a rebuild. `.env.example` shows all standard variables with their defaults.
 | **Intent & Release** | Project Manager | Goal, Value, Scope, Observable Outcome, mode, and feature branch are recorded; User releases the Contract. | User | checked @ 0c6e245e9f409d70132fa7b3479421d8b8f4a3c1 |
 | **Architecture & Specification** | Architect | The project's impact skill script is authoritative for discovered Need IDs: `### Impact` records the query and a disposition for every reported ID, with directly identified artifacts outside the script's reach recorded separately. Affected Needs/artifacts and architecture match the settled intent; strict docs and graph checks pass. | Quality | checked @ f3a8bb6d48286cb07d3eb0414e9c4477bba2d609 |
 | **Infrastructure Impact** | Admin | `### Infrastructure & Tooling` records directly confirmed changes or no-change assessments for affected infrastructure and tooling. | Quality | done @ 3f424034367d253edf0f53addf0c9ec02821ed30 |
-| **Implementation** | Developer | Code/templates realize the specification. | Quality | reopened (see Findings round 3) |
+| **Implementation** | Developer | Code/templates realize the specification. | Quality | done @ 7acbd0075d79cccbdd03c2f6a8a2c9959fd6d73a |
 | **User Documentation** | Technical Writer | Affected guides and available documentation links are coherent, reviewed, and build cleanly. | Quality | open |
 | **Acceptance Testing** | Tester | Domain checks, adversarial unautomated-behavior walkthroughs, and one full-suite gate prove the outcome. | Quality | open |
 | **User Validation** | Quality | Observable outcome is presented from the crew worktree and accepted directly by User. | User | open |
@@ -129,7 +130,7 @@ below were identified directly; they are not impact-tool evidence.
 | Surface | Change or assessment | Rationale | Commit |
 |---|---|---|---|
 | `.github/workflows/ci.yml` | no change | Runs `xcodebuild test -scheme VibeOS` with no `VIBEOS_*` variable set. The runner has no `.env` (git-ignored), so `Host` keeps the built-in defaults, as today. | — |
-| `VibeOS.xcodeproj/xcshareddata/xcschemes/VibeOS.xcscheme` | no change | `VIBEOS_ENV_FILE` is set only in `LaunchAction` (lines 63–69). `TestAction` (lines 25–42) does not read it, so CI tests are unaffected. | — |
+| `VibeOS.xcodeproj/xcshareddata/xcschemes/VibeOS.xcscheme` | no change | `VIBEOS_ENV_FILE` is set in `LaunchAction` (the variable is at line 65; the `EnvironmentVariables` block is lines 63–69; `LaunchAction` spans lines 43–70). `TestAction` (lines 25–42) does not read it, so CI tests are unaffected. | — |
 | `.github/workflows/branch-policy.yml` | no change | Checks only the head branch of pull requests into `main`. No settings involved. | — |
 | `.gitignore` | no change | `.env` is ignored (line 1). `git check-ignore` matches `.env` only, so `.env.example` stays tracked. | — |
 | `docs/conf.py`, Sphinx build (`sphinx-build -W`) | no change | The build reads `docs/` only. No file under `docs/` includes `README.md` or `CHANGELOG.md`, so the README and CHANGELOG edits do not affect it. | — |
@@ -139,7 +140,8 @@ below were identified directly; they are not impact-tool evidence.
 
 | Owner | Command, walkthrough, or review | Outcome | Commit |
 |---|---|---|---|
-| Developer | `xcodebuild test -project VibeOS.xcodeproj -scheme VibeOS -destination 'platform=macOS' -only-testing:VibeOSTests/DotEnvTests` | Build succeeded; 6 of 6 passed | bfac927 |
+| Developer | Round 3: `grep -nE '=[[:space:]]*#' .env.example` finds no active line with an empty value followed by a comment. Scheme line numbers checked with `grep -n` on `VibeOS.xcscheme`. | Clean; citation matches lines 25, 42, 43, 63, 65, 69, 70 | 7acbd00 |
+| Developer | Round 2 (unchanged code): `xcodebuild test ... -only-testing:VibeOSTests/DotEnvTests` | Build succeeded; 6 of 6 passed | bfac927 |
 | Developer | `node` `vm.Script` parse of the `<script>` blocks of `VibeOS/shell.html` | Parses | bfac927 |
 | Developer | Not run: the icons, prefetch list and `.env` wiring in the running app. Tester checks these per the Acceptance Testing Goal. | — | — |
 
