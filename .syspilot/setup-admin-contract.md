@@ -262,4 +262,15 @@ profile's original requirements file is byte-identical to its source.
 
 ### Integration & Crew1 Sync
 
+The verified Setup was fast-forwarded into `development` at
+`5d090f51ebc6fd48f8177819c4f2104caa18671f`; `main` remains
+`43cd784c90ab9dec81fe2790edbc512de953ab3d`. The integrated `.syspilot/LICENSE`
+matches the pinned source. Crew1 is detached at the integrated commit and its
+approved strict documentation build succeeded with zero warnings.
+
 ### Handoff Readiness
+
+Transfer `tool-dev` on `development`, with releases on `main`, to Project
+Manager. All five Contracts are installed under `docs/VibeOS Contracts/`;
+the project-owned seven-type ontology is `docs/VibeOS Ontology/ontology.toml`.
+Ask Project Manager to review the ontology's fit with VibeOS.
