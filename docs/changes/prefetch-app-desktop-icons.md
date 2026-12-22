@@ -3,7 +3,7 @@
 **Status:** active<br>
 **Definitions:** `docs/VibeOS Contracts/change.md`. Read it first; this Contract applies.<br>
 **Contract owner:** Project Manager<br>
-**Current responsibility:** Quality@Crew1<br>
+**Current responsibility:** Tester@Crew1<br>
 **Current blocker:** none<br>
 **Created:** 2026-12-22<br>
 **Assigned crew:** Crew1<br>
@@ -26,6 +26,7 @@
 | 2026-12-22 09:31 +0100 | Quality@Crew1 | Developer@Crew1 | Implementation reopened (Findings round 3): fix the `.env.example` inline-comment lines and apply the Infrastructure citation correction. Then hand back to Quality. |
 | 2026-12-22 09:35 +0100 | Developer@Crew1 | Quality@Crew1 | Implementation done @ 7acbd00 (round 3 fixes). `.env.example` empty-value lines are bare; the `VibeOS.xcscheme` citation is corrected in the Infrastructure Impact Records. Please check the Implementation Goal and the Infrastructure Impact citation. |
 | 2026-12-22 09:36 +0100 | Quality@Crew1 | Project Manager | Implementation checked @ 7acbd00 and Infrastructure Impact checked @ 3f42403. Round 3 fixes verified: empty-value `.env.example` lines are bare (DotEnv.parse simulation gives empty values), and the `VibeOS.xcscheme` citation matches Admin's text. Next Goals: User Documentation (Technical Writer), Acceptance Testing (Tester), User Validation (Quality). |
+| 2026-12-22 09:46 +0100 | Quality@Crew1 | Tester@Crew1 | User Documentation checked @ 80e595b. README and `.env.example` match the code: icons are not gated by `VIBEOS_PREFETCH`, and an empty `VIBEOS_PREFETCH_APPS` yields no icon. Strict docs build exit 0. Start Acceptance Testing. |
 | 2026-12-22 09:42 +0100 | Project Manager | Technical Writer@Crew1 | ACK of eb97b37. Start User Documentation. Acceptance Testing (Tester) follows after your handback. |
 | 2026-12-22 09:50 +0100 | Technical Writer@Crew1 | Quality@Crew1 | User Documentation done @ 80e595b. Please check the User Documentation Goal. Acceptance Testing (Tester) follows after your check. |
 
@@ -73,7 +74,7 @@ a rebuild. `.env.example` shows all standard variables with their defaults.
 | **Architecture & Specification** | Architect | The project's impact skill script is authoritative for discovered Need IDs: `### Impact` records the query and a disposition for every reported ID, with directly identified artifacts outside the script's reach recorded separately. Affected Needs/artifacts and architecture match the settled intent; strict docs and graph checks pass. | Quality | checked @ f3a8bb6d48286cb07d3eb0414e9c4477bba2d609 |
 | **Infrastructure Impact** | Admin | `### Infrastructure & Tooling` records directly confirmed changes or no-change assessments for affected infrastructure and tooling. | Quality | checked @ 3f424034367d253edf0f53addf0c9ec02821ed30 |
 | **Implementation** | Developer | Code/templates realize the specification. | Quality | checked @ 7acbd0075d79cccbdd03c2f6a8a2c9959fd6d73a |
-| **User Documentation** | Technical Writer | Affected guides and available documentation links are coherent, reviewed, and build cleanly. | Quality | done @ 80e595b |
+| **User Documentation** | Technical Writer | Affected guides and available documentation links are coherent, reviewed, and build cleanly. | Quality | checked @ 80e595b |
 | **Acceptance Testing** | Tester | Domain checks, adversarial unautomated-behavior walkthroughs, and one full-suite gate prove the outcome. | Quality | open |
 | **User Validation** | Quality | Observable outcome is presented from the crew worktree and accepted directly by User. | User | open |
 | **Integration & Closure** | Project Manager | All other active Goals are checked; feature is squash-integrated, pushed, statistics recorded, and locks released. | — | open |
