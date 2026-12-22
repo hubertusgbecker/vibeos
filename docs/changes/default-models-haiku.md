@@ -1,9 +1,9 @@
 # Change Contract: Haiku as default model, Sonnet for complex tasks
 
-**Status:** active<br>
+**Status:** closed<br>
 **Definitions:** `docs/VibeOS Contracts/change.md`. Read it first; this Contract applies.<br>
 **Contract owner:** Project Manager<br>
-**Current responsibility:** Project Manager<br>
+**Current responsibility:** none<br>
 **Current blocker:** none<br>
 **Created:** 2026-12-22<br>
 **Assigned crew:** Crew1<br>
@@ -29,8 +29,8 @@
 
 | Resource | Held by | Status |
 |---|---|---|
-| `Crew1` | Project Manager | held |
-| `development` | Project Manager | not held |
+| `Crew1` | Project Manager | released at closure |
+| `development` | Project Manager | released at closure |
 
 ## Intent
 
@@ -83,7 +83,7 @@ rebuild. `.env.example` and the README show both variables with their defaults.
 | **User Documentation** | Technical Writer | Affected guides and available documentation links are coherent, reviewed, and build cleanly. | Quality | checked @ 29a82775ced8c1fb7706ad5bf24773207b923ab0 |
 | **Acceptance Testing** | Tester | Domain checks, adversarial unautomated-behavior walkthroughs, and one full-suite gate prove the outcome. | Quality | checked @ 0053de6cb7cc494eff93a8f8ab513cc2af1b49f4 |
 | **User Validation** | Quality | Observable outcome is presented from the crew worktree and accepted directly by User. | User | accepted by User @ 0053de6cb7cc494eff93a8f8ab513cc2af1b49f4 |
-| **Integration & Closure** | Project Manager | All other active Goals are checked; feature is squash-integrated, pushed, statistics recorded, and locks released. | — | open |
+| **Integration & Closure** | Project Manager | All other active Goals are checked; feature is squash-integrated, pushed, statistics recorded, and locks released. | — | done @ closure commit of PR #4 (squash merge into `development`) |
 
 ## Records
 
@@ -171,3 +171,4 @@ below were identified directly; they are not impact-tool evidence.
 | 2 | — | Architecture & Specification | Quality | Closed: the stray Surface table header under the ADR section is removed by Admin in ebf4881. | ebf4881 |
 | — | — | Architecture & Specification | Project Manager | Closed by Project Manager: keep `claude-sonnet-5-5`, the User's name in the Intent. It is valid and retires not before 2027-09-28. The newer |
 | 3 | Info | Acceptance Testing | Tester | `Host.boot` (`VibeOS/Host.swift` line 64) uses `DotEnv.merged()["VIBEOS_MODEL"] ?? defaults…`. An empty `VIBEOS_MODEL=` in `.env` wins over the UserDefaults value and is then ignored, so the client keeps Haiku. Nothing in the code writes `vibeos.model`, so no behavior changes today. Decide whether to treat empty as unset, as `DotEnv.setting` does for the complex model. | — | `claude-sonnet-5-6` exists; the User keeps `claude-sonnet-5-5` by choice and can set `VIBEOS_MODEL_COMPLEX=claude-sonnet-5-6` without a code change. Open limit: the LiteLLM gateway model names are not verified and the User must check them. The Intent is unchanged. | — |
+| 4 | — | Integration & Closure | Project Manager | Statistics recorded in `.syspilot/stats/default-models-haiku-stat.md` (local, ignored by Git): 170 model calls, 377.8 AIU, 21 minutes wall clock from the start gate; 12% of AIU before the first handover to Quality. PR #4 is squash-integrated into `development`. Locks `Crew1` and `development` are released at closure. Open limit for the User: the LiteLLM gateway model names are not verified. | — |
