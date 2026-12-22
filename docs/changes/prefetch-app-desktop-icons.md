@@ -3,7 +3,7 @@
 **Status:** active<br>
 **Definitions:** `docs/VibeOS Contracts/change.md`. Read it first; this Contract applies.<br>
 **Contract owner:** Project Manager<br>
-**Current responsibility:** Project Manager<br>
+**Current responsibility:** Architect<br>
 **Current blocker:** none<br>
 **Created:** 2026-12-22<br>
 **Assigned crew:** Crew1<br>
@@ -14,6 +14,7 @@
 
 | Date-Time | From Actor | To Actor | Note |
 |---|---|---|---|
+| 2026-12-22 09:16 +0100 | Project Manager | Architect@Crew1 | User released the Contract (Intent & Release checked @ 0c6e245). Start Architecture & Specification. |
 
 ## Resources
 
@@ -55,7 +56,7 @@ a rebuild. `.env.example` shows all standard variables with their defaults.
 
 | Goal | Owner | Oracle | Checked by | Status |
 |---|---|---|---|---|
-| **Intent & Release** | Project Manager | Goal, Value, Scope, Observable Outcome, mode, and feature branch are recorded; User releases the Contract. | User | done @ f53eb630f3e1cf01516e78f78672b65954326291 |
+| **Intent & Release** | Project Manager | Goal, Value, Scope, Observable Outcome, mode, and feature branch are recorded; User releases the Contract. | User | checked @ 0c6e245e9f409d70132fa7b3479421d8b8f4a3c1 |
 | **Architecture & Specification** | Architect | The project's impact skill script is authoritative for discovered Need IDs: `### Impact` records the query and a disposition for every reported ID, with directly identified artifacts outside the script's reach recorded separately. Affected Needs/artifacts and architecture match the settled intent; strict docs and graph checks pass. | Quality | open |
 | **Infrastructure Impact** | Admin | `### Infrastructure & Tooling` records directly confirmed changes or no-change assessments for affected infrastructure and tooling. | Quality | open |
 | **Implementation** | Developer | Code/templates realize the specification. | Quality | open |
@@ -101,4 +102,4 @@ directly: `VibeOS/shell.html`, `VibeOS/Host.swift`, `VibeOS/DotEnv.swift`,
 | Round | Severity | Goal | Owner | Finding or approval | Commit |
 |---|---|---|---|---|---|
 | 0 | Info | Intent & Release | Project Manager | Open for the Developer to decide in a DDR: the example values now in `.env.example` (local LiteLLM URL and model) differ from the app defaults. Keep them, or switch to the defaults and show the LiteLLM values as comments. | — |
-| 0 | Info | Intent & Release | Project Manager | The icon opens with a double click, like all existing desktop icons. If the User wants a single click, the User says so when releasing. | — |
+| 0 | Info | Intent & Release | Project Manager | The User chose a double click, as described. The User released the Contract with `approve`. | — |
