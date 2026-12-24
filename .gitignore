@@ -12,3 +12,15 @@ build/
 # Local Jarvis actor setup (not part of the app)
 .github/instructions/
 .github/skills/
+
+# Syspilot and local Jarvis state
+!.github/instructions/
+.github/instructions/*
+!.github/instructions/syspilot.contract-handling.instructions.md
+.github/agents/
+.jarvis/actors/*/
+!.jarvis/actors/skills/
+.jarvis/messages/
+.venv/
+.syspilot/stats/
+docs/_build/

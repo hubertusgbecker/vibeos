@@ -10,7 +10,19 @@
 		000000000000000200000012 /* Persistence.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000200000010 /* Persistence.swift */; };
 		000000000000000200000013 /* AnthropicClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000200000011 /* AnthropicClient.swift */; };
 		000000000000000200000014 /* DotEnv.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000200000015 /* DotEnv.swift */; };
+		4B856D571367D40FC134A4B6 /* StandardAppScreenshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D49F179CCD337E4902991E10 /* StandardAppScreenshotTests.swift */; };
+		52661CF55C35B2A1B7244D76 /* Cocoa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0EE696B3529AFC3AB1AF0B35 /* Cocoa.framework */; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		91A91C373BA54F0B289BF7FA /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 000000000000000000000000 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 000000000000000100000000;
+			remoteInfo = VibeOS;
+		};
+/* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
 		000000000000000000000120 /* VibeOS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = VibeOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -18,16 +30,23 @@
 		000000000000000200000010 /* Persistence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Persistence.swift; path = VibeOS/Persistence.swift; sourceTree = "<group>"; };
 		000000000000000200000011 /* AnthropicClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AnthropicClient.swift; path = VibeOS/AnthropicClient.swift; sourceTree = "<group>"; };
 		000000000000000200000015 /* DotEnv.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DotEnv.swift; path = VibeOS/DotEnv.swift; sourceTree = "<group>"; };
+		0EE696B3529AFC3AB1AF0B35 /* Cocoa.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Cocoa.framework; path = Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.0.sdk/System/Library/Frameworks/Cocoa.framework; sourceTree = DEVELOPER_DIR; };
+		2D82021CE580657B24B5497A /* VibeOSUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = VibeOSUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		D49F179CCD337E4902991E10 /* StandardAppScreenshotTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StandardAppScreenshotTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		000000000000000000000010 /* VibeOS */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+			);
 			path = VibeOS;
 			sourceTree = "<group>";
 		};
 		000000000000000200000002 /* VibeOSTests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+			);
 			path = VibeOSTests;
 			sourceTree = "<group>";
 		};
@@ -44,6 +63,14 @@
 			files = (
 			);
 		};
+		16279AC62B2580127C53E555 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				52661CF55C35B2A1B7244D76 /* Cocoa.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -56,6 +83,8 @@
 				000000000000000200000011 /* AnthropicClient.swift */,
 				000000000000000200000015 /* DotEnv.swift */,
 				000000000000000000000020 /* Products */,
+				324124CF097598656DF6A7D2 /* Frameworks */,
+				42CF7371E91E0BCB1987548B /* VibeOSUITests */,
 			);
 			sourceTree = "<group>";
 		};
@@ -64,8 +93,34 @@
 			children = (
 				000000000000000000000120 /* VibeOS.app */,
 				000000000000000200000001 /* VibeOSTests.xctest */,
+				2D82021CE580657B24B5497A /* VibeOSUITests.xctest */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		324124CF097598656DF6A7D2 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				FEAE869AEF89427D3E6F3DC3 /* OS X */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		42CF7371E91E0BCB1987548B /* VibeOSUITests */ = {
+			isa = PBXGroup;
+			children = (
+				D49F179CCD337E4902991E10 /* StandardAppScreenshotTests.swift */,
+			);
+			name = VibeOSUITests;
+			path = VibeOSUITests;
+			sourceTree = "<group>";
+		};
+		FEAE869AEF89427D3E6F3DC3 /* OS X */ = {
+			isa = PBXGroup;
+			children = (
+				0EE696B3529AFC3AB1AF0B35 /* Cocoa.framework */,
+			);
+			name = "OS X";
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -80,6 +135,8 @@
 				000000000000000140000000 /* Resources */,
 			);
 			buildRules = (
+			);
+			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
 				000000000000000000000010 /* VibeOS */,
@@ -98,6 +155,8 @@
 			);
 			buildRules = (
 			);
+			dependencies = (
+			);
 			fileSystemSynchronizedGroups = (
 				000000000000000200000002 /* VibeOSTests */,
 			);
@@ -105,6 +164,24 @@
 			productName = VibeOSTests;
 			productReference = 000000000000000200000001 /* VibeOSTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		23784352E89992CF8D81C5AC /* VibeOSUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = DF690F2AA2087372093C677A /* Build configuration list for PBXNativeTarget "VibeOSUITests" */;
+			buildPhases = (
+				BBDC6AC760DD3188DCF52C2D /* Sources */,
+				16279AC62B2580127C53E555 /* Frameworks */,
+				097B713DC4ADC4303B5CA9D1 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				792A64AF17991E04477365E6 /* PBXTargetDependency */,
+			);
+			name = VibeOSUITests;
+			productName = VibeOSUITests;
+			productReference = 2D82021CE580657B24B5497A /* VibeOSUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
 		};
 /* End PBXNativeTarget section */
 
@@ -137,6 +214,7 @@
 			targets = (
 				000000000000000100000000 /* VibeOS */,
 				000000000000000200000000 /* VibeOSTests */,
+				23784352E89992CF8D81C5AC /* VibeOSUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -146,6 +224,13 @@
 			isa = PBXResourcesBuildPhase;
 			files = (
 			);
+		};
+		097B713DC4ADC4303B5CA9D1 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
 
@@ -163,10 +248,27 @@
 				000000000000000200000014 /* DotEnv.swift in Sources */,
 			);
 		};
+		BBDC6AC760DD3188DCF52C2D /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4B856D571367D40FC134A4B6 /* StandardAppScreenshotTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
+/* Begin PBXTargetDependency section */
+		792A64AF17991E04477365E6 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = VibeOS;
+			target = 000000000000000100000000 /* VibeOS */;
+			targetProxy = 91A91C373BA54F0B289BF7FA /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
 /* Begin XCBuildConfiguration section */
-		000000000000000011000000 /* Debug configuration for PBXProject "VibeOS" */ = {
+		000000000000000011000000 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
@@ -236,7 +338,7 @@
 			};
 			name = Debug;
 		};
-		000000000000000012000000 /* Release configuration for PBXProject "VibeOS" */ = {
+		000000000000000012000000 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
@@ -298,7 +400,7 @@
 			};
 			name = Release;
 		};
-		000000000000000111000000 /* Debug configuration for PBXNativeTarget "VibeOS" */ = {
+		000000000000000111000000 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
@@ -324,7 +426,7 @@
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.hubertusbecker.vibeos;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -339,7 +441,7 @@
 			};
 			name = Debug;
 		};
-		000000000000000112000000 /* Release configuration for PBXNativeTarget "VibeOS" */ = {
+		000000000000000112000000 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
@@ -365,7 +467,7 @@
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.hubertusbecker.vibeos;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -380,7 +482,7 @@
 			};
 			name = Release;
 		};
-		000000000000000200000006 /* Debug configuration for PBXNativeTarget "VibeOSTests" */ = {
+		000000000000000200000006 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
@@ -394,7 +496,7 @@
 			};
 			name = Debug;
 		};
-		000000000000000200000007 /* Release configuration for PBXNativeTarget "VibeOSTests" */ = {
+		000000000000000200000007 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
@@ -407,6 +509,38 @@
 				SWIFT_VERSION = 5.0;
 			};
 			name = Release;
+		};
+		8EADDBB21B53B811605EB28E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = "@loader_path/../Frameworks";
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.hubertusbecker.vibeos.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SUPPORTED_PLATFORMS = macosx;
+				SWIFT_VERSION = 5.0;
+				TEST_TARGET_NAME = VibeOS;
+			};
+			name = Release;
+		};
+		A12A6108E0B2B1EC041BD398 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = "@loader_path/../Frameworks";
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.hubertusbecker.vibeos.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SUPPORTED_PLATFORMS = macosx;
+				SWIFT_VERSION = 5.0;
+				TEST_TARGET_NAME = VibeOS;
+			};
+			name = Debug;
 		};
 /* End XCBuildConfiguration section */
 
@@ -414,25 +548,34 @@
 		000000000000000010000000 /* Build configuration list for PBXProject "VibeOS" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				000000000000000011000000 /* Debug configuration for PBXProject "VibeOS" */,
-				000000000000000012000000 /* Release configuration for PBXProject "VibeOS" */,
+				000000000000000011000000 /* Debug */,
+				000000000000000012000000 /* Release */,
 			);
 			defaultConfigurationName = Release;
 		};
 		000000000000000110000000 /* Build configuration list for PBXNativeTarget "VibeOS" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				000000000000000111000000 /* Debug configuration for PBXNativeTarget "VibeOS" */,
-				000000000000000112000000 /* Release configuration for PBXNativeTarget "VibeOS" */,
+				000000000000000111000000 /* Debug */,
+				000000000000000112000000 /* Release */,
 			);
 			defaultConfigurationName = Release;
 		};
 		000000000000000200000005 /* Build configuration list for PBXNativeTarget "VibeOSTests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				000000000000000200000006 /* Debug configuration for PBXNativeTarget "VibeOSTests" */,
-				000000000000000200000007 /* Release configuration for PBXNativeTarget "VibeOSTests" */,
+				000000000000000200000006 /* Debug */,
+				000000000000000200000007 /* Release */,
 			);
+			defaultConfigurationName = Release;
+		};
+		DF690F2AA2087372093C677A /* Build configuration list for PBXNativeTarget "VibeOSUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				8EADDBB21B53B811605EB28E /* Release */,
+				A12A6108E0B2B1EC041BD398 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */

@@ -4,7 +4,7 @@ import Foundation
 // Real environment variables win over .env values.
 // The app is not sandboxed, so it can read a .env file from the places listed in `candidates`.
 // VIBEOS_ENV_FILE names one file and skips the search.
-// Keys: VIBEOS_API_KEY, VIBEOS_BASE_URL, VIBEOS_MODEL.
+// Keys: VIBEOS_API_KEY, VIBEOS_BASE_URL, VIBEOS_MODEL, VIBEOS_MODEL_COMPLEX.
 enum DotEnv {
     static func parse(_ text: String) -> [String: String] {
         var out: [String: String] = [:]
@@ -57,6 +57,12 @@ enum DotEnv {
     static func apiKey(_ e: [String: String]) -> String? {
         for n in ["VIBEOS_API_KEY", "ANTHROPIC_API_KEY"] { if let k = e[n], !k.isEmpty { return k } }
         return nil
+    }
+
+    // A setting from the merged values. A missing or empty value gives the default.
+    static func setting(_ key: String, in e: [String: String], default def: String) -> String {
+        if let v = e[key], !v.isEmpty { return v }
+        return def
     }
 
     // The client adds "/v1/messages". A base URL that ends in "/v1" or "/" is cleaned up.

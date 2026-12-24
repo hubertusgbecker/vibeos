@@ -1,0 +1,17 @@
+resources:
+  Crew1:
+    description: Exclusive use of the Crew1 worktree and its execution crew.
+    holder: null
+    queue: []
+  development:
+    description: Exclusive integration-branch operations on development.
+    holder: null
+    queue: []
+  main:
+    description: Exclusive release-branch operations on main.
+    holder: null
+    queue: []
+  release-slot:
+    description: Exclusive coordination slot for a release.
+    holder: null
+    queue: []

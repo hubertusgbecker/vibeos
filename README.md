@@ -25,7 +25,10 @@ Inspired by the vibeOS idea shown by Steve Sanderson at
 - **Apps that stay.** Every generated app is cached on disk, so it opens
   instantly the next time, also after a restart.
 - **Common apps in advance.** At start the shell quietly prepares Notepad,
-  Calculator, Paint, Minesweeper, Solitaire and WordPad in the background.
+  Calculator, Paint, Minesweeper, Solitaire and WordPad in the background. Each
+  of them has its own desktop icon in the Windows 95 style, and a double click
+  opens it. Any other app in the list gets a plain default icon. You can change
+  this list with `VIBEOS_PREFETCH_APPS`.
 - **A shared file system.** Apps read and write the same persistent files, so a
   note saved in one app can be opened in another. Files in `/Desktop/` show up
   as desktop icons.
@@ -82,6 +85,37 @@ You can also skip the `.env` file. If no key is found, the app asks for one at
 the first start and keeps it in its preferences. Use **VibeOS → Reset API Key…**
 to change it later.
 
+## Screenshots
+
+One screenshot per standard app, taken from the desktop at release. Generated
+apps differ between runs, so these are a snapshot.
+
+<table>
+<tr>
+<td><img src="Screenshots/notepad.png" alt="Notepad in VibeOS" width="420"><br>Notepad</td>
+<td><img src="Screenshots/calculator.png" alt="Calculator in VibeOS" width="420"><br>Calculator</td>
+</tr>
+<tr>
+<td><img src="Screenshots/paint.png" alt="Paint in VibeOS" width="420"><br>Paint</td>
+<td><img src="Screenshots/minesweeper.png" alt="Minesweeper in VibeOS" width="420"><br>Minesweeper</td>
+</tr>
+<tr>
+<td><img src="Screenshots/solitaire.png" alt="Solitaire in VibeOS" width="420"><br>Solitaire</td>
+<td><img src="Screenshots/wordpad.png" alt="WordPad in VibeOS" width="420"><br>WordPad</td>
+</tr>
+</table>
+
+To regenerate them, put a working `.env` in the project folder (or set
+`VIBEOS_ENV_FILE`; a worktree falls back to the `.env` of the main checkout) and run:
+
+```sh
+scripts/capture-readme-screenshots.sh
+```
+
+The script runs the `VibeOSScreenshots` scheme in Xcode (XCUITest) and writes
+the PNG files into `Screenshots/`. It needs a model endpoint, and it takes about
+two minutes. Run it at release, before the release is tagged.
+
 ## Tests
 
 The unit tests need [Node.js](https://nodejs.org) on your `PATH`. The client
@@ -97,6 +131,7 @@ xcodebuild test -project VibeOS.xcodeproj -scheme VibeOS -destination 'platform=
 ## Configuration
 
 Settings come from real environment variables first, then from a `.env` file.
+`VIBEOS_ENV_FILE` and `VIBEOS_DATA_DIR` are the exception: set them as real environment variables (the shared Xcode scheme sets `VIBEOS_ENV_FILE`); a value in `.env` has no effect.
 Nothing is fixed at build time. The app is not sandboxed and takes the first
 `.env` it can read from these places:
 
@@ -112,17 +147,18 @@ the `.env` in the project folder. Never commit your real `.env`; it is git-ignor
 | --- | --- | --- |
 | `VIBEOS_API_KEY` (or `ANTHROPIC_API_KEY`) | API key | asks at first start |
 | `VIBEOS_BASE_URL` | API host. A trailing `/v1` is fine. | `https://api.anthropic.com` |
-| `VIBEOS_MODEL` | Model used for all apps | `claude-haiku-4-5-20251001` |
+| `VIBEOS_MODEL` | Model for new apps and AI calls from apps | `claude-haiku-5-5` |
+| `VIBEOS_MODEL_COMPLEX` | Model for changes to an existing app | `claude-sonnet-5-5` |
 | `VIBEOS_SYSTEM_IN_USER` | Put the rules in the first user message, for gateways that drop the `system` field | off |
 | `VIBEOS_CONCURRENCY` | Parallel generations, from 1 to 4 | `2` |
-| `VIBEOS_PREFETCH` | `0`, `false` or `off` disables background preparation | on |
-| `VIBEOS_PREFETCH_APPS` | Comma separated list that replaces the default apps | built-in list |
+| `VIBEOS_PREFETCH` | `0`, `false` or `off` disables background preparation. The desktop icons stay. | on |
+| `VIBEOS_PREFETCH_APPS` | Comma separated list that replaces the default apps. Each app gets a desktop icon. An empty value means no app and no icon. | built-in list |
 | `VIBEOS_AUTOOPEN` | App to open right after start | none |
-| `VIBEOS_DATA_DIR` | Where cache, files and preferences are stored | `~/Library/Application Support/VibeOS` |
-| `VIBEOS_ENV_FILE` | Use exactly this `.env` file | search order above |
+| `VIBEOS_DATA_DIR` | Where cache, files and preferences are stored. Real environment only; a value in `.env` has no effect. | `~/Library/Application Support/VibeOS` |
+| `VIBEOS_ENV_FILE` | Use exactly this `.env` file. Real environment only; a value in `.env` has no effect. | search order above |
 
 Tip: the default model is the fast and cheap one. For richer apps, try a larger
-model, for example `VIBEOS_MODEL=claude-sonnet-4-6`.
+model, for example `VIBEOS_MODEL=claude-sonnet-5-6`.
 
 ## Contributing
 
@@ -130,7 +166,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Changes are listed in [CHANGELOG.md](CHA
 
 ## Using VibeOS
 
-- **Open an app:** Start → Programs, Start → Run…, or a desktop icon.
+- **Open an app:** Start → Programs, Start → Run…, or a desktop icon. Each app in the prefetch list has its own desktop icon; double-click it to open the app.
 - **Reset the app cache:** delete the `cache` folder inside the data directory.
 - **Restart the desktop:** Start → Restart, or `Shift+Cmd+R`.
 - **Take a screenshot:** `Cmd+Shift+3`, then choose where to save the PNG.
@@ -151,6 +187,9 @@ what is sent to the model API you configured.
 | [`VibeOS/shell.html`](VibeOS/shell.html) | The whole desktop shell and the `vibe` API for apps |
 | [`VibeOSTests/`](VibeOSTests) | Unit tests for the client, `.env` parsing and storage |
 | [`VibeOSTests/Mocks/`](VibeOSTests/Mocks) | Fake Anthropic API used by the client tests |
+| [`VibeOSUITests/`](VibeOSUITests) | UI test that captures the README screenshots |
+| [`scripts/`](scripts) | Release helper: `capture-readme-screenshots.sh` |
+| [`Screenshots/`](Screenshots) | PNG screenshots of the standard apps, shown in this README |
 | [`.github/workflows/`](.github/workflows) | CI: build and test on every push and pull request |
 
 ## License

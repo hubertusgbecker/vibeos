@@ -6,7 +6,7 @@ import AppKit
 //   VIBEOS_DEFAULTS_SUITE  API key and model live in this UserDefaults suite
 //   VIBEOS_UI_AUTOANSWER   "save:<path>" | "save:cancel" | "key:<value>" | "key:cancel"
 //   VIBEOS_API_BASE, VIBEOS_TIME_SCALE (client), VIBEOS_DATA_DIR (persistence)
-//   VIBEOS_MODEL, VIBEOS_CONCURRENCY, VIBEOS_API_KEY (or ANTHROPIC_API_KEY), VIBEOS_BASE_URL; see DotEnv.swift
+//   VIBEOS_MODEL, VIBEOS_MODEL_COMPLEX, VIBEOS_CONCURRENCY, VIBEOS_API_KEY (or ANTHROPIC_API_KEY), VIBEOS_BASE_URL; see DotEnv.swift
 //   VIBEOS_AUTOOPEN        app name the shell opens at start (process tests)
 //   VIBEOS_PREFETCH        "0", "false" or "off" turns the background making of common apps off. Default: on.
 //   VIBEOS_PREFETCH_APPS   comma list that replaces the default app list. An empty value means no app.
@@ -29,18 +29,22 @@ final class Host: NSObject, WKScriptMessageHandler, WKUIDelegate {
 
     override init() {
         let config = WKWebViewConfiguration()
-        let conc = Int(ProcessInfo.processInfo.environment["VIBEOS_CONCURRENCY"] ?? "") ?? 2
+        // Real environment first, then .env (DotEnv.merged). VIBEOS_TRACE_FILE stays read from the real environment only (test hook).
+        let settings = DotEnv.merged()
+        let conc = Int(settings["VIBEOS_CONCURRENCY"] ?? "") ?? 2
         Host.trace("conc \(max(1, min(4, conc)))")
-        let auto = ProcessInfo.processInfo.environment["VIBEOS_AUTOOPEN"] ?? ""
-        let pre = (ProcessInfo.processInfo.environment["VIBEOS_PREFETCH"] ?? "1").lowercased()
+        let auto = settings["VIBEOS_AUTOOPEN"] ?? ""
+        let pre = (settings["VIBEOS_PREFETCH"] ?? "1").lowercased()
         let prefetch = !(pre == "0" || pre == "false" || pre == "off")
+        // The stronger model for changes to an existing app. The shell sends it as the request's model.
+        let complex = DotEnv.setting("VIBEOS_MODEL_COMPLEX", in: settings, default: AnthropicClient.complexModel)
         // Prefetch: the shell makes the common apps in the background. VIBEOS_PREFETCH_APPS ("A,B,C") replaces the list.
         var listJS = ""
-        if let raw = ProcessInfo.processInfo.environment["VIBEOS_PREFETCH_APPS"] {
+        if let raw = settings["VIBEOS_PREFETCH_APPS"] {
             let names = raw.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
             listJS = " window.VIBE_PREFETCH_APPS = [" + names.map { Host.js($0) }.joined(separator: ",") + "];"
         }
-        let script = WKUserScript(source: "window.VIBE_PREFETCH = \(prefetch); window.VIBE_CONC = \(max(1, min(4, conc))); window.VIBE_AUTOOPEN = \(Host.js(auto));" + listJS,
+        let script = WKUserScript(source: "window.VIBE_PREFETCH = \(prefetch); window.VIBE_CONC = \(max(1, min(4, conc))); window.VIBE_AUTOOPEN = \(Host.js(auto)); window.VIBE_MODEL_COMPLEX = \(Host.js(complex));" + listJS,
                                   injectionTime: .atDocumentStart, forMainFrameOnly: true)
         config.userContentController.addUserScript(script)
         config.mediaTypesRequiringUserActionForPlayback = []

@@ -37,6 +37,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
 .win.failed .status{color:#a00}
 .dicon{position:absolute;width:72px;text-align:center;color:#fff;cursor:default;user-select:none}
 .dicon .g{font-size:28px;line-height:34px}
+.dicon .g svg{display:block;width:32px;height:32px;margin:0 auto}
 .dicon.sel span{background:var(--navy)}
 #balloon{position:absolute;right:6px;bottom:32px;width:220px;padding:6px;background:#ffffe1;border:1px solid #000;z-index:99999}
 #balloon b{display:block}
@@ -627,7 +628,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     if (w.busy) return;
     w.history.push({ role: "user", content: text });
     w.buf = ""; w.mode = "update"; w.busy = true;
-    post({ id: w.id, messages: w.history, max: 3500 });
+    post({ id: w.id, messages: w.history, max: 3500, model: window.VIBE_MODEL_COMPLEX });
   }
   function save(w) { post({ control: "savecache", app: w.app, doc: w.doc || "", history: w.history, v: CACHE_V }); }
 
@@ -674,12 +675,36 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     }
   });
 
+  /* ---------- desktop icon art: Windows 95 style, drawn for VibeOS ---------- */
+  // SVG markup is inserted only from these constants. A model-supplied icon stays text (textContent).
+  var ICON_ART = {
+    notepad: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" shape-rendering="crispEdges"><rect x="6" y="3" width="20" height="26" fill="#ffffff" stroke="#000000"/><rect x="6" y="3" width="20" height="5" fill="#000080"/><path d="M10 13h12M10 17h12M10 21h12M10 25h8" stroke="#808080"/></svg>',
+    calculator: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" shape-rendering="crispEdges"><rect x="6" y="3" width="20" height="26" fill="#c0c0c0" stroke="#000000"/><rect x="9" y="6" width="14" height="5" fill="#008080" stroke="#000000"/><g fill="#ffffff" stroke="#808080"><rect x="9" y="14" width="4" height="3"/><rect x="14" y="14" width="4" height="3"/><rect x="19" y="14" width="4" height="3"/><rect x="9" y="19" width="4" height="3"/><rect x="14" y="19" width="4" height="3"/><rect x="19" y="19" width="4" height="3"/><rect x="9" y="24" width="4" height="3"/><rect x="14" y="24" width="4" height="3"/><rect x="19" y="24" width="4" height="3"/></g></svg>',
+    paint: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path d="M16 3C8 3 3 9 3 16c0 6 5 10 9 10 2 0 2-2 1-3s0-3 2-3h3c5 0 10-3 10-8C28 8 23 3 16 3z" fill="#e8c888" stroke="#000000"/><circle cx="10" cy="12" r="2" fill="#ff0000"/><circle cx="16" cy="9" r="2" fill="#00a000"/><circle cx="22" cy="12" r="2" fill="#0000ff"/><circle cx="9" cy="19" r="2" fill="#ffff00"/></svg>',
+    minesweeper: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" shape-rendering="crispEdges"><rect x="4" y="4" width="24" height="24" fill="#c0c0c0" stroke="#000000"/><path d="M16 6v20M6 16h20M9 9l14 14M23 9L9 23" stroke="#000000"/><circle cx="16" cy="16" r="6" fill="#000000"/><rect x="13" y="13" width="2" height="2" fill="#ffffff"/></svg>',
+    solitaire: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect x="7" y="3" width="18" height="26" rx="2" fill="#ffffff" stroke="#000000"/><path d="M16 9C12 13 9 15 10 18c.6 1.6 2.6 1.4 3.4.4L12 23h8l-1.4-4.6c.8 1 2.8 1.2 3.4.4C23 15 20 13 16 9z" fill="#000000"/></svg>',
+    wordpad: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" shape-rendering="crispEdges"><rect x="6" y="3" width="20" height="26" fill="#ffffff" stroke="#000000"/><rect x="8" y="6" width="16" height="3" fill="#c0c0c0" stroke="#808080"/><path d="M8 6v3M11 6v1M14 6v3M17 6v1M20 6v3M23 6v1" stroke="#000000"/><path d="M9 14h14M9 18h14M9 22h10" stroke="#000080" stroke-width="2"/></svg>'
+  };
+  var ICON_DEFAULT = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" shape-rendering="crispEdges"><rect x="3" y="5" width="26" height="22" fill="#c0c0c0" stroke="#000000"/><rect x="4" y="6" width="24" height="4" fill="#000080"/><rect x="6" y="13" width="20" height="10" fill="#ffffff" stroke="#808080"/></svg>';
+  // The art for one of the six default app names (trimmed, case-insensitive), or null.
+  function knownIcon(name) {
+    var k = String(name || "").trim().toLowerCase();
+    return Object.prototype.hasOwnProperty.call(ICON_ART, k) ? ICON_ART[k] : null;
+  }
+  function iconFor(name) { return knownIcon(name) || ICON_DEFAULT; }
+
   /* ---------- prefs and desktop icons ---------- */
   function savePrefs() { post({ control: "saveprefs", prefs: state.prefs }); }
   function renderIcons() {
     var old = document.querySelectorAll(".dicon"); for (var i = 0; i < old.length; i++) old[i].remove();
     var items = [];
-    (state.prefs.installed || []).forEach(function (a) { items.push({ key: "app:" + a.name, label: a.name, glyph: a.icon, open: function () { openApp(a.name); } }); });
+    var installedNames = [];
+    (state.prefs.installed || []).forEach(function (a) { installedNames.push(String(a.name || "").trim().toLowerCase()); items.push({ key: "app:" + a.name, label: a.name, glyph: a.icon, svg: knownIcon(a.name), open: function () { openApp(a.name); } }); });
+    // One icon per prefetch app. An installed app of the same name (trimmed, case-insensitive) keeps its own icon. Shown also when VIBEOS_PREFETCH is off.
+    prefetchList().forEach(function (n) {
+      if (installedNames.indexOf(n.toLowerCase()) >= 0) return;
+      items.push({ key: "app:" + n, label: n, glyph: "*", svg: iconFor(n), open: function () { openApp(n); } });
+    });
     state.fs.forEach(function (f) {
       if (f.path.indexOf("/Desktop/") !== 0) return;
       var nm = f.path.split("/").pop();
@@ -688,7 +713,8 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     var pos = state.prefs.icons = state.prefs.icons || {};
     items.forEach(function (it, n) {
       var d = el("div", "dicon"); d.setAttribute("data-key", it.key);
-      d.appendChild(el("div", "g", it.glyph)); d.appendChild(el("span", null, it.label));
+      var g = el("div", "g"); if (it.svg) g.innerHTML = it.svg; else g.textContent = it.glyph;
+      d.appendChild(g); d.appendChild(el("span", null, it.label));
       var p = pos[it.key] || { x: 12, y: 12 + n * 74 };
       d.style.left = p.x + "px"; d.style.top = p.y + "px";
       d.addEventListener("dblclick", it.open);
@@ -719,12 +745,20 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     for (var i = 0; i < ids.length; i++) if (state.pre[ids[i]].app === name) return state.pre[ids[i]];
     return null;
   }
-  function prefetchStart() {
-    if (!window.VIBE_PREFETCH) return;
-    var list = Array.isArray(window.VIBE_PREFETCH_APPS) ? window.VIBE_PREFETCH_APPS : PREFETCH_DEFAULT;
+  // The effective list: the host's list or the default, with names trimmed, cut to 60 characters, empty and duplicate names dropped.
+  // Desktop icons and prefetchStart both use it, so they cannot drift apart.
+  function prefetchList() {
+    var list = Array.isArray(window.VIBE_PREFETCH_APPS) ? window.VIBE_PREFETCH_APPS : PREFETCH_DEFAULT, out = [];
     list.forEach(function (n) {
       n = String(n || "").trim().slice(0, 60);
-      if (!n || state.preQueue.indexOf(n) >= 0) return;
+      if (n && out.indexOf(n) < 0) out.push(n);
+    });
+    return out;
+  }
+  function prefetchStart() {
+    if (!window.VIBE_PREFETCH) return;
+    prefetchList().forEach(function (n) {
+      if (state.preQueue.indexOf(n) >= 0) return;
       var hit = state.cache[n];
       if (hit && hit.v === CACHE_V && hit.doc) return;
       if (appWin(n)) return;
