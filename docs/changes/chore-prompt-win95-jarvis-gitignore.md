@@ -15,7 +15,7 @@
 | Date-Time | From Actor | To Actor | Note |
 |---|---|---|---|
 | 2026-12-24 17:20 +0100 | Project Manager | User | Intent & Release recorded from the User's request to commit the open edits in a new pull request and the answers in the form. |
-| 2026-12-24 17:25 +0100 | User | Project Manager | Released Intent & Release (User input: "prompt_wording=beide auf Windows 95 setzen", "commit_contract=kleiner Change Contract (empfohlen)"). |
+| 2026-12-24 17:25 +0100 | User | Project Manager | Released Intent & Release (User input: "prompt_wording=set both to Windows 95", "commit_contract=small Change Contract (recommended)"; translated from German). |
 
 ## Resources
 
@@ -31,8 +31,8 @@
 **Observable outcome:** `git grep "Windows 9" VibeOS/SystemPrompt.swift` shows only "Windows 95". Jarvis log, message, state, and heartbeat files no longer show up in `git status`.
 
 **Decisions from the User (2026-12-24):**
-- Both prompt places say Windows 95 (User input: "prompt_wording=beide auf Windows 95 setzen").
-- `.jarvis/resources.yaml` is not committed (User input: "resources_yaml=nicht committen (empfohlen)").
+- Both prompt places say Windows 95 (User input, translated from German: "prompt_wording=set both to Windows 95").
+- `.jarvis/resources.yaml` is not committed (User input, translated from German: "resources_yaml=do not commit (recommended)").
 
 ## Goals
 

@@ -15,10 +15,9 @@
 | Date-Time | From Actor | To Actor | Note |
 |---|---|---|---|
 | 2026-12-24 17:45 +0100 | Project Manager | User | Intent & Release recorded from the User's request and the form answers. Please release the Contract. |
-| 2026-12-24 18:10 +0100 | User | Project Manager | Did not release. The User wants no line limit and no 3500-token limit, and names real targets: a 3D game and automotive requirements management with traceability (User input: "ich möchte die zeielbeschränkung nicht mehr und 3500 token scheine. mir auch nicht angemessen"). Test with XCUITest only (User input: "playwright=nur XCUITest"). |
+| 2026-12-24 18:10 +0100 | User | Project Manager | Did not release. The User wants no line limit and no 3500-token limit, and names real targets: a 3D game and automotive requirements management with traceability (User input, translated from German: "I do not want the line limit any more, and 3500 tokens do not seem appropriate to me either"). Test with XCUITest only (User input: "playwright=XCUITest only"). |
 | 2026-12-24 18:30 +0100 | Project Manager | User | Intent rewritten for these targets. Please release the Contract. |
-
-## Resources
+| 2026-12-24 18:45 +0100 | User | Project Manager | Released Intent & Release at `0ac691c` (User input: "release"). Intent unchanged since. |
 
 | Resource | Held by | Status |
 |---|---|---|
@@ -41,10 +40,11 @@ Excluded: new built-in apps; shipping generated apps as files in the repository;
 
 **Decisions from the User (2026-12-24):**
 - Operation Mode autonomous (User input: "mode=autonomous").
-- The tests use the app default model, Haiku (User input: "model=Haiku (App-Default)"). The stronger model is used where the shell already uses it (changes to an existing app) and, if a round shows it is needed for creation, only after the Project Manager records the measurement.
-- Test with XCUITest only (User input: "playwright=nur XCUITest").
-- The line limit and the 3500-token limit go away (User input: "ich möchte die zeielbeschränkung nicht mehr und 3500 token scheine. mir auch nicht angemessen").
-- Think in really complex apps; the examples are a 3D game and automotive requirements management with traceability (User input: "ich möchte z.B. andraoid in 3D spielen könne oder aber kompexe anforderungsmanagemtn software im automotive bereicht, die eine kjomplexe tracxebility gewährleistet und sicherstellt").
+- The tests use the app default model, Haiku (User input: "model=Haiku (app default)"). The stronger model is used where the shell already uses it (changes to an existing app) and, if a round shows it is needed for creation, only after the Project Manager records the measurement.
+- Test with XCUITest only (User input: "playwright=XCUITest only").
+- The line limit and the 3500-token limit go away (User input, translated from German: "I do not want the line limit any more, and 3500 tokens do not seem appropriate to me either").
+- Think in really complex apps; the examples are a 3D game and automotive requirements management with traceability (User input, translated from German: "I want to be able to play, for example, Android in 3D, or complex requirements management software in the automotive area that ensures complex traceability").
+- The Contract is released (User input, translated from German: "release. Rewrite my user input in English. Everything in the repository must be in English"). All User quotes in the repository are English; German ones are translated.
 
 **Open points (the Project Manager decides unless the User objects):**
 - "Android in 3D" is read as a 3D game with a third-person robot character. The word "Android" is a product name, and the prompt says not to name real products, so the app request says "robot". The User can correct this reading.
@@ -56,7 +56,7 @@ Excluded: new built-in apps; shipping generated apps as files in the repository;
 
 | Goal | Owner | Oracle | Checked by | Status |
 |---|---|---|---|---|
-| **Intent & Release** | Project Manager | Goal, Value, Scope, Observable Outcome, mode, and feature branch are recorded; User releases the Contract. | User | open |
+| **Intent & Release** | Project Manager | Goal, Value, Scope, Observable Outcome, mode, and feature branch are recorded; User releases the Contract. | User | checked @ 0ac691c |
 | **Architecture & Specification** | Architect | The project's impact skill script is authoritative for discovered Need IDs: `### Impact` records the query and a disposition for every reported ID, with directly identified artifacts outside the script's reach recorded separately. Affected Needs/artifacts and architecture match the settled intent; strict docs and graph checks pass. | Quality | open |
 | **Infrastructure Impact** | Admin | `### Infrastructure & Tooling` records directly confirmed changes or no-change assessments for affected infrastructure and tooling. | Quality | open |
 | **Implementation** | Developer | Code/templates realize the specification. | Quality | open |
