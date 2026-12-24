@@ -46,8 +46,8 @@ open app ─▶ shell sends the app name to the model
          ─▶ model streams back ONE self-contained HTML document
          ─▶ shell mounts it in a sandboxed iframe and injects the `vibe` API
          ─▶ the app runs locally, so most clicks cost nothing
-         ─▶ elements with an id (R1, R2, …) can report events to the model,
-            which answers with small patches or a new document
+         ─▶ elements marked data-ai (with an id R1, R2, …) report events to
+            the model, which answers with small patches or a new document
 ```
 
 A few design choices are worth knowing:
@@ -187,8 +187,8 @@ what is sent to the model API you configured.
 | [`VibeOS/shell.html`](VibeOS/shell.html) | The whole desktop shell and the `vibe` API for apps |
 | [`VibeOSTests/`](VibeOSTests) | Unit tests for the client, `.env` parsing and storage |
 | [`VibeOSTests/Mocks/`](VibeOSTests/Mocks) | Fake Anthropic API used by the client tests |
-| [`VibeOSUITests/`](VibeOSUITests) | UI test that captures the README screenshots |
-| [`scripts/`](scripts) | Release helper: `capture-readme-screenshots.sh` |
+| [`VibeOSUITests/`](VibeOSUITests) | UI tests: the README screenshots and the complex-app stress tests |
+| [`scripts/`](scripts) | `capture-readme-screenshots.sh` (release helper) and `stress-complex-apps.sh` (stress test for complex apps) |
 | [`Screenshots/`](Screenshots) | PNG screenshots of the standard apps, shown in this README |
 | [`.github/workflows/`](.github/workflows) | CI: build and test on every push and pull request |
 

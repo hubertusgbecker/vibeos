@@ -90,15 +90,15 @@ with open(os.path.join(out_dir, label + ".jsonl"), "w") as f:
     for key in sorted(rows):
         f.write(json.dumps(dict(rows[key], key=key)) + "\n")
 
-head = "| App | Status | Gen s | Chars | Lines | ~Tokens | Elements | Ids | Canvas | Model events | Mutations | JS errors | CSP blocks |"
-lines = [head, "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+head = "| App | Status | Gen s | Chars | Lines | ~Tokens | Elements | Ids | Canvas | Clicked | Model events | Mutations | JS errors | CSP blocks |"
+lines = [head, "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
 details = []
 for key in sorted(rows):
     r = rows[key]
     chars = r.get("genChars", 0)
-    lines.append("| {} {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |".format(
+    lines.append("| {} {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |".format(
         key, r.get("app", ""), r.get("status"), r.get("genSecs", "-"), chars, r.get("genLines", "-"), round(chars / 3.6),
-        r.get("elements", "-"), r.get("ids", "-"), r.get("canvases", "-"), r.get("events", "-"),
+        r.get("elements", "-"), r.get("ids", "-"), r.get("canvases", "-"), r.get("clicked", "-"), r.get("events", "-"),
         r.get("mutations", "-"), len(r.get("errors", [])), len(r.get("csp", []))))
     for e in r.get("errors", [])[:5] + r.get("csp", [])[:5]:
         details.append("- {}: {}".format(key, e))

@@ -17,13 +17,16 @@ enum SystemPrompt {
     except on title bars. The shell draws the window frame and the title bar. \
     Do not draw your own title bar. Fill the whole window: html,body{margin:0;height:100%}.
 
-    ELEMENT IDS (very important): every element that the user can click or type into gets a short \
-    unique id: R1, R2, R3 and so on. Buttons, links, list items, tabs, inputs. \
+    ELEMENT IDS: give a short unique id (R1, R2, R3 and so on) to every element that sends an event to you \
+    (see EVENTS) and to every element you may want to patch later. \
     Add the id in the static HTML. Never create ids with JavaScript.
 
-    EVENTS: when the user clicks, the shell sends you a message like: user clicked element R1. \
-    When the user types in a field and leaves it, the shell sends: user typed "text" in element R3. \
-    The app must also work alone for simple things, so keep local logic in JavaScript where it is easy.
+    EVENTS: all behavior that JavaScript can do runs in JavaScript inside the app: editing, calculating, sorting, \
+    searching, drawing, game rules, saving, undo. A click does NOT go to you by default. Only an element with the \
+    attribute data-ai (and an id) sends an event. When the user clicks it, the shell sends you: user clicked element R1. \
+    When the user types in a data-ai field and leaves it, the shell sends: user typed "text" in element R3. \
+    Use data-ai only where the answer needs you: new content, an explanation, or a change to the app itself. \
+    A script can send the same kind of message with vibe.event(text).
 
     UPDATE: for a user event, answer with one or more patches and nothing else: \
     <vibe-patch select="#R7">new inner html</vibe-patch> \

@@ -502,12 +502,11 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
   var BRIDGE = "<script>(function(){" +
     "function send(t){parent.postMessage({vibe:'event',text:t},'*');}" +
     "function pm(o){parent.postMessage(o,'*');}" +
-    "document.addEventListener('click',function(e){var t=e.target&&e.target.closest?e.target.closest('[id]'):null;" +
-    "if(t)send('user clicked element '+t.id);" +
-    "else if(e.target&&e.target.closest&&e.target.closest('button,a,[onclick],[data-vibe]'))console.warn('clickable element has no id');},true);" +
+    "document.addEventListener('click',function(e){var t=e.target&&e.target.closest?e.target.closest('[data-ai]'):null;" +
+    "if(t&&t.id)send('user clicked element '+t.id);},true);" +
     "document.addEventListener('keydown',function(e){if(e.key!=='Enter')return;var t=e.target&&e.target.closest?e.target.closest('[data-vibe-enter]'):null;" +
     "if(t&&t.id)send('user pressed Enter in element '+t.id);},true);" +
-    "document.addEventListener('change',function(e){var t=e.target;if(!t||!t.id||t.value==null)return;" +
+    "document.addEventListener('change',function(e){var t=e.target;if(!t||!t.id||t.value==null||!t.hasAttribute('data-ai'))return;" +
     "send('user typed \"'+String(t.value).slice(0,200)+'\" in element '+t.id);},true);" +
     "var aiq={},ain=0;" +
     "window.addEventListener('message',function(e){var d=e.data;if(!d)return;" +
@@ -557,7 +556,8 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     window.addEventListener("load", function () {
       new MutationObserver(function (m) { mut += m.length; }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
       setTimeout(function () {
-        var targets = Array.prototype.slice.call(document.querySelectorAll("[id]")).filter(function (n) { return /^R\d+$/.test(n.id); }).slice(0, 80), i = 0;
+        var sel = "[id],button,a,summary,[role=button],[role=tab],[role=menuitem],[onclick],input[type=checkbox],input[type=radio]";
+        var targets = Array.prototype.slice.call(document.querySelectorAll(sel)).filter(function (n) { return !/^(HTML|BODY)$/.test(n.tagName) && n.offsetParent !== null; }).slice(0, 120), i = 0;
         (function next() {
           if (i < targets.length) { try { targets[i].click(); } catch (x) { add("click: " + x.message); } i++; setTimeout(next, 40); return; }
           setTimeout(function () {
@@ -592,7 +592,9 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     var id = "w" + (++state.seq), n = Object.keys(state.wins).length;
     var w = { id: id, app: name, history: [], buf: "", busy: false, mode: "create" };
     w.el = el("div", "win raised"); w.el.id = "win-" + id;
-    w.el.style.left = (40 + n * 28) + "px"; w.el.style.top = (30 + n * 28) + "px"; w.el.style.width = "520px"; w.el.style.height = "380px";
+    // A new window is large, because complex apps need room. The user can still resize or maximize it.
+    var dsk = $("desktop"), ww = Math.max(520, Math.round(dsk.clientWidth * 0.8)), wh = Math.max(380, Math.round(dsk.clientHeight * 0.86));
+    w.el.style.left = (40 + n * 28) + "px"; w.el.style.top = (30 + n * 28) + "px"; w.el.style.width = ww + "px"; w.el.style.height = wh + "px";
     var bar = el("div", "titlebar");
     var bMin = el("button", "tbtn raised min-btn", "_"), bMax = el("button", "tbtn raised max-btn", "□"), bClose = el("button", "tbtn raised close-btn", "x");
     bar.appendChild(el("div", "title", name)); bar.appendChild(bMin); bar.appendChild(bMax); bar.appendChild(bClose);
