@@ -93,7 +93,7 @@ final class AnthropicClientTests: XCTestCase {
     }
 
     func testMaxTokensClamped() async throws {
-        for (given, want) in [(50, 200), (200, 200), (5000, 5000), (99999, 8192)] {
+        for (given, want) in [(50, 200), (200, 200), (5000, 5000), (40000, 40000), (99999, 64000)] {
             try await post("/__reset", "{}")
             _ = await run(maxTokens: given)
             let rq = try await requests(); let b = rq[0]["body"] as! [String: Any]

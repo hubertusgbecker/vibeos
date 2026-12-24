@@ -52,6 +52,10 @@ enum SystemPrompt {
     Save data that must stay (notes, scores, settings) with vibe.fs.write("/Documents/<name>.json", JSON.stringify(data)). \
     Load it at start with vibe.fs.read("/Documents/<name>.json"), which is synchronous and returns null when the file is missing. \
     Keep everything else in memory. \
-    Do not name real companies or products as if they were real. Be compact: under 180 lines.
+    Do not name real companies or products as if they were real. \
+    SCALE: there is no size limit. Build every app as complete and deep as a real professional product of its kind, \
+    with the features, data model, validation, keyboard shortcuts and sample data a user of that kind of product expects. \
+    Never reduce an app to a demo or a mock-up. Organize a long script in clearly named sections: \
+    state, data model, logic, rendering, event handlers, start.
     """
 }

@@ -63,7 +63,9 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
 <script>
 (function () {
   "use strict";
-  var CACHE_V = 12;
+  var CACHE_V = 13;
+  // Output limit for making or changing an app. A complex app can be many thousands of tokens long.
+  var MAX_APP_TOKENS = 32000;
   var state = { wins: {}, seq: 0, fs: [], prefs: {}, ai: {}, aiSeq: 0, cache: {}, cacheReady: false, queue: [], z: 10 };
 
   function post(m) { try { window.webkit.messageHandlers.bridge.postMessage(JSON.stringify(m)); } catch (e) {} }
@@ -646,7 +648,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     if (qi >= 0) state.preQueue.splice(qi, 1);
     w.history = [{ role: "user", content: JSON.stringify({ task: "create-app", app: w.app }) }];
     w.buf = ""; w.mode = "create"; w.busy = true; w.t0 = Date.now();
-    post({ id: w.id, messages: w.history, max: 3500 });
+    post({ id: w.id, messages: w.history, max: MAX_APP_TOKENS });
   }
   function openApp(name) {
     name = String(name || "").trim().slice(0, 60);
@@ -661,7 +663,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     if (w.busy) return;
     w.history.push({ role: "user", content: text });
     w.buf = ""; w.mode = "update"; w.busy = true;
-    post({ id: w.id, messages: w.history, max: 3500, model: window.VIBE_MODEL_COMPLEX });
+    post({ id: w.id, messages: w.history, max: MAX_APP_TOKENS, model: window.VIBE_MODEL_COMPLEX });
   }
   function save(w) { post({ control: "savecache", app: w.app, doc: w.doc || "", history: w.history, v: CACHE_V }); }
   // Stress hook (VIBEOS_STRESS): one JSON result line per app for the test harness. Does nothing otherwise.
@@ -813,7 +815,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
       var n = state.preQueue.shift(), id = "p" + (++state.preSeq);
       var job = { id: id, app: n, history: [{ role: "user", content: JSON.stringify({ task: "create-app", app: n }) }], buf: "", win: null };
       state.pre[id] = job; state.preRunning++;
-      post({ id: id, messages: job.history, max: 3500 });
+      post({ id: id, messages: job.history, max: MAX_APP_TOKENS });
     }
   }
   function preEnd(job) { delete state.pre[job.id]; state.preRunning--; }

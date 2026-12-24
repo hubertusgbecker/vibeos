@@ -94,6 +94,44 @@ Impact query: not run yet
 | Owner | Command, walkthrough, or review | Outcome | Commit |
 |---|---|---|---|
 
+### Stress results
+
+Measured with `scripts/stress-complex-apps.sh <round>`, Haiku (`claude-haiku-5-5`) unless the round says otherwise, real WKWebView, fresh data dir per app. "Model events" is the number of clicks that the shell would have sent to the model (the harness counts them and does not send them); the probe clicks every element with an id `R<n>`, at most 80. "JS errors" are uncaught errors, rejections, and `console.error` calls in the app after load and the clicks. All checks are smoke and monkey level: they show that an app loads, is alive, and throws no error, not that every feature is right. Screenshots (git-ignored, in `build/stress/<round>/`) are for the User's judgment.
+
+**Round 0: baseline, current VibeOS** (prompt "Be compact: under 180 lines", shell `max: 3500`, client cap 8192). Commit: harness at `dcbac04`. The "Save a file" panel of app01 stayed open over the window during the screenshot (the probe clicked an export button); the harness answers it with Cancel from round 1 on.
+
+| App | Status | Gen s | Chars | Lines | ~Tokens | Elements | Ids | Canvas | Model events | Mutations | JS errors | CSP blocks |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| app01 Automotive Requirements Management with Traceability | ok | 16.8 | 6093 | 59 | 1692 | 68 | 13 | 0 | 6 | 8 | 0 | 0 |
+| app02 Test Management with Requirement Coverage | ok | 12.6 | 4787 | 69 | 1330 | 40 | 17 | 0 | 11 | 18 | 0 | 0 |
+| app03 3D Robot Action Game | ok | 16.4 | 4877 | 62 | 1355 | 21 | 7 | 1 | 1 | 52 | 0 | 0 |
+| app04 3D Voxel World Builder | ok | 17.4 | 5326 | 69 | 1479 | 30 | 16 | 1 | 12 | 66 | 0 | 0 |
+| app05 Spreadsheet with Formulas and Charts | ok | 17.6 | 5800 | 85 | 1611 | 336 | 10 | 1 | 5 | 484 | 0 | 0 |
+| app06 Multi-File Code Editor with Syntax Highlighting | ok | 15.5 | 5450 | 67 | 1514 | 32 | 13 | 0 | 6 | 9 | 0 | 0 |
+| app07 Chess with Engine | ok | 18.5 | 5445 | 66 | 1512 | 82 | 68 | 0 | 2 | 2 | 0 | 0 |
+| app08 Terminal with Virtual File System and Scripting | ok | 13.2 | 4101 | 61 | 1139 | 17 | 5 | 0 | 2 | 0 | 0 | 0 |
+| app09 Music Tracker | ok | 12.3 | 4343 | 74 | 1206 | 59 | 12 | 0 | 9 | 23 | 0 | 0 |
+| app10 Gantt Project Planner with Critical Path | ok | 13 | 4622 | 68 | 1284 | 93 | 10 | 0 | 6 | 2 | 0 | 0 |
+
+Reading: no app was cut by the 3500-token limit; the binding limit was the prompt. Every app has 59 to 85 lines (1100 to 1700 tokens), a toy size. The requirements app showed four rows and no trace matrix.
+
+**Round 1: remove the three size limits** (prompt line limit replaced by a SCALE rule, shell `max` 32000 for making and changing an app, client default 32000 and cap 64000, `CACHE_V` 13). The API accepted 32000 output tokens for Haiku. Unit tests 36, 0 failures.
+
+| App | Status | Gen s | Chars | Lines | ~Tokens | Elements | Ids | Canvas | Model events | Mutations | JS errors | CSP blocks |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| app01 Automotive Requirements Management with Traceability | ok | 40.1 | 15031 | 198 | 4175 | 147 | 29 | 0 | 11 | 40 | 0 | 0 |
+| app02 Test Management with Requirement Coverage | ok | 39.8 | 15306 | 182 | 4252 | 95 | 10 | 0 | 4 | 30 | 0 | 0 |
+| app03 3D Robot Action Game | ok | 31.8 | 9359 | 193 | 2600 | 25 | 11 | 1 | 2 | 212 | 0 | 0 |
+| app04 3D Voxel World Builder | ok | 37 | 12154 | 295 | 3376 | 52 | 32 | 1 | 21 | 160 | 0 | 0 |
+| app05 Spreadsheet with Formulas and Charts | ok | 45.2 | 15070 | 195 | 4186 | 858 | 22 | 1 | 10 | 7887 | 0 | 0 |
+| app06 Multi-File Code Editor with Syntax Highlighting | ok | 100.5 | 27822 | 433 | 7728 | 91 | 55 | 0 | 27 | 49 | 0 | 0 |
+| app07 Chess with Engine | ok | 50.5 | 12676 | 264 | 3521 | 128 | 73 | 0 | 69 | 10666 | 0 | 0 |
+| app08 Terminal with Virtual File System and Scripting | ok | 27.5 | 9169 | 117 | 2547 | 18 | 4 | 0 | 2 | 0 | 0 | 0 |
+| app09 Music Tracker | ok | 17.7 | 6915 | 149 | 1921 | 67 | 19 | 0 | 10 | 303 | 0 | 0 |
+| app10 Gantt Project Planner with Critical Path | ok | 35.8 | 13201 | 210 | 3667 | 250 | 32 | 0 | 17 | 23 | 0 | 0 |
+
+Reading: apps are 2 to 7 times longer (117 to 433 lines, 1900 to 7700 tokens) and look like real products (the requirements app has filters, ASIL, status, a trace matrix tab and a coverage and issues tab; the code editor has six files, find, go to line, run). No truncation, no JS error. Haiku still stops at about 200 lines for most apps although the prompt says there is no limit. Visible limits for the next rounds: the fixed window of 520 by 380 pixels cuts the apps' panels; each click on an element with an id would be a model request carrying the whole app (11 to 69 per app in the probe).
+
 ### Findings & Final Approval
 
 | Round | Severity | Goal | Owner | Finding or approval | Commit |

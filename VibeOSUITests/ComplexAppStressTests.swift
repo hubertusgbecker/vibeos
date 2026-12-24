@@ -51,6 +51,8 @@ final class ComplexAppStressTests: XCTestCase {
         env["VIBEOS_PREFETCH"] = "0"
         env["VIBEOS_STRESS"] = "1"
         env["VIBEOS_STRESS_FILE"] = resultFile.path
+        // The app's "save a file" panel would block the window; answer it with Cancel unless the caller chose otherwise.
+        if env["VIBEOS_UI_AUTOANSWER"] == nil { env["VIBEOS_UI_AUTOANSWER"] = "save:cancel" }
         app.launchEnvironment = env
         app.launch()
         defer {
