@@ -106,7 +106,7 @@ apps differ between runs, so these are a snapshot.
 </table>
 
 To regenerate them, put a working `.env` in the project folder (or set
-`VIBEOS_ENV_FILE`) and run:
+`VIBEOS_ENV_FILE`; a worktree falls back to the `.env` of the main checkout) and run:
 
 ```sh
 scripts/capture-readme-screenshots.sh

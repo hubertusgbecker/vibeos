@@ -2,11 +2,16 @@
 # Capture one README screenshot per standard app into Screenshots/ at the repository root.
 # Each app is made by a real API call, so the .env (or VIBEOS_ENV_FILE) needs a working endpoint.
 # Run this at every release, before the release tag, so all screenshots come from the same build.
-# The same run works from Xcode: open VibeOS.xcodeproj and choose the VibeOSScreenshots scheme, then Test.
+# Xcode can run the VibeOSScreenshots scheme's Test action, but only this script writes the PNGs into Screenshots/.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+# A git worktree has no copy of the git-ignored .env; the main checkout holds it.
+MAIN_ROOT="$(dirname "$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || echo "$ROOT/.git")")"
 ENV_FILE="${VIBEOS_ENV_FILE:-$ROOT/.env}"
+if [ -z "${VIBEOS_ENV_FILE:-}" ] && [ ! -r "$ENV_FILE" ]; then
+  ENV_FILE="$MAIN_ROOT/.env"
+fi
 if [ ! -r "$ENV_FILE" ]; then
   echo "No readable settings file at $ENV_FILE. Copy .env.example to .env and fill in your values." >&2
   exit 1
