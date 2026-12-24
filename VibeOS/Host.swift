@@ -10,6 +10,8 @@ import AppKit
 //   VIBEOS_AUTOOPEN        app name the shell opens at start (process tests)
 //   VIBEOS_PREFETCH        "0", "false" or "off" turns the background making of common apps off. Default: on.
 //   VIBEOS_PREFETCH_APPS   comma list that replaces the default app list. An empty value means no app.
+//   VIBEOS_STRESS          "1" turns the stress hook on (complex-app tests): the shell does not send app events to the model,
+//                          and it reports one JSON result line per app to the file in VIBEOS_STRESS_FILE.
 //   VIBEOS_TRACE_FILE      path of a text file. The host adds one line per event:
 //                          "conc <n>", "push <js>", "savename <name>". Used by process tests only.
 final class Host: NSObject, WKScriptMessageHandler, WKUIDelegate {
@@ -23,6 +25,14 @@ final class Host: NSObject, WKScriptMessageHandler, WKUIDelegate {
     static func trace(_ line: String) {
         guard let path = ProcessInfo.processInfo.environment["VIBEOS_TRACE_FILE"], !path.isEmpty,
               let data = (line.replacingOccurrences(of: "\n", with: "\\n") + "\n").data(using: .utf8) else { return }
+        if let h = FileHandle(forWritingAtPath: path) { h.seekToEndOfFile(); h.write(data); h.closeFile() }
+        else { try? data.write(to: URL(fileURLWithPath: path)) }
+    }
+
+    // Test hook: add one result line to the file in VIBEOS_STRESS_FILE. Does nothing when the variable is not set.
+    static func stressOut(_ line: String) {
+        guard let path = ProcessInfo.processInfo.environment["VIBEOS_STRESS_FILE"], !path.isEmpty,
+              let data = (line.replacingOccurrences(of: "\n", with: " ") + "\n").data(using: .utf8) else { return }
         if let h = FileHandle(forWritingAtPath: path) { h.seekToEndOfFile(); h.write(data); h.closeFile() }
         else { try? data.write(to: URL(fileURLWithPath: path)) }
     }
@@ -44,7 +54,8 @@ final class Host: NSObject, WKScriptMessageHandler, WKUIDelegate {
             let names = raw.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
             listJS = " window.VIBE_PREFETCH_APPS = [" + names.map { Host.js($0) }.joined(separator: ",") + "];"
         }
-        let script = WKUserScript(source: "window.VIBE_PREFETCH = \(prefetch); window.VIBE_CONC = \(max(1, min(4, conc))); window.VIBE_AUTOOPEN = \(Host.js(auto)); window.VIBE_MODEL_COMPLEX = \(Host.js(complex));" + listJS,
+        let stress = ["1", "true", "yes"].contains((settings["VIBEOS_STRESS"] ?? "").lowercased())
+        let script = WKUserScript(source: "window.VIBE_PREFETCH = \(prefetch); window.VIBE_STRESS = \(stress); window.VIBE_CONC = \(max(1, min(4, conc))); window.VIBE_AUTOOPEN = \(Host.js(auto)); window.VIBE_MODEL_COMPLEX = \(Host.js(complex));" + listJS,
                                   injectionTime: .atDocumentStart, forMainFrameOnly: true)
         config.userContentController.addUserScript(script)
         config.mediaTypesRequiringUserActionForPlayback = []
@@ -165,6 +176,7 @@ final class Host: NSObject, WKScriptMessageHandler, WKUIDelegate {
         case "quit": NSApp.terminate(nil)
         case "resetkey": DispatchQueue.main.async { self.resetKey() }
         case "restart": break   // the shell reloads itself
+        case "stress": Host.stressOut(obj["json"] as? String ?? "")
         case "export":
             let name = obj["name"] as? String ?? "vibeos.txt"
             let content = obj["content"] as? String ?? ""

@@ -535,13 +535,45 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     "stop:function(){var s=window.vibe.camera._s;if(s){s.getTracks().forEach(function(t){t.stop();});window.vibe.camera._s=null;}}};" +
     "})();<\/script>";
   var CSP = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data:; font-src data:; media-src data: blob:">';
+  // Test hook (VIBEOS_STRESS). Runs inside the generated app: collects errors, blocked resources and simple measures,
+  // clicks every element with an R id, and reports once to the shell.
+  function stressProbe() {
+    var errs = [], csp = [], ctxs = {}, mut = 0;
+    function add(s) { if (errs.length < 25) errs.push(String(s).slice(0, 220)); }
+    window.addEventListener("error", function (e) { add("error: " + e.message + " (line " + (e.lineno || 0) + ")"); });
+    window.addEventListener("unhandledrejection", function (e) { add("rejection: " + e.reason); });
+    document.addEventListener("securitypolicyviolation", function (e) { if (csp.length < 25) csp.push(e.violatedDirective + " " + String(e.blockedURI).slice(0, 40)); });
+    var ce = console.error;
+    console.error = function () { add("console.error: " + Array.prototype.join.call(arguments, " ")); try { ce.apply(console, arguments); } catch (x) {} };
+    var gc = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (t) { ctxs[t] = (ctxs[t] || 0) + 1; return gc.apply(this, arguments); };
+    function measure() {
+      var q = function (s) { return document.querySelectorAll(s).length; };
+      return { elements: q("*"), ids: q("[id]"), buttons: q("button,[role=button]"), inputs: q("input,textarea,select"),
+        canvases: q("canvas"), textChars: document.body ? document.body.innerText.length : 0 };
+    }
+    window.addEventListener("load", function () {
+      new MutationObserver(function (m) { mut += m.length; }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
+      setTimeout(function () {
+        var targets = Array.prototype.slice.call(document.querySelectorAll("[id]")).filter(function (n) { return /^R\d+$/.test(n.id); }).slice(0, 80), i = 0;
+        (function next() {
+          if (i < targets.length) { try { targets[i].click(); } catch (x) { add("click: " + x.message); } i++; setTimeout(next, 40); return; }
+          setTimeout(function () {
+            var s = measure(); s.clicked = targets.length; s.mutations = mut; s.errors = errs; s.csp = csp; s.contexts = ctxs;
+            parent.postMessage({ vibe: "stress", stats: s }, "*");
+          }, 1500);
+        })();
+      }, 3000);
+    });
+  }
+  var STRESS = "<script>(" + stressProbe.toString() + ")();<\/script>";
   function withBridge(doc) {
     var snap = "<script>window.__vibeFS=" + JSON.stringify(state.fs).replace(/</g, "\\u003c") + ";<\/script>";
     // The bridge goes into the head, so vibe.* exists before the app's own scripts run.
     var inj = snap + BRIDGE + ENGINE;
     // The sandboxed iframe has no storage. A model often uses localStorage anyway, and the first call then throws.
     // This stand-in keeps the values in memory, so such an app still works while the window is open.
-    var head = CSP + inj + "<script>try{localStorage.getItem('x')}catch(e){var __m={};Object.defineProperty(window,'localStorage',{configurable:true,value:{getItem:function(k){return Object.prototype.hasOwnProperty.call(__m,k)?__m[k]:null},setItem:function(k,v){__m[k]=String(v)},removeItem:function(k){delete __m[k]},clear:function(){__m={}},key:function(i){return Object.keys(__m)[i]||null},get length(){return Object.keys(__m).length}}})}<\/script>";
+    var head = CSP + (window.VIBE_STRESS ? STRESS : "") + inj + "<script>try{localStorage.getItem('x')}catch(e){var __m={};Object.defineProperty(window,'localStorage',{configurable:true,value:{getItem:function(k){return Object.prototype.hasOwnProperty.call(__m,k)?__m[k]:null},setItem:function(k,v){__m[k]=String(v)},removeItem:function(k){delete __m[k]},clear:function(){__m={}},key:function(i){return Object.keys(__m)[i]||null},get length(){return Object.keys(__m).length}}})}<\/script>";
     if (/<head[^>]*>/i.test(doc)) doc = doc.replace(/<head[^>]*>/i, function (m) { return m + head; });
     else if (/^\s*<!doctype[^>]*>/i.test(doc)) doc = doc.replace(/^\s*<!doctype[^>]*>/i, function (m) { return m + head; });
     else doc = head + doc;
@@ -613,7 +645,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     var qi = state.preQueue.indexOf(w.app);
     if (qi >= 0) state.preQueue.splice(qi, 1);
     w.history = [{ role: "user", content: JSON.stringify({ task: "create-app", app: w.app }) }];
-    w.buf = ""; w.mode = "create"; w.busy = true;
+    w.buf = ""; w.mode = "create"; w.busy = true; w.t0 = Date.now();
     post({ id: w.id, messages: w.history, max: 3500 });
   }
   function openApp(name) {
@@ -625,12 +657,20 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     if (!state.cacheReady) state.queue.push(w); else start(w);
   }
   function sendEvent(w, text) {
+    if (window.VIBE_STRESS) { w.stressEvents = (w.stressEvents || 0) + 1; return; }   // stress hook: count, do not ask the model
     if (w.busy) return;
     w.history.push({ role: "user", content: text });
     w.buf = ""; w.mode = "update"; w.busy = true;
     post({ id: w.id, messages: w.history, max: 3500, model: window.VIBE_MODEL_COMPLEX });
   }
   function save(w) { post({ control: "savecache", app: w.app, doc: w.doc || "", history: w.history, v: CACHE_V }); }
+  // Stress hook (VIBEOS_STRESS): one JSON result line per app for the test harness. Does nothing otherwise.
+  function stressReport(w, status, extra) {
+    if (!window.VIBE_STRESS) return;
+    var o = extra || {};
+    o.app = w.app; o.status = status; o.genSecs = w.genSecs || 0; o.genChars = w.genChars || 0; o.genLines = w.genLines || 0; o.events = w.stressEvents || 0;
+    post({ control: "stress", json: JSON.stringify(o) });
+  }
 
   function fsPersist() { post({ control: "savefs", user: "user", fs: state.fs }); renderIcons(); }
   function fsBroadcast(except) {
@@ -651,6 +691,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     for (var i = 0; i < ids.length; i++) { var c = state.wins[ids[i]]; if (c.iframe && c.iframe.contentWindow === e.source) { w = c; break; } }
     if (!w) return;
     if (d.vibe === "event") sendEvent(w, String(d.text).slice(0, 400));
+    else if (d.vibe === "stress") stressReport(w, "ok", d.stats);
     else if (d.vibe === "open") openApp(String(d.app).slice(0, 60));
     else if (d.vibe === "fs-write") {
       var path = String(d.path).slice(0, 200), f = state.fs.filter(function (x) { return x.path === path; })[0];
@@ -810,12 +851,13 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
       var w = state.wins[id]; if (!w) return;
       w.busy = false; dropPreview(w);
       var doc = stripDoc(w.buf); w.buf = "";
+      if (w.mode === "create") { w.genSecs = Math.round((Date.now() - (w.t0 || Date.now())) / 100) / 10; w.genChars = doc.length; w.genLines = doc.split("\n").length; }
       if (trunc) {
         if (w.mode === "update") { if (lastIsUser(w)) w.history.pop(); return; }
-        w.el.classList.add("failed"); w.status.textContent = "The app was too big. Close the window and try again."; return;
+        w.el.classList.add("failed"); w.status.textContent = "The app was too big. Close the window and try again."; stressReport(w, "truncated"); return;
       }
       if (w.mode === "create") {
-        if (!isDoc(doc)) { w.el.classList.add("failed"); w.status.textContent = "The model did not send an app."; return; }
+        if (!isDoc(doc)) { w.el.classList.add("failed"); w.status.textContent = "The model did not send an app."; stressReport(w, "no-app"); return; }
         w.history.push({ role: "assistant", content: doc });
         mount(w, doc); save(w);
         return;
@@ -838,6 +880,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
       w.busy = false; w.buf = ""; dropPreview(w);
       if (w.mode === "update") { if (lastIsUser(w)) w.history.pop(); return; }
       w.el.classList.add("failed"); w.status.textContent = "Failed: " + String(msg || "unknown error").slice(0, 500);
+      stressReport(w, "failed", { error: String(msg || "unknown error").slice(0, 200) });
     },
     cacheLoaded: function (obj) {
       state.cache = obj || {}; state.cacheReady = true;

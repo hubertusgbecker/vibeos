@@ -11,6 +11,7 @@
 		000000000000000200000013 /* AnthropicClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000200000011 /* AnthropicClient.swift */; };
 		000000000000000200000014 /* DotEnv.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000200000015 /* DotEnv.swift */; };
 		4B856D571367D40FC134A4B6 /* StandardAppScreenshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D49F179CCD337E4902991E10 /* StandardAppScreenshotTests.swift */; };
+		7C1E5A2B93D04F6A8B1C3D4E /* ComplexAppStressTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C1E5A2A93D04F6A8B1C3D4E /* ComplexAppStressTests.swift */; };
 		52661CF55C35B2A1B7244D76 /* Cocoa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0EE696B3529AFC3AB1AF0B35 /* Cocoa.framework */; };
 /* End PBXBuildFile section */
 
@@ -33,6 +34,7 @@
 		0EE696B3529AFC3AB1AF0B35 /* Cocoa.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Cocoa.framework; path = Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.0.sdk/System/Library/Frameworks/Cocoa.framework; sourceTree = DEVELOPER_DIR; };
 		2D82021CE580657B24B5497A /* VibeOSUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = VibeOSUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		D49F179CCD337E4902991E10 /* StandardAppScreenshotTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StandardAppScreenshotTests.swift; sourceTree = "<group>"; };
+		7C1E5A2A93D04F6A8B1C3D4E /* ComplexAppStressTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ComplexAppStressTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -110,6 +112,7 @@
 			isa = PBXGroup;
 			children = (
 				D49F179CCD337E4902991E10 /* StandardAppScreenshotTests.swift */,
+				7C1E5A2A93D04F6A8B1C3D4E /* ComplexAppStressTests.swift */,
 			);
 			name = VibeOSUITests;
 			path = VibeOSUITests;
@@ -253,6 +256,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				4B856D571367D40FC134A4B6 /* StandardAppScreenshotTests.swift in Sources */,
+				7C1E5A2B93D04F6A8B1C3D4E /* ComplexAppStressTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
