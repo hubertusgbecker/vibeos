@@ -1,6 +1,6 @@
 # Change Contract: Screenshot script finds the main checkout's `.env` from a worktree
 
-**Status:** active<br>
+**Status:** closed<br>
 **Definitions:** `docs/VibeOS Contracts/change.md`. Read it first; this Contract applies.<br>
 **Contract owner:** Project Manager<br>
 **Current responsibility:** Project Manager<br>
@@ -16,6 +16,7 @@
 |---|---|---|---|
 | 2026-12-24 13:16 +0100 | Project Manager | User | Intent & Release recorded from the User's answer to the question about the `.env` lookup. Please release the Contract. |
 | 2026-12-24 13:20 +0100 | User | Project Manager | Released Intent & Release at `58c00b1` (User input: "env_default=true"). |
+| 2026-12-24 | User | Project Manager | Accepted the fix (User input: "env_fix_acceptance=accept"). Contract closed; archived to `docs/changes/v1.0.0/`. |
 
 ## Resources
 
@@ -44,8 +45,8 @@
 | **Implementation** | Developer | Code/templates realize the specification. | Quality | done @ 78386cf |
 | **User Documentation** | Technical Writer | Affected guides and available documentation links are coherent, reviewed, and build cleanly. | Quality | done @ 78386cf |
 | **Acceptance Testing** | Tester | Domain checks, adversarial unautomated-behavior walkthroughs, and one full-suite gate prove the outcome. | Quality | done @ 78386cf |
-| **User Validation** | Quality | Observable outcome is presented from the crew worktree and accepted directly by User. | User | open |
-| **Integration & Closure** | Project Manager | All other active Goals are checked; feature is squash-integrated, pushed, statistics recorded, and locks released. | — | open |
+| **User Validation** | Quality | Observable outcome is presented from the crew worktree and accepted directly by User. | User | done @ 01c1773 |
+| **Integration & Closure** | Project Manager | All other active Goals are checked; feature is squash-integrated, pushed, statistics recorded, and locks released. | — | done @ 01c1773 |
 
 ## Records
 
@@ -84,3 +85,4 @@ Impact query: n/a (one script and one README note; no Need graph or specificatio
 
 | Round | Severity | Goal | Owner | Finding or approval | Commit |
 |---|---|---|---|---|---|
+| 1 | Approved | User Validation | User | Fix accepted (User input: "env_fix_acceptance=accept"). Statistics not run: `syspilot.contract-statistics` is not available in this session (n/a). | 01c1773 |
