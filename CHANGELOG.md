@@ -14,5 +14,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Shared Xcode scheme and a GitHub Actions workflow that builds and tests the project.
 
 ### Changed
+- The default model is `claude-haiku-5-5` for new apps and AI calls, and `claude-sonnet-5-5` for changes to an existing app. The new variable `VIBEOS_MODEL_COMPLEX` sets the second one. Both are read from `.env` too.
 - The `.env` file is searched relative to the working directory, the app bundle and the data directory. No path is fixed at build time.
 - `VIBEOS_PREFETCH`, `VIBEOS_PREFETCH_APPS`, `VIBEOS_CONCURRENCY` and `VIBEOS_AUTOOPEN` are also read from `.env`. Real environment variables still win.

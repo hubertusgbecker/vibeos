@@ -73,7 +73,7 @@ final class AnthropicClientTests: XCTestCase {
         XCTAssertEqual(h["anthropic-version"] as? String, "2023-06-01")
         XCTAssertEqual(h["content-type"] as? String, "application/json")
         let b = q[0]["body"] as! [String: Any]
-        XCTAssertEqual(b["model"] as? String, "claude-haiku-4-5-20251001")
+        XCTAssertEqual(b["model"] as? String, "claude-haiku-5-5")
         XCTAssertEqual(b["stream"] as? Bool, true)
         XCTAssertEqual(b["max_tokens"] as? Int, 3500)
         let sys = (b["system"] as! [[String: Any]])[0]

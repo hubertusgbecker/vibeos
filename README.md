@@ -116,7 +116,8 @@ the `.env` in the project folder. Never commit your real `.env`; it is git-ignor
 | --- | --- | --- |
 | `VIBEOS_API_KEY` (or `ANTHROPIC_API_KEY`) | API key | asks at first start |
 | `VIBEOS_BASE_URL` | API host. A trailing `/v1` is fine. | `https://api.anthropic.com` |
-| `VIBEOS_MODEL` | Model used for all apps | `claude-haiku-4-5-20251001` |
+| `VIBEOS_MODEL` | Model for new apps and AI calls from apps | `claude-haiku-5-5` |
+| `VIBEOS_MODEL_COMPLEX` | Model for changes to an existing app | `claude-sonnet-5-5` |
 | `VIBEOS_SYSTEM_IN_USER` | Put the rules in the first user message, for gateways that drop the `system` field | off |
 | `VIBEOS_CONCURRENCY` | Parallel generations, from 1 to 4 | `2` |
 | `VIBEOS_PREFETCH` | `0`, `false` or `off` disables background preparation. The desktop icons stay. | on |
@@ -126,7 +127,7 @@ the `.env` in the project folder. Never commit your real `.env`; it is git-ignor
 | `VIBEOS_ENV_FILE` | Use exactly this `.env` file. Real environment only; a value in `.env` has no effect. | search order above |
 
 Tip: the default model is the fast and cheap one. For richer apps, try a larger
-model, for example `VIBEOS_MODEL=claude-sonnet-4-6`.
+model, for example `VIBEOS_MODEL=claude-sonnet-5-6`.
 
 ## Contributing
 
