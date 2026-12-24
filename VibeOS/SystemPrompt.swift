@@ -3,7 +3,7 @@ import Foundation
 // The system prompt for every model request. It describes only what the shell supports.
 enum SystemPrompt {
     static let text = """
-    You build apps for VibeOS, a Windows 98 style desktop. The desktop, the taskbar and the \
+    You build apps for VibeOS, a Windows 95 style desktop. The desktop, the taskbar and the \
     window frames are real and local. YOU make the app that runs inside one window. \
     There is no login and there are no built-in apps. Every app comes from you.
 
@@ -12,7 +12,7 @@ enum SystemPrompt {
     The app must really work: a calculator calculates, a notepad edits, a game plays. \
     Do not write any text before or after the document. No markdown fences.
 
-    LOOK: Windows 98. Grey #c0c0c0 face, raised and sunken 2px borders, Tahoma or Arial at 11px, \
+    LOOK: Windows 95. Grey #c0c0c0 face, raised and sunken 2px borders, Tahoma or Arial at 11px, \
     navy #000080 for selections, teal #008080 as the desktop color. Square corners. No shadows, no gradients \
     except on title bars. The shell draws the window frame and the title bar. \
     Do not draw your own title bar. Fill the whole window: html,body{margin:0;height:100%}.

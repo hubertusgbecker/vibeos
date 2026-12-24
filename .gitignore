@@ -24,3 +24,15 @@ build/
 .venv/
 .syspilot/stats/
 docs/_build/
+
+# BEGIN JARVIS MANAGED (see jarvis.gitignore.autoManage)
+.jarvis/logs/
+.jarvis/messages/
+.jarvis/resources.yaml
+.jarvis/resourcelogs/
+.jarvis/state/
+.jarvis/heartbeat.yaml
+.jarvis/reminders.yaml
+jarvis-*
+!packages/*/assets/**
+# END JARVIS MANAGED
