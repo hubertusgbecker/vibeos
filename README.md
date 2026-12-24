@@ -85,6 +85,37 @@ You can also skip the `.env` file. If no key is found, the app asks for one at
 the first start and keeps it in its preferences. Use **VibeOS → Reset API Key…**
 to change it later.
 
+## Screenshots
+
+One screenshot per standard app, taken from the desktop at release. Generated
+apps differ between runs, so these are a snapshot.
+
+<table>
+<tr>
+<td><img src="Screenshots/notepad.png" alt="Notepad in VibeOS" width="420"><br>Notepad</td>
+<td><img src="Screenshots/calculator.png" alt="Calculator in VibeOS" width="420"><br>Calculator</td>
+</tr>
+<tr>
+<td><img src="Screenshots/paint.png" alt="Paint in VibeOS" width="420"><br>Paint</td>
+<td><img src="Screenshots/minesweeper.png" alt="Minesweeper in VibeOS" width="420"><br>Minesweeper</td>
+</tr>
+<tr>
+<td><img src="Screenshots/solitaire.png" alt="Solitaire in VibeOS" width="420"><br>Solitaire</td>
+<td><img src="Screenshots/wordpad.png" alt="WordPad in VibeOS" width="420"><br>WordPad</td>
+</tr>
+</table>
+
+To regenerate them, put a working `.env` in the project folder (or set
+`VIBEOS_ENV_FILE`) and run:
+
+```sh
+scripts/capture-readme-screenshots.sh
+```
+
+The script runs the `VibeOSScreenshots` scheme in Xcode (XCUITest) and writes
+the PNG files into `Screenshots/`. It needs a model endpoint, and it takes about
+two minutes. Run it at release, before the release is tagged.
+
 ## Tests
 
 The unit tests need [Node.js](https://nodejs.org) on your `PATH`. The client
@@ -156,6 +187,9 @@ what is sent to the model API you configured.
 | [`VibeOS/shell.html`](VibeOS/shell.html) | The whole desktop shell and the `vibe` API for apps |
 | [`VibeOSTests/`](VibeOSTests) | Unit tests for the client, `.env` parsing and storage |
 | [`VibeOSTests/Mocks/`](VibeOSTests/Mocks) | Fake Anthropic API used by the client tests |
+| [`VibeOSUITests/`](VibeOSUITests) | UI test that captures the README screenshots |
+| [`scripts/`](scripts) | Release helper: `capture-readme-screenshots.sh` |
+| [`Screenshots/`](Screenshots) | PNG screenshots of the standard apps, shown in this README |
 | [`.github/workflows/`](.github/workflows) | CI: build and test on every push and pull request |
 
 ## License
