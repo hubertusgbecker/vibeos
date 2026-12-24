@@ -1,10 +1,10 @@
 # Change Contract: README screenshots of the standard apps
 
-**Status:** active<br>
+**Status:** closed<br>
 **Definitions:** `docs/VibeOS Contracts/change.md`. Read it first; this Contract applies.<br>
 **Contract owner:** Project Manager<br>
 **Current responsibility:** Project Manager<br>
-**Current blocker:** User check of the screenshots in the README (User Validation)<br>
+**Current blocker:** none<br>
 **Created:** 2026-12-22<br>
 **Assigned crew:** Crew1<br>
 **Branch:** `feature/readme-screenshots`<br>
@@ -16,6 +16,7 @@
 |---|---|---|---|
 | 2026-12-22 13:50 +0100 | Project Manager | User | Intent & Release recorded from the User's answers (tool: XCUITest target, folder: `Screenshots`, mode: autonomous, release hook: yes). Please release the Contract. |
 | Datum unbekannt (Chat) | User | Project Manager | Released Intent & Release at `8c9d2bf` (User input: "ja , freigabe für diesen contarct"). Crew1 work was done by the Project Manager directly in Crew1; no separate Actor session was started for the other Goals. |
+| 2026-12-24 | User | Project Manager | Accepted the six screenshots as they are (User input: "screenshot_decision=accept"). Contract closed; archived to `docs/changes/v1.0.0/`. |
 
 ## Resources
 
@@ -46,8 +47,8 @@
 | **Implementation** | Developer | Code/templates realize the specification. | Quality | done @ 6a88e7f |
 | **User Documentation** | Technical Writer | Affected guides and available documentation links are coherent, reviewed, and build cleanly. | Quality | done @ 6a88e7f |
 | **Acceptance Testing** | Tester | Domain checks, adversarial unautomated-behavior walkthroughs, and one full-suite gate prove the outcome. | Quality | done @ 6a88e7f |
-| **User Validation** | Quality | Observable outcome is presented from the crew worktree and accepted directly by User. | User | open |
-| **Integration & Closure** | Project Manager | All other active Goals are checked; feature is squash-integrated, pushed, statistics recorded, and locks released. | — | open |
+| **User Validation** | Quality | Observable outcome is presented from the crew worktree and accepted directly by User. | User | done @ 4a812d2 |
+| **Integration & Closure** | Project Manager | All other active Goals are checked; feature is squash-integrated, pushed, statistics recorded, and locks released. | — | done @ 4a812d2 |
 
 ## Records
 
@@ -69,7 +70,7 @@ Impact query: n/a (no Need graph or specification artifact is covered by this ch
 
 | Decision | Rationale | Commit |
 |---|---|---|
-| Each PNG shows the whole VibeOS desktop window at 1800×1264, not a crop of the app. Provisional: the User may ask for crops. | The test captures `app.windows.firstMatch`, which includes the desktop shell around the app. | 6a88e7f |
+| Each PNG shows the whole VibeOS desktop window at 1800×1264, not a crop of the app. Accepted by the User as is (User input: "screenshot_decision=accept"). | The test captures `app.windows.firstMatch`, which includes the desktop shell around the app. | 6a88e7f |
 
 ### Infrastructure & Tooling
 
@@ -95,4 +96,4 @@ Impact query: n/a (no Need graph or specification artifact is covered by this ch
 | 1 | Finding | Infrastructure Impact | Project Manager | `CODE_SIGNING_ALLOWED=NO` makes the UI runner get killed before it connects; the script uses `CODE_SIGN_IDENTITY=-`. | 6a88e7f |
 | 1 | Finding | Implementation | Project Manager | The script's default `.env` is `$ROOT/.env`. In a worktree, `.env` (git-ignored) exists only in the main checkout, so `VIBEOS_ENV_FILE` must point there. | 6a88e7f |
 | 1 | Finding | Implementation | Project Manager | The screenshots are one run of LLM-generated apps; they differ on the next release. The README says so. | 6a88e7f |
-| 1 | Open | User Validation | User | Check the six images in the README, and say whether you want crops (see DDR). | — |
+| 1 | Approved | User Validation | User | Screenshots accepted as they are; no crops requested (User input: "screenshot_decision=accept"). | 4a812d2 |
