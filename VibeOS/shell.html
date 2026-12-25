@@ -508,7 +508,10 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     "if(t&&t.id)send('user pressed Enter in element '+t.id);},true);" +
     "document.addEventListener('change',function(e){var t=e.target;if(!t||!t.id||t.value==null||!t.hasAttribute('data-ai'))return;" +
     "send('user typed \"'+String(t.value).slice(0,200)+'\" in element '+t.id);},true);" +
-    "var aiq={},ain=0;" +
+    "var aiq={},ain=0,ne=0;" +
+    "function rep(m){if(ne++<5)pm({vibe:'apperror',text:String(m).slice(0,400)});}" +
+    "window.addEventListener('error',function(e){rep((e.message||'error')+' (line '+(e.lineno||'?')+')'+(e.error&&e.error.stack?' '+String(e.error.stack).split('\\n').slice(0,3).join(' | '):''));});" +
+    "window.addEventListener('unhandledrejection',function(e){var r=e.reason;rep('unhandled rejection: '+(r&&r.stack?String(r.stack).split('\\n').slice(0,3).join(' | '):r));});" +
     "window.addEventListener('message',function(e){var d=e.data;if(!d)return;" +
     "if(d.vibe==='patch'){d.patches.forEach(function(p){var n=document.querySelector(p.select);if(n)n.innerHTML=p.html;});}" +
     "if(d.vibe==='fs-sync'){window.__vibeFS=d.files||[];window.dispatchEvent(new CustomEvent('vibe-fs',{detail:window.__vibeFS}));}" +
@@ -541,7 +544,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
   function stressProbe() {
     var errs = [], csp = [], ctxs = {}, mut = 0;
     function add(s) { if (errs.length < 25) errs.push(String(s).slice(0, 220)); }
-    window.addEventListener("error", function (e) { add("error: " + e.message + " (line " + (e.lineno || 0) + ")"); });
+    window.addEventListener("error", function (e) { add("error: " + e.message + " (line " + (e.lineno || 0) + ":" + (e.colno || 0) + ", file " + String(e.filename).slice(0, 30) + ")" + (e.error && e.error.stack ? " " + String(e.error.stack).replace(/\s+/g, " ").slice(0, 160) : "")); });
     window.addEventListener("unhandledrejection", function (e) { add("rejection: " + e.reason); });
     document.addEventListener("securitypolicyviolation", function (e) { if (csp.length < 25) csp.push(e.violatedDirective + " " + String(e.blockedURI).slice(0, 40)); });
     var ce = console.error;
@@ -635,7 +638,33 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     var f = document.createElement("iframe");
     f.className = "app"; f.setAttribute("sandbox", "allow-scripts"); f.setAttribute("allow", "camera *; microphone *");
     f.srcdoc = withBridge(doc);
-    w.pv = null; w.body.innerHTML = ""; w.body.appendChild(f); w.iframe = f; w.doc = doc;
+    w.pv = null; w.body.innerHTML = ""; w.body.appendChild(f); w.iframe = f; w.doc = doc; w.mountedAt = Date.now();
+  }
+
+  /* ---------- repair: an app that throws right after it starts goes back to the model ---------- */
+  var REPAIR_WINDOW_MS = 20000, REPAIR_MAX = 2;
+  function appError(w, text) {
+    if (!w.mountedAt || Date.now() - w.mountedAt > REPAIR_WINDOW_MS || (w.repairs || 0) >= REPAIR_MAX || w.busy) return;
+    w.errBuf = w.errBuf || [];
+    if (w.errBuf.length < 5) w.errBuf.push(String(text).slice(0, 400));
+    if (w.repairTimer) return;
+    w.repairPending = true;
+    w.repairTimer = setTimeout(function () { w.repairTimer = null; startRepair(w); }, 1500);
+  }
+  function startRepair(w) {
+    var errs = w.errBuf || []; w.errBuf = [];
+    if (!errs.length || w.busy || !state.wins[w.id]) { w.repairPending = false; return; }
+    w.repairs = (w.repairs || 0) + 1;
+    w.history.push({ role: "user", content: "REPAIR: the app threw these errors in the browser right after it started:\n" + errs.join("\n") +
+      "\nFind the cause and fix it. Keep every feature. Answer with ONE complete HTML document." });
+    w.buf = ""; w.mode = "repair"; w.busy = true;
+    post({ id: w.id, messages: w.history, max: MAX_APP_TOKENS, model: window.VIBE_MODEL_COMPLEX });
+  }
+  function repairDone(w, doc, trunc) {
+    w.repairPending = false; w.mode = "update";
+    if (!trunc && isFullDoc(doc)) { w.history.push({ role: "assistant", content: doc }); mount(w, doc); save(w); return; }
+    if (lastIsUser(w)) w.history.pop();
+    if (w.lastStats) stressReport(w, "ok", w.lastStats);   // the repair gave nothing usable: report what the first run measured
   }
 
   /* ---------- open an app: one window, one session ---------- */
@@ -673,6 +702,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     if (!window.VIBE_STRESS) return;
     var o = extra || {};
     o.app = w.app; o.status = status; o.genSecs = w.genSecs || 0; o.genChars = w.genChars || 0; o.genLines = w.genLines || 0; o.events = w.stressEvents || 0;
+    o.repairs = w.repairs || 0; o.finalChars = (w.doc || "").length;
     post({ control: "stress", json: JSON.stringify(o) });
   }
 
@@ -695,7 +725,8 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     for (var i = 0; i < ids.length; i++) { var c = state.wins[ids[i]]; if (c.iframe && c.iframe.contentWindow === e.source) { w = c; break; } }
     if (!w) return;
     if (d.vibe === "event") sendEvent(w, String(d.text).slice(0, 400));
-    else if (d.vibe === "stress") stressReport(w, "ok", d.stats);
+    else if (d.vibe === "apperror") appError(w, d.text);
+    else if (d.vibe === "stress") { w.lastStats = d.stats; if (!w.repairPending) stressReport(w, "ok", d.stats); }
     else if (d.vibe === "open") openApp(String(d.app).slice(0, 60));
     else if (d.vibe === "fs-write") {
       var path = String(d.path).slice(0, 200), f = state.fs.filter(function (x) { return x.path === path; })[0];
@@ -855,6 +886,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
       var w = state.wins[id]; if (!w) return;
       w.busy = false; dropPreview(w);
       var doc = stripDoc(w.buf); w.buf = "";
+      if (w.mode === "repair") { repairDone(w, doc, trunc); return; }
       if (w.mode === "create") { w.genSecs = Math.round((Date.now() - (w.t0 || Date.now())) / 100) / 10; w.genChars = doc.length; w.genLines = doc.split("\n").length; }
       if (trunc) {
         if (w.mode === "update") { if (lastIsUser(w)) w.history.pop(); return; }
@@ -882,6 +914,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
       if (state.pre[id]) { preFail(state.pre[id], msg); return; }
       var w = state.wins[id]; if (!w) return;
       w.busy = false; w.buf = ""; dropPreview(w);
+      if (w.mode === "repair") { repairDone(w, "", true); return; }
       if (w.mode === "update") { if (lastIsUser(w)) w.history.pop(); return; }
       w.el.classList.add("failed"); w.status.textContent = "Failed: " + String(msg || "unknown error").slice(0, 500);
       stressReport(w, "failed", { error: String(msg || "unknown error").slice(0, 200) });

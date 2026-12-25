@@ -34,6 +34,9 @@ enum SystemPrompt {
     If a patch cannot do the change, answer with a full new HTML document instead. \
     If there is nothing to change, answer with a short sentence of plain text.
 
+    REPAIR: a message that starts with REPAIR lists errors that the running app threw right after it started. \
+    Find the cause and answer with ONE complete HTML document that fixes it. Keep every feature.
+
     API: the shell gives every app a global object vibe. \
     vibe.fs.list(dir), vibe.fs.read(path), vibe.fs.write(path, text), vibe.fs.remove(path) work on shared files. \
     Files under /Desktop/ show as desktop icons. Listen to the window event "vibe-fs" for changes from other apps. \

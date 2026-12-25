@@ -132,6 +132,25 @@ Reading: no app was cut by the 3500-token limit; the binding limit was the promp
 
 Reading: apps are 2 to 7 times longer (117 to 433 lines, 1900 to 7700 tokens) and look like real products (the requirements app has filters, ASIL, status, a trace matrix tab and a coverage and issues tab; the code editor has six files, find, go to line, run). No truncation, no JS error. Haiku still stops at about 200 lines for most apps although the prompt says there is no limit. Visible limits for the next rounds: the fixed window of 520 by 380 pixels cuts the apps' panels; each click on an element with an id would be a model request carrying the whole app (11 to 69 per app in the probe).
 
+**Round 2: events go to the model only from `data-ai` elements; larger windows** (prompt sections ELEMENT IDS and EVENTS rewritten, the bridge sends a click or an edit only from an element with `data-ai`, new windows open at 80% by 86% of the desktop). The probe now clicks buttons, links, tabs and checkboxes as well as elements with an id (up to 120), so "Clicked" is new and "Mutations" and "JS errors" are not comparable with round 1. Unit tests 36, 0 failures. The harness needed the User to answer a macOS dialog ("XCTest is trying to Enable UI Automation") before a run; Developer Mode was enabled with the User's approval, and the dialog still came back after about 30 minutes.
+
+| App | Status | Gen s | Chars | Lines | ~Tokens | Elements | Ids | Canvas | Clicked | Model events | Mutations | JS errors | CSP blocks |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| app01 Automotive Requirements Management with Traceability | ok | 44 | 15347 | 195 | 4263 | 287 | 22 | 0 | 20 | 0 | 35 | 0 | 0 |
+| app02 Test Management with Requirement Coverage | ok | 42.4 | 16214 | 171 | 4504 | 87 | 10 | 0 | 18 | 0 | 32 | 0 | 0 |
+| app03 3D Robot Action Game | ok | 34.3 | 10186 | 129 | 2829 | 24 | 11 | 1 | 11 | 0 | 286 | 0 | 0 |
+| app04 3D Voxel World Builder | ok | 24.9 | 8036 | 91 | 2232 | 44 | 13 | 1 | 13 | 0 | 28 | 0 | 0 |
+| app05 Spreadsheet with Formulas and Charts | ok | 87.4 | 30423 | 410 | 8451 | 1586 | 39 | 1 | 35 | 0 | 139 | 0 | 0 |
+| app06 Multi-File Code Editor with Syntax Highlighting | ok | 36.9 | 13020 | 160 | 3617 | 85 | 27 | 0 | 20 | 0 | 5 | 0 | 0 |
+| app07 Chess with Engine | ok | 45.7 | 14500 | 267 | 4028 | 128 | 14 | 0 | 14 | 0 | 7 | 0 | 0 |
+| app08 Terminal with Virtual File System and Scripting | ok | 268 | 26960 | 256 | 7489 | 18 | 4 | 0 | 4 | 0 | 0 | 1 | 0 |
+| app09 Music Tracker | ok | 20.9 | 7503 | 105 | 2084 | 262 | 18 | 0 | 18 | 0 | 96 | 0 | 0 |
+| app10 Gantt Project Planner with Critical Path | ok | 219.9 | 12536 | 252 | 3482 | 117 | 27 | 1 | 19 | 0 | 6 | 0 | 0 |
+
+Details: app08: `error: Script error. (line 0)`. The screenshot of app08 shows a black window without any text: the Terminal app did not start. In round 1 the Terminal app (117 lines) did start; in round 2 it was 256 lines and broken. Two reruns of app08 did not finish (one timeout after 900 s with no answer from the endpoint, one "Timed out while enabling automation mode"), so the cause of "Script error" is not found yet.
+
+Reading: all 172 clicks of the probe stay local: "Model events" went from 2 to 69 per app (round 1) to 0. The spreadsheet grew to 410 lines. The apps keep their size (91 to 410 lines); the larger window shows the panels in full. One of ten apps (Terminal) fails at start. Generation times of app08 and app10 (268 s and 220 s) came from a network interruption on the maintainer's machine, not from the model.
+
 ### Findings & Final Approval
 
 | Round | Severity | Goal | Owner | Finding or approval | Commit |
