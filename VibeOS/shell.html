@@ -702,7 +702,9 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     if (spec) req.plan = spec;
     w.history = [{ role: "user", content: JSON.stringify(req) }];
     w.buf = ""; w.mode = "create"; w.busy = true; w.planChars = spec.length;
-    post({ id: w.id, messages: w.history, max: MAX_APP_TOKENS });
+    // A request with a plan goes to the stronger model: with the plan in the request, the default model (Haiku) used its whole
+    // output budget without writing a single character in 9 of 10 stress runs (see docs/changes/complex-apps-stress.md, round 4).
+    post({ id: w.id, messages: w.history, max: MAX_APP_TOKENS, model: spec ? window.VIBE_MODEL_COMPLEX : undefined });
   }
   function openApp(name) {
     name = String(name || "").trim().slice(0, 60);
@@ -899,6 +901,12 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
 
   /* ---------- callbacks from the Swift host ---------- */
   window.vibeos = {
+    // The client starts an answer again after a failure in the middle of the stream: drop what was received so far.
+    restart: function (id) {
+      if (state.ai[id]) { state.ai[id].buf = ""; return; }
+      var j = state.pre[id]; if (j) { j.buf = ""; var jw = preWin(j); if (jw) jw.buf = ""; return; }
+      var w = state.wins[id]; if (w) w.buf = "";
+    },
     chunk: function (id, t) { if (state.ai[id]) { state.ai[id].buf += t; return; }
       var j = state.pre[id]; if (j) { j.buf += t; var jw = preWin(j); if (jw) { jw.buf = j.buf; showPreview(jw); } return; }
       var w = state.wins[id]; if (w) { w.buf += t; showPreview(w); } },

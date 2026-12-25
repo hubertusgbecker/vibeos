@@ -13,7 +13,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A click or an edit goes to the model only when the element has the attribute `data-ai` (and an id). Before, every element with an id sent an event, which cost one model request per click. Script can still call `vibe.event(text)`. Cached apps are made again (`CACHE_V` 13).
 - New windows open at 80% of the desktop width and 86% of its height (minimum 520 by 380 pixels).
 - An app that throws an uncaught error within 20 seconds after it starts goes back to the stronger model once or twice with the error text. The full document that comes back replaces the app.
-- A new app that is not one of the common apps gets a short feature plan from the model first, and the plan goes into the request that makes the app. `VIBEOS_PLAN=0` turns this off.
+- An answer that is cut at the token limit is continued up to three times (for requests with a limit of 4000 tokens or more). A stream that ends without a stop reason counts as a failure and is tried again, and the shell drops the partial text of the failed try. Before, the text of two tries could end up in one app.
+- A new app that is not one of the common apps gets a short feature plan from the model first, and the plan goes into the request that makes the app. A request with a plan goes to the stronger model, because the default model used up its whole output budget without writing text when a plan was present. `VIBEOS_PLAN=0` turns the plan off.
 
 ## [1.0.0] - 2026-12-24
 

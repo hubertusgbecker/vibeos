@@ -42,7 +42,7 @@ final class AnthropicClientTests: XCTestCase {
     }
     func script(_ json: String) async throws { try await post("/__script", json) }
 
-    struct Result { var chunks: [String] = []; var done: (String, Bool)?; var error: String? }
+    struct Result { var chunks: [String] = []; var done: (String, Bool)?; var error: String?; var restarts = 0 }
 
     func run(maxTokens: Int = 3500, model: String? = nil, key: String = "k-test") async -> Result {
         await withCheckedContinuation { cont in
@@ -51,6 +51,7 @@ final class AnthropicClientTests: XCTestCase {
             let c = AnthropicClient(apiKey: key)
             c.stream(system: "SYS", messages: [ChatMessage(role: "user", content: "hi")], maxTokens: maxTokens, modelOverride: model,
                      onChunk: { lock.lock(); res.chunks.append($0); lock.unlock() },
+                     onRestart: { lock.lock(); res.restarts += 1; res.chunks = []; lock.unlock() },
                      onDone: { res.done = ($0, $1); cont.resume(returning: res) },
                      onError: { res.error = $0; cont.resume(returning: res) })
         }
@@ -111,6 +112,33 @@ final class AnthropicClientTests: XCTestCase {
         try await script(#"[{"text":"cut","stop":"max_tokens"}]"#)
         let r = await run()
         XCTAssertEqual(r.done?.0, "cut"); XCTAssertEqual(r.done?.1, true)
+        let n = try await requests().count; XCTAssertEqual(n, 1, "a small limit is not continued")
+    }
+
+    func testContinuesAnAnswerCutAtTheLimit() async throws {
+        try await script(#"[{"text":"abc","stop":"max_tokens"},{"text":"def"}]"#)
+        let r = await run(maxTokens: 32000)
+        XCTAssertEqual(r.done?.0, "abcdef"); XCTAssertEqual(r.done?.1, false)
+        let rq = try await requests()
+        XCTAssertEqual(rq.count, 2)
+        let msgs = (rq[1]["body"] as! [String: Any])["messages"] as! [[String: Any]]
+        XCTAssertEqual(msgs.map { $0["role"] as? String }, ["user", "assistant", "user"])
+        XCTAssertEqual(msgs[1]["content"] as? String, "abc")
+    }
+
+    func testGivesUpAfterThreeContinuations() async throws {
+        try await post("/__default", #"{"text":"x","stop":"max_tokens"}"#)
+        let r = await run(maxTokens: 32000)
+        XCTAssertEqual(r.done?.0, "xxxx"); XCTAssertEqual(r.done?.1, true)
+        let n = try await requests().count; XCTAssertEqual(n, 4)
+    }
+
+    func testFailureInTheMiddleOfTheStreamRestartsTheAnswer() async throws {
+        try await script(#"[{"text":["ab","cd"],"dropAfterChunks":1},{"text":["xy"]}]"#)
+        let r = await run(maxTokens: 32000)
+        XCTAssertEqual(r.restarts, 1)
+        XCTAssertEqual(r.chunks, ["xy"])
+        XCTAssertEqual(r.done?.0, "xy"); XCTAssertEqual(r.done?.1, false)
     }
 
     func testRetries429ThenSucceeds() async throws {

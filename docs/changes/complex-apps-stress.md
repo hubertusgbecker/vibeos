@@ -168,6 +168,61 @@ Reading: all 172 clicks of the probe stay local: "Model events" went from 2 to 6
 
 Repairs (from the JSON lines): one app, app07 Chess, threw an error at start and was repaired once (18997 to 18855 characters, no error after the repair). The other nine needed none. The Terminal app started this time (164 lines, no error), so the repair loop is not shown to rescue a broken start yet; it is shown to work in one case. The one "JS error" of app10 is the probe's own click bug.
 
+**Round 3 repeat** (same code and model as round 3; the probe's click fix for SVG elements is in; a second independent run, to see the run-to-run spread).
+
+| App | Status | Gen s | Chars | Lines | ~Tokens | Elements | Ids | Canvas | Clicked | Model events | Repairs | Mutations | JS errors | CSP blocks |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| app01 Automotive Requirements Management with Traceability | ok | 40.8 | 14412 | 160 | 4003 | 198 | 31 | 0 | 30 | 0 | 0 | 37 | 0 | 0 |
+| app02 Test Management with Requirement Coverage | ok | 32.5 | 12082 | 175 | 3356 | 68 | 14 | 0 | 14 | 0 | 0 | 16 | 0 | 0 |
+| app03 3D Robot Action Game | ok | 28.1 | 8456 | 108 | 2349 | 24 | 10 | 1 | 10 | 0 | 0 | 415 | 0 | 0 |
+| app04 3D Voxel World Builder | ok | 29 | 8797 | 178 | 2444 | 40 | 15 | 1 | 15 | 0 | 0 | 25 | 0 | 0 |
+| app05 Spreadsheet with Formulas and Charts | ok | 61.6 | 19808 | 294 | 5502 | 2881 | 27 | 1 | 23 | 0 | 0 | 11 | 0 | 0 |
+| app06 Multi-File Code Editor with Syntax Highlighting | ok | 29.2 | 9946 | 113 | 2763 | 62 | 24 | 0 | 18 | 0 | 1 | 8 | 0 | 0 |
+| app07 Chess with Engine | ok | 97.2 | 18506 | 411 | 5141 | 160 | 14 | 0 | 14 | 0 | 0 | 16 | 0 | 0 |
+| app08 Terminal with Virtual File System and Scripting | timeout | - | 0 | - | 0 | - | - | - | - | - | - | - | 0 | 0 |
+| app09 Music Tracker | ok | 21.7 | 7609 | 114 | 2114 | 234 | 18 | 0 | 18 | 0 | 0 | 18 | 0 | 0 |
+| app10 Gantt Project Planner with Critical Path | ok | 24.9 | 8639 | 138 | 2400 | 228 | 24 | 0 | 24 | 0 | 0 | 25 | 0 | 0 |
+
+Reading: the line count of the same app differs by up to 40% between two runs (app01 250 and 160 lines, app10 204 and 138 lines), so single-run differences of that size are noise. One repair happened (app06, 1). Nine of ten apps ran; no JS error.
+
+**Finding: the Terminal app (app08) often never reports.** Three of seven runs of app08 ended without a result after 900 s (the first rerun after round 2, the round 3 repeat, and a diagnostic run). In the diagnostic run the screenshot shows the app mounted with its menu bar, an empty black screen and an empty status bar. The VibeOS process and its web content process used 0.0% CPU after three minutes, so it is not an endless loop: the page is idle, and the probe (which waits for the page's `load` event) never reported. Cause not yet known. Round 4 adds a probe fallback (it measures after 12 seconds even without `load` and reports the `readyState`) and a load watchdog in every app (no `load` after 15 seconds counts as an error and starts a repair).
+
+**Round 4: plan step before a new app, load watchdog** (a new app that is not one of the common apps first gets a feature plan from the model, 4000 tokens at most, and the plan goes into the create request; in every app a page that has not fired `load` after 15 seconds counts as an error and starts a repair; the probe measures after 12 seconds even without `load`). Model `claude-sonnet-5-5`. Unit tests 36, 0 failures. The "~Tokens" column is `chars / 3.6`; a direct API call for the Terminal app returned 17218 characters for 9589 output tokens (1.8 characters per token), so the column shows about half of the real token count.
+
+| App | Status | Gen s | Chars | Lines | ~Tokens | Elements | Ids | Canvas | Clicked | Model events | Repairs | Mutations | JS errors | CSP blocks |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| app01 Automotive Requirements Management with Traceability | ok | 108.6 | 33808 | 272 | 9391 | 86 | 25 | 0 | 34 | 0 | 0 | 32 | 0 | 0 |
+| app02 Test Management with Requirement Coverage | ok | 123.5 | 40412 | 310 | 11226 | 136 | 28 | 0 | 20 | 0 | 0 | 105 | 0 | 0 |
+| app03 3D Robot Action Game | ok | 80.4 | 17750 | 308 | 4931 | 40 | 14 | 1 | 8 | 0 | 0 | 45 | 0 | 0 |
+| app04 3D Voxel World Builder | ok | 87.7 | 21646 | 230 | 6013 | 119 | 23 | 2 | 32 | 0 | 0 | 462 | 0 | 0 |
+| app05 Spreadsheet with Formulas and Charts | ok | 117.3 | 34409 | 393 | 9558 | 2952 | 15 | 0 | 30 | 0 | 0 | 82 | 0 | 0 |
+| app06 Multi-File Code Editor with Syntax Highlighting | truncated | 587.6 | 38684 | 506 | 10746 | - | - | - | - | 0 | 0 | - | 0 | 0 |
+| app07 Chess with Engine | failed | 0 | 0 | 0 | 0 | - | - | - | - | 0 | 0 | - | 0 | 0 |
+| app08 Terminal with Virtual File System and Scripting | failed | 0 | 0 | 0 | 0 | - | - | - | - | 0 | 0 | - | 0 | 0 |
+| app09 Music Tracker | ok | 90.9 | 27244 | 283 | 7568 | 1543 | 44 | 0 | 67 | 0 | 0 | 114 | 0 | 0 |
+| app10 Gantt Project Planner with Critical Path | ok | 68.9 | 18987 | 204 | 5274 | 66 | 28 | 0 | 24 | 0 | 0 | 51 | 0 | 0 |
+
+Reading: for the seven apps that finished, the plan step made the apps 1.5 to 2.5 times larger than in the round 3 runs (for example requirements management 33808 characters against 17567 and 14412; test management 40412 against 11045 and 12082) at about three times the time (70 to 124 s against 25 to 70 s); no JS error. Two apps failed with "The request timed out" after about 575 s, that is three attempts of 180 s without data; a direct API call for the Terminal app made right after the run went fine (55 s, steady stream, 9589 output tokens), so the stall probably came from the network path (a VPN login dialog of the maintainer's machine showed in a screenshot of round 2); not proven. Probable cause of the truncated app06 (587 s, 38684 characters, well below the 32000-token limit), found by reading the code and not yet proven: the client retries a request that failed in the middle of the stream, and the shell does not clear what the first attempt already delivered, so the text of two attempts ends up in one buffer. Round 5 fixes this and checks it with a unit test.
+
+**Round 4 with the app default model `claude-haiku-5-5`** (`VIBEOS_MODEL=claude-haiku-5-5`, same code as round 4).
+
+| App | Status | Gen s | Chars | Lines | ~Tokens | Elements | Ids | Canvas | Clicked | Model events | Mutations | JS errors | CSP blocks |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| app01 Automotive Requirements Management with Traceability | truncated | 143.8 | 2741 | 57 | 761 | - | - | - | - | 0 | - | 0 | 0 |
+| app02 Test Management with Requirement Coverage | truncated | 138.4 | 10772 | 174 | 2992 | - | - | - | - | 0 | - | 0 | 0 |
+| app03 3D Robot Action Game | truncated | 154.8 | 11845 | 254 | 3290 | - | - | - | - | 0 | - | 0 | 0 |
+| app04 3D Voxel World Builder | truncated | 135.1 | 26416 | 596 | 7338 | - | - | - | - | 0 | - | 0 | 0 |
+| app05 Spreadsheet with Formulas and Charts | truncated | 154.6 | 0 | 1 | 0 | - | - | - | - | 0 | - | 0 | 0 |
+| app06 Multi-File Code Editor with Syntax Highlighting | truncated | 153.7 | 0 | 1 | 0 | - | - | - | - | 0 | - | 0 | 0 |
+| app07 Chess with Engine | truncated | 154.5 | 0 | 1 | 0 | - | - | - | - | 0 | - | 0 | 0 |
+| app08 Terminal with Virtual File System and Scripting | truncated | 163 | 0 | 1 | 0 | - | - | - | - | 0 | - | 0 | 0 |
+| app09 Music Tracker | ok | 112.5 | 29592 | 680 | 8220 | 179 | 7 | 0 | 19 | 0 | 30 | 0 | 0 |
+| app10 Gantt Project Planner with Critical Path | truncated | 152.3 | 0 | 1 | 0 | - | - | - | - | 0 | - | 0 | 0 |
+
+Reading: **with the plan in the request, Haiku fails in 9 of 10 runs.** Reproduced outside the app with the real prompt: the plan step itself is fine (6 s, 1100 to 1500 output tokens), but the create request with the plan ran 135 to 144 s and ended at exactly 32000 output tokens (`stop_reason` `max_tokens`) with 0 characters of text and one empty text event; the same request without the plan finished in 53 s with 15799 characters (5082 tokens). A thinking parameter (`disabled`, or an enabled budget of 2000) and a plan cut to 1200 characters changed nothing. So the model spends its whole budget on output that the gateway does not pass on. Decision for round 5, based on this measurement: a request that carries a plan goes to the stronger model (`claude-sonnet-5-5`, which handled the same requests in 7 of 7 finishing runs); requests without a plan keep the default model.
+
+**Round 5: robust long answers** (a stream that ends without a stop reason or `message_stop` counts as a failure and is tried again, and the shell drops what the failed try had delivered; an answer cut at the token limit is continued up to three times when the limit is 4000 tokens or more; a request with a plan goes to the stronger model). Unit tests 39, 0 failures (three new tests: continuation, giving up after three continuations, restart after a failure in the middle of the stream; the dropped-connection test first showed that the client took an incomplete stream as a finished answer).
+
 ### Findings & Final Approval
 
 | Round | Severity | Goal | Owner | Finding or approval | Commit |

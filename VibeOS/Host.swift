@@ -168,6 +168,8 @@ final class Host: NSObject, WKScriptMessageHandler, WKUIDelegate {
         client.stream(system: SystemPrompt.text, messages: msgs,
                       maxTokens: obj["max"] as? Int ?? AnthropicClient.defaultMaxTokens, modelOverride: obj["model"] as? String) { [weak self] chunk in
             self?.push("window.vibeos.chunk(\(Self.js(id)),\(Self.js(chunk)))")
+        } onRestart: { [weak self] in
+            self?.push("window.vibeos.restart(\(Self.js(id)))")
         } onDone: { [weak self] _, truncated in
             self?.push("window.vibeos.done(\(Self.js(id)),\(truncated))")
         } onError: { [weak self] err in
