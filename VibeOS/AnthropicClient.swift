@@ -17,6 +17,7 @@ final class AnthropicClient {
     // An answer that is cut at the token limit is continued up to this many times (only for requests with a large limit).
     static let maxContinuations = 3
     static let continueMinTokens = 4000
+    static let defaultRequestTimeout = 300.0
 
     let apiKey: String
     var model = AnthropicClient.defaultModel
@@ -35,6 +36,9 @@ final class AnthropicClient {
         let env = DotEnv.merged()
         let base = DotEnv.baseURL(env)
         let timeScale = Double(env["VIBEOS_TIME_SCALE"] ?? "") ?? 1.0
+        // Idle limit of one request in seconds: how long the stream may stay silent. A model can pause for minutes
+        // while it works on a very long answer.
+        let idleTimeout = Double(env["VIBEOS_REQUEST_TIMEOUT"] ?? "") ?? AnthropicClient.defaultRequestTimeout
         Task {
             var attempt = 0
             var carried = ""          // text of the earlier parts of an answer that was cut at the token limit
@@ -45,7 +49,7 @@ final class AnthropicClient {
                 do {
                     var req = URLRequest(url: URL(string: base + "/v1/messages")!)
                     req.httpMethod = "POST"
-                    req.timeoutInterval = 180
+                    req.timeoutInterval = idleTimeout
                     req.setValue("application/json", forHTTPHeaderField: "content-type")
                     req.setValue(apiKey, forHTTPHeaderField: "x-api-key")
                     req.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")

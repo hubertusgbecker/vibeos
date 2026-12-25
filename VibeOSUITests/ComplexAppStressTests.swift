@@ -62,16 +62,21 @@ final class ComplexAppStressTests: XCTestCase {
         }
 
         var line: String?
+        var lastProgress: String?
         let deadline = Date().addingTimeInterval(timeout)
         let started = Date()
         while Date() < deadline {
-            if let text = try? String(contentsOf: resultFile, encoding: .utf8),
-               let first = text.split(separator: "\n").first { line = String(first); break }
+            // The app also writes progress lines; the result is the first line that is not one.
+            if let text = try? String(contentsOf: resultFile, encoding: .utf8) {
+                let lines = text.split(separator: "\n").map(String.init)
+                if let first = lines.first(where: { !$0.contains("\"status\":\"progress\"") }) { line = first; break }
+                lastProgress = lines.last
+            }
             if app.state != .runningForeground && app.state != .runningBackground { break }
             Thread.sleep(forTimeInterval: 2)
         }
         let seconds = Int(Date().timeIntervalSince(started))
-        let json = line ?? "{\"app\":\"\(name)\",\"status\":\"\(app.state == .notRunning ? "crashed" : "timeout")\",\"waitSecs\":\(seconds)}"
+        let json = line ?? "{\"app\":\"\(name)\",\"status\":\"\(app.state == .notRunning ? "crashed" : "timeout")\",\"waitSecs\":\(seconds),\"last\":\(lastProgress ?? "null")}"
 
         let result = XCTAttachment(data: Data(json.utf8), uniformTypeIdentifier: "public.json")
         result.name = "\(key)result"

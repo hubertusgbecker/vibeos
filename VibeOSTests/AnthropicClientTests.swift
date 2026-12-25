@@ -200,6 +200,15 @@ final class AnthropicClientTests: XCTestCase {
         let n = try await requests().count; XCTAssertEqual(n, 3)
     }
 
+    func testRequestTimeoutIsConfigurable() async throws {
+        setenv("VIBEOS_REQUEST_TIMEOUT", "1", 1)
+        defer { unsetenv("VIBEOS_REQUEST_TIMEOUT") }
+        try await post("/__default", #"{"delayMs":2500,"text":"late"}"#)
+        let r = await run()
+        XCTAssertNotNil(r.error, "a stream that stays silent for longer than the limit fails")
+        let n = try await requests().count; XCTAssertEqual(n, 3)
+    }
+
     func testMalformedSseLinesIgnored() async throws {
         try await script(#"[{"text":"a","rawLines":["data: {not json","garbage","data: {\"type\":\"ping\"}"]}]"#)
         let r = await run()

@@ -552,6 +552,13 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     console.error = function () { add("console.error: " + Array.prototype.join.call(arguments, " ")); try { ce.apply(console, arguments); } catch (x) {} };
     var gc = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function (t) { ctxs[t] = (ctxs[t] || 0) + 1; return gc.apply(this, arguments); };
+    // Count calls of browser features that the sandbox may block, to see which ones apps really use.
+    var apis = {};
+    function hit(k) { apis[k] = (apis[k] || 0) + 1; }
+    ["alert", "confirm", "prompt"].forEach(function (k) { var o = window[k]; window[k] = function () { hit(k); return o.apply(window, arguments); }; });
+    ["requestPointerLock", "requestFullscreen", "webkitRequestFullscreen"].forEach(function (k) {
+      var o = Element.prototype[k]; if (o) Element.prototype[k] = function () { hit(k); return o.apply(this, arguments); };
+    });
     function measure() {
       var q = function (s) { return document.querySelectorAll(s).length; };
       return { elements: q("*"), ids: q("[id]"), buttons: q("button,[role=button]"), inputs: q("input,textarea,select"),
@@ -571,7 +578,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
             i++; setTimeout(next, 40); return;
           }
           setTimeout(function () {
-            var s = measure(); s.clicked = targets.length; s.mutations = mut; s.errors = errs; s.csp = csp; s.contexts = ctxs; s.readyState = document.readyState;
+            var s = measure(); s.clicked = targets.length; s.mutations = mut; s.errors = errs; s.csp = csp; s.contexts = ctxs; s.apis = apis; s.readyState = document.readyState;
             parent.postMessage({ vibe: "stress", stats: s }, "*");
           }, 1500);
         })();
@@ -1001,6 +1008,14 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
   post({ control: "loadprefs" });
   post({ control: "loadfs", user: "user" });
   if (window.VIBE_AUTOOPEN) openApp(window.VIBE_AUTOOPEN);
+  // Stress hook: every 30 seconds one progress line per window, so a run that never finishes can be explained.
+  if (window.VIBE_STRESS) setInterval(function () {
+    Object.keys(state.wins).forEach(function (k) {
+      var w = state.wins[k];
+      post({ control: "stress", json: JSON.stringify({ app: w.app, status: "progress", phase: w.mode, busy: !!w.busy, bufChars: (w.buf || "").length,
+        repairs: w.repairs || 0, repairPending: !!w.repairPending, planChars: w.planChars || 0, secs: Math.round((Date.now() - (w.t0 || Date.now())) / 1000) }) });
+    });
+  }, 30000);
   window.__vibeReady = true;
 })();
 </script></body></html>

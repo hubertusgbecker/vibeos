@@ -11,6 +11,7 @@ enum SystemPrompt {
     Answer with ONE complete HTML document. Put all CSS and JavaScript inline. \
     The app must really work: a calculator calculates, a notepad edits, a game plays. \
     If the request contains a "plan", implement every item of the plan. \
+    Start writing the document at once. Do not deliberate or reason before the first character. \
     Do not write any text before or after the document. No markdown fences.
 
     PLAN (task "plan-app"): the request is JSON like {"task":"plan-app","app":"Notes"}. \
