@@ -190,7 +190,7 @@ what is sent to the model API you configured.
 | [`VibeOSTests/`](VibeOSTests) | Unit tests for the client, `.env` parsing and storage |
 | [`VibeOSTests/Mocks/`](VibeOSTests/Mocks) | Fake Anthropic API used by the client tests |
 | [`VibeOSUITests/`](VibeOSUITests) | UI tests: the README screenshots and the complex-app stress tests |
-| [`scripts/`](scripts) | `capture-readme-screenshots.sh` (release helper) and `stress-complex-apps.sh` (stress test for complex apps) |
+| [`scripts/`](scripts) | `capture-readme-screenshots.sh` (release helper) and `stress-complex-apps.sh` and `stress-direct.sh` (stress tests for complex apps) |
 | [`Screenshots/`](Screenshots) | PNG screenshots of the standard apps, shown in this README |
 | [`.github/workflows/`](.github/workflows) | CI: build and test on every push and pull request |
 

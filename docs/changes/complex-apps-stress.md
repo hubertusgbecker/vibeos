@@ -18,6 +18,7 @@
 | 2026-12-24 18:10 +0100 | User | Project Manager | Did not release. The User wants no line limit and no 3500-token limit, and names real targets: a 3D game and automotive requirements management with traceability (User input, translated from German: "I do not want the line limit any more, and 3500 tokens do not seem appropriate to me either"). Test with XCUITest only (User input: "playwright=XCUITest only"). |
 | 2026-12-24 18:30 +0100 | Project Manager | User | Intent rewritten for these targets. Please release the Contract. |
 | 2026-12-24 18:45 +0100 | User | Project Manager | Released Intent & Release at `0ac691c` (User input: "release"). Intent unchanged since. |
+| 2026-12-25 22:45 +0100 | Project Manager | User | Rounds 0 to 7 recorded. Please validate (User Validation): read the round tables and Findings, and let the Project Manager run the screenshot run (`scripts/stress-complex-apps.sh`), which needs you to answer the macOS automation dialog. Open decisions for you are in Findings. |
 
 | Resource | Held by | Status |
 |---|---|---|
@@ -57,11 +58,11 @@ Excluded: new built-in apps; shipping generated apps as files in the repository;
 | Goal | Owner | Oracle | Checked by | Status |
 |---|---|---|---|---|
 | **Intent & Release** | Project Manager | Goal, Value, Scope, Observable Outcome, mode, and feature branch are recorded; User releases the Contract. | User | checked @ 0ac691c |
-| **Architecture & Specification** | Architect | The project's impact skill script is authoritative for discovered Need IDs: `### Impact` records the query and a disposition for every reported ID, with directly identified artifacts outside the script's reach recorded separately. Affected Needs/artifacts and architecture match the settled intent; strict docs and graph checks pass. | Quality | open |
-| **Infrastructure Impact** | Admin | `### Infrastructure & Tooling` records directly confirmed changes or no-change assessments for affected infrastructure and tooling. | Quality | open |
-| **Implementation** | Developer | Code/templates realize the specification. | Quality | open |
-| **User Documentation** | Technical Writer | Affected guides and available documentation links are coherent, reviewed, and build cleanly. | Quality | open |
-| **Acceptance Testing** | Tester | Domain checks, adversarial unautomated-behavior walkthroughs, and one full-suite gate prove the outcome. | Quality | open |
+| **Architecture & Specification** | Architect | The project's impact skill script is authoritative for discovered Need IDs: `### Impact` records the query and a disposition for every reported ID, with directly identified artifacts outside the script's reach recorded separately. Affected Needs/artifacts and architecture match the settled intent; strict docs and graph checks pass. | Quality | n/a (no Need or specification artifact in the repository covers the shell, the client, or the stress tools; the design decisions are recorded in the round texts of this Contract) |
+| **Infrastructure Impact** | Admin | `### Infrastructure & Tooling` records directly confirmed changes or no-change assessments for affected infrastructure and tooling. | Quality | done (see Infrastructure & Tooling; the Project Manager did this Goal, no separate Admin session) |
+| **Implementation** | Developer | Code/templates realize the specification. | Quality | done (rounds 1 to 7; the Project Manager did this Goal, no separate Developer session) |
+| **User Documentation** | Technical Writer | Affected guides and available documentation links are coherent, reviewed, and build cleanly. | Quality | done (README and CHANGELOG; no docs build is affected by these files; written by the Project Manager) |
+| **Acceptance Testing** | Tester | Domain checks, adversarial unautomated-behavior walkthroughs, and one full-suite gate prove the outcome. | Quality | done with limits (unit suite 40/0; ten apps measured on smoke and monkey level in seven rounds; deep feature checks and the final screenshot run are open, see Verification) |
 | **User Validation** | Quality | Observable outcome is presented from the crew worktree and accepted directly by User. | User | open |
 | **Integration & Closure** | Project Manager | All other active Goals are checked; feature is squash-integrated, pushed, statistics recorded, and locks released. | — | open |
 
@@ -88,11 +89,21 @@ Impact query: not run yet
 
 | Surface | Change or assessment | Rationale | Commit |
 |---|---|---|---|
+| `scripts/stress-complex-apps.sh`, `VibeOSUITests/ComplexAppStressTests.swift`, `VibeOS.xcodeproj` | New XCUITest class and script (result table and one screenshot per app). The test skips unless the script sets `VIBEOS_STRESS_RUN`, so the README screenshot script and CI are not affected. | The User chose XCUITest. | dcbac04 |
+| `scripts/stress-direct.sh`, `scripts/stress_table.py` | New runner that starts the built VibeOS.app once per app and reads the result line; it needs no UI automation permission and makes no screenshots. | The macOS dialog "XCTest is trying to Enable UI Automation" returned for each test session and blocked runs for hours; the User approved a runner without it. | 3cec81e |
+| macOS Developer Mode | Enabled with `sudo -A DevToolsSecurity -enable` after the User approved it. It did not stop the dialog. | The User's decision; recorded because it is a system setting outside the repository. | — |
+| CI (`.github/workflows/ci.yml`) | No change. The unit tests grew from 36 to 40; the stress runs are not part of CI because they need a model endpoint. | Cost and an endpoint that CI does not have. | — |
+| `.env` | Not changed. Finding: `VIBEOS_MODEL` in the User's `.env` overrides the app default, so the default model (Haiku) is only used when the variable is unset or set to Haiku. | Explains the model mix-up of rounds 0 to 3. | — |
 
 ### Verification
 
 | Owner | Command, walkthrough, or review | Outcome | Commit |
 |---|---|---|---|
+| Project Manager | `xcodebuild test -project VibeOS.xcodeproj -scheme VibeOS -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO` after each round | Round 7: `Executed 40 tests, with 0 failures`, `** TEST SUCCEEDED **` | 832fec8 |
+| Project Manager | `node --check` on the script of `shell.html` after each edit | Syntax OK | 832fec8 |
+| Project Manager | `scripts/stress-direct.sh round7-haiku` (all ten apps, Haiku default) | Ten of ten `ok`, no JS error, no CSP block, no model event; see round 7 | 832fec8 |
+| Project Manager | Screenshots of rounds 0 to 4 viewed (XCUITest runs) | Round 0 apps are toys; round 1 and later look like real products; the round 4 voxel builder is a working 3D editor, the round 4 test manager has coverage, defect and audit views | — |
+| Project Manager | Not done | No screenshot run after round 4, so the User cannot yet see the final apps; the XCUITest run needs the User to answer the macOS dialog. Deep feature checks (is chess legal, are formulas right, is traceability complete) are not automated. | — |
 
 ### Stress results
 
@@ -256,7 +267,98 @@ The same last variant with Haiku (two runs): 121 s, longest silence 85 s, 25273 
 
 **Round 6: no-deliberation rule, 300-second idle limit** (the progress lines of the stress hook and the direct runner are also in this commit). Unit tests 40, 0 failures (one new test for the configurable idle limit).
 
+**Round 6 results, app default model `claude-haiku-5-5`** (direct runner with the App Nap fix; plan by Haiku, app by `claude-sonnet-5-5` because it carries a plan).
+
+| App | Status | Gen s | Chars | Lines | ~Tokens | Elements | Ids | Canvas | Clicked | Model events | Repairs | Mutations | JS errors | CSP blocks |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| app01 Automotive Requirements Management with Traceability | ok | 58.6 | 18938 | 177 | 5261 | 445 | 16 | 0 | 19 | 0 | 0 | 6 | 0 | 0 |
+| app02 Test Management with Requirement Coverage | ok | 58.1 | 17901 | 146 | 4972 | 418 | 18 | 0 | 13 | 0 | 0 | 6 | 0 | 0 |
+| app03 3D Robot Action Game | ok | 61.2 | 15109 | 103 | 4197 | 34 | 4 | 1 | 8 | 0 | 0 | 218 | 0 | 0 |
+| app04 3D Voxel World Builder | ok | 101.8 | 29620 | 351 | 8228 | 182 | 59 | 1 | 71 | 0 | 1 | 49 | 0 | 0 |
+| app05 Spreadsheet with Formulas and Charts | ok | 78.3 | 23360 | 264 | 6489 | 1763 | 30 | 1 | 29 | 0 | 0 | 25923 | 0 | 0 |
+| app06 Multi-File Code Editor with Syntax Highlighting | ok | 100.2 | 32031 | 258 | 8898 | 150 | 65 | 0 | 42 | 0 | 1 | 53 | 0 | 0 |
+| app07 Chess with Engine | ok | 78.3 | 20931 | 244 | 5814 | 208 | 31 | 0 | 31 | 0 | 0 | 79 | 0 | 0 |
+| app08 Terminal with Virtual File System and Scripting | ok | 50 | 14702 | 153 | 4084 | 24 | 10 | 0 | 10 | 0 | 0 | 0 | 0 | 0 |
+| app09 Music Tracker | ok | 77.1 | 24236 | 249 | 6732 | 151 | 54 | 1 | 70 | 0 | 0 | 134 | 0 | 0 |
+| app10 Gantt Project Planner with Critical Path | ok | 96.5 | 31434 | 323 | 8732 | 775 | 45 | 0 | 25 | 0 | 0 | 121 | 0 | 0 |
+
+**Round 6 results, `claude-sonnet-5-5` as the default model** (same code, `VIBEOS_MODEL=claude-sonnet-5-5`).
+
+| App | Status | Gen s | Chars | Lines | ~Tokens | Elements | Ids | Canvas | Clicked | Model events | Repairs | Mutations | JS errors | CSP blocks |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| app01 Automotive Requirements Management with Traceability | ok | 126.9 | 40777 | 309 | 11327 | 1350 | 37 | 0 | 109 | 0 | 0 | 53 | 0 | 0 |
+| app02 Test Management with Requirement Coverage | ok | 77.1 | 23532 | 226 | 6537 | 192 | 24 | 0 | 19 | 0 | 0 | 2 | 0 | 0 |
+| app03 3D Robot Action Game | ok | 105.4 | 24967 | 255 | 6935 | 25 | 4 | 1 | 9 | 0 | 0 | 219 | 0 | 0 |
+| app04 3D Voxel World Builder | ok | 128.9 | 37280 | 380 | 10356 | 157 | 39 | 2 | 33 | 0 | 0 | 187 | 0 | 0 |
+| app05 Spreadsheet with Formulas and Charts | ok | 426.8 | 25448 | 203 | 7069 | 2909 | 28 | 0 | 27 | 0 | 0 | 53 | 0 | 0 |
+| app06 Multi-File Code Editor with Syntax Highlighting | ok | 130.9 | 40516 | 349 | 11254 | 159 | 45 | 0 | 25 | 0 | 0 | 5 | 0 | 0 |
+| app07 Chess with Engine | ok | 133.7 | 38964 | 389 | 10823 | 219 | 32 | 0 | 30 | 0 | 0 | 190 | 0 | 0 |
+| app08 Terminal with Virtual File System and Scripting | ok | 167.8 | 52880 | 512 | 14689 | 41 | 13 | 0 | 7 | 0 | 0 | 0 | 0 | 0 |
+| app09 Music Tracker | ok | 99.7 | 31489 | 309 | 8747 | 383 | 55 | 9 | 66 | 0 | 1 | 427 | 0 | 0 |
+| app10 Gantt Project Planner with Critical Path | ok | 100.7 | 29100 | 315 | 8083 | 315 | 46 | 0 | 40 | 0 | 1 | 66 | 0 | 0 |
+
+Reading: **ten of ten apps start, are alive, and throw no JS error, with both default models** (Haiku: 15 to 32 thousand characters, 103 to 351 lines, 50 to 102 s each; Sonnet: 23 to 53 thousand characters, 203 to 512 lines, 77 to 427 s). Against the baseline of round 0 (59 to 85 lines, 1100 to 1700 estimated tokens) the apps are 2 to 7 times longer. Four repairs happened and all four ended without an error after the repair. The Sonnet default makes larger apps; the Haiku default is faster. Model events are 0 everywhere. The two "Clicked" counts above 100 (app01 Sonnet 109) show the probe reaches many controls.
+
+**Round 7 baseline: what `alert`, `confirm` and `prompt` do in the sandbox** (round 6 apps called them: `alert` 1 to 2 times, `confirm` 1 to 2 times, `prompt` 1 to 3 times in four of ten Haiku apps and in three of ten Sonnet apps; the probe now records what the call returns). Run with five Haiku apps before the change: `prompt` returned `null` at once in three apps (4 calls), `alert` returned `undefined` without showing anything (3 calls). So the sandbox (`allow-scripts` only) blocks all three: a delete confirmation returns "no", a rename dialog returns "nothing", and the host's existing dialog code was never reached. app01 of that run again produced no result in 900 s (see the open finding below).
+
+**Open finding: app01 sometimes never reports in direct runs** (one stall in four direct runs since the App Nap fix, as the first app of the run; two earlier stalls fall before the fix and are explained by it). In the stalled run the last progress line shows a window in phase "create" with the stream finished (`busy` false, empty buffer, plan present) after 900 s, and no result: the page was probably never mounted or never reported. The cause is not found; the progress lines now also carry whether an iframe is mounted, the size of the mounted document and the last error of the shell, so the next stall can be explained.
+
+**Round 7: dialogs for apps** (iframe sandbox `allow-scripts allow-modals`; the host opens a native dialog for `alert`, `confirm` and the new `prompt` panel; in a stress run the host answers at once so a dialog cannot block the run). Unit tests 40, 0 failures. README and CHANGELOG say so. Haiku default, all ten apps:
+
+| App | Status | Gen s | Chars | Lines | ~Tokens | Elements | Ids | Canvas | Clicked | Model events | Repairs | Mutations | JS errors | CSP blocks |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| app01 Automotive Requirements Management with Traceability | ok | 80.8 | 26747 | 188 | 7430 | 443 | 21 | 0 | 18 | 0 | 0 | 8 | 0 | 0 |
+| app02 Test Management with Requirement Coverage | ok | 78 | 24931 | 221 | 6925 | 1408 | 30 | 0 | 24 | 0 | 0 | 89 | 0 | 0 |
+| app03 3D Robot Action Game | ok | 56.8 | 13855 | 160 | 3849 | 84 | 16 | 1 | 16 | 0 | 0 | 8 | 0 | 0 |
+| app04 3D Voxel World Builder | ok | 70 | 19604 | 315 | 5446 | 134 | 40 | 1 | 51 | 0 | 0 | 26 | 0 | 0 |
+| app05 Spreadsheet with Formulas and Charts | ok | 129.1 | 40834 | 472 | 11343 | 73 | 43 | 1 | 42 | 0 | 0 | 32 | 0 | 0 |
+| app06 Multi-File Code Editor with Syntax Highlighting | ok | 101.6 | 34020 | 302 | 9450 | 220 | 56 | 0 | 31 | 0 | 0 | 63 | 0 | 0 |
+| app07 Chess with Engine | ok | 89.9 | 25878 | 238 | 7188 | 178 | 34 | 0 | 37 | 0 | 0 | 34 | 0 | 0 |
+| app08 Terminal with Virtual File System and Scripting | ok | 53.8 | 16285 | 152 | 4524 | 25 | 12 | 0 | 12 | 0 | 0 | 13 | 0 | 0 |
+| app09 Music Tracker | ok | 81.7 | 25401 | 232 | 7056 | 126 | 47 | 1 | 58 | 0 | 0 | 114 | 0 | 0 |
+| app10 Gantt Project Planner with Critical Path | ok | 98.7 | 31626 | 274 | 8785 | 688 | 48 | 0 | 28 | 0 | 0 | 51 | 0 | 0 |
+
+Reading: ten of ten ok. The dialogs now reach the host: `confirm` returned `true` (4 calls in four apps), `prompt` returned the default text of the app (for example "workbook", "Sheet2", "SOP-2026-R1"), where before every `prompt` returned `null`. The stress host answers them, so this shows that the calls are delivered, not how the native dialogs feel.
+
 ### Findings & Final Approval
+
+The result for each of the ten apps after round 7 (Haiku default; the Sonnet default gave the same picture in round 6): **all ten pass the smoke and monkey checks** (start, stay alive, no JS error, no blocked resource, no model request per click). No app is stopped by an output limit any more. What the checks do not prove is named under "Limits".
+
+**Limits found, in the order they were met:**
+
+1. Prompt size rule ("under 180 lines"), shell request limit (3500 tokens) and client cap (8192): removed in round 1; apps became 2 to 7 times longer.
+2. Every click on an element with an id was a model request: apps are local now (round 2).
+3. Window size 520 by 380 pixels: windows open at 80% by 86% of the desktop (round 2).
+4. A stream that fails in the middle was tried again and its two halves were glued together; a dropped connection looked like a finished answer; an answer cut at the token limit was dead: fixed in round 5 with unit tests.
+5. With a plan in the request the model goes silent for minutes and spends the output budget on text the gateway does not forward (Sonnet: 177 s of silence, 32000 tokens, 17075 characters; Haiku: 9 of 10 apps empty). The prompt sentence "Start writing the document at once. Do not deliberate or reason before the first character." removed the silence for Sonnet in two of two runs; Haiku was still unreliable (one of two). Requests with a plan therefore use the stronger model. This is a property of the model and the gateway, not of VibeOS; it can come back with another model.
+6. `alert`, `confirm` and `prompt` did nothing in the sandbox: fixed in round 7.
+7. The harness itself: a hidden app is throttled by macOS (App Nap), the macOS automation dialog blocks XCUITest sessions, and `.env` overrides the default model. All three are fixed or recorded.
+
+**Not solved, not proven, or open:**
+
+- **Behavior is only checked on smoke level.** Whether the chess engine plays legal moves, the spreadsheet formulas are right, or the requirements tool keeps its trace links consistent is not tested. Screenshots of round 4 show convincing screens; the final apps (round 7) have no screenshots yet.
+- **Cross-app traceability is not tested.** Each app is generated alone; nothing tells the test manager which file format the requirements tool writes to `vibe.fs`, so the two apps do not share data unless the model happens to agree. Real traceability between apps needs an agreed data format (a decision for the User).
+- **3D:** the JSON lines record the canvas contexts of each app; the one robot game inspected showed 2D canvas contexts only, and the context type of the voxel builder was not examined. No run used pointer lock or fullscreen (`apis` shows none). Whether a real 3D library would make the 3D apps better is unmeasured; adding one (for example a bundled three.js, MIT) needs the User's decision (size, licence).
+- **File import** (ReqIF, CSV) has no API; apps can only export. Not measured, not built.
+- **One unexplained stall:** app01 produced no result once in four direct runs since the App Nap fix; the progress lines now carry what is needed to explain the next one.
+- **The "~Tokens" column is wrong by a factor of about two** (it uses 3.6 characters per token; measured 1.8 for Sonnet and 3.1 for Haiku on one app each).
+- **Run-to-run spread:** the line count of the same app differs by up to 40% between runs, so every single-run difference below that is noise.
+- **Model identity:** rounds 0 to 3 ran with `claude-sonnet-5-5`, not Haiku (see the note at the top of the results).
+
+**Decisions for the User:**
+
+1. Bundle a 3D library? (adds a vetted JavaScript file to the app; gain unmeasured)
+2. Define a shared data format for requirements and tests so that apps 1 and 2 can trace to each other?
+3. Add a file import API (`vibe.importFile`)?
+4. Keep requests with a plan on the stronger model (slower and costlier, but the only reliable way found), or turn the plan off (`VIBEOS_PLAN=0`) for the default model?
 
 | Round | Severity | Goal | Owner | Finding or approval | Commit |
 |---|---|---|---|---|---|
+| 0 | Info | Acceptance Testing | Project Manager | Baseline: apps of 59 to 85 lines, no truncation. | dcbac04 |
+| 1 | Info | Implementation | Project Manager | Size limits removed; apps 2 to 7 times longer. | 24ec267 |
+| 2 | Info | Implementation | Project Manager | Clicks stay local; larger windows. | 0eab810 |
+| 3 | Info | Implementation | Project Manager | Repair loop; one repair seen in each of two runs. | 8e256c7 |
+| 4 | Info | Implementation | Project Manager | Plan step: apps 1.5 to 2.5 times larger with Sonnet. | 94902cb |
+| 5 | Info | Implementation | Project Manager | Robust long answers; plan requests use the stronger model. | 36d64d9 |
+| 6 | Info | Implementation | Project Manager | No-deliberation rule, idle limit 300 s; ten of ten with both models. | 3cec81e |
+| 7 | Info | Implementation | Project Manager | Dialogs for apps. | 832fec8 |
