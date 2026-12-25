@@ -23,6 +23,8 @@ final class Host: NSObject, WKScriptMessageHandler, WKUIDelegate {
     let store = Persistence()
     var client: AnthropicClient?
     var activity: NSObjectProtocol?   // keeps the app out of App Nap during stress runs
+    // In a stress run a dialog of an app is answered at once (OK, true, the default text), so it cannot block the run.
+    var stressMode: Bool { ["1", "true", "yes"].contains((DotEnv.merged()["VIBEOS_STRESS"] ?? "").lowercased()) }
 
     // Test hook: add one line to the trace file. Does nothing when the variable is not set.
     static func trace(_ line: String) {
@@ -246,15 +248,29 @@ final class Host: NSObject, WKScriptMessageHandler, WKUIDelegate {
 
     func webView(_ w: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
                  initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
+        if stressMode { completionHandler(); return }
         let a = NSAlert(); a.messageText = "VibeOS"; a.informativeText = message; a.addButton(withTitle: "OK")
         a.runModal(); completionHandler()
     }
 
     func webView(_ w: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
                  initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
+        if stressMode { completionHandler(true); return }
         let a = NSAlert(); a.messageText = "VibeOS"; a.informativeText = message
         a.addButton(withTitle: "OK"); a.addButton(withTitle: "Cancel")
         completionHandler(a.runModal() == .alertFirstButtonReturn)
+    }
+
+    func webView(_ w: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?,
+                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (String?) -> Void) {
+        if stressMode { completionHandler(defaultText ?? ""); return }
+        let a = NSAlert(); a.messageText = "VibeOS"; a.informativeText = prompt
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
+        field.stringValue = defaultText ?? ""
+        a.accessoryView = field
+        a.addButton(withTitle: "OK"); a.addButton(withTitle: "Cancel")
+        a.window.initialFirstResponder = field
+        completionHandler(a.runModal() == .alertFirstButtonReturn ? field.stringValue : nil)
     }
 
     func webView(_ w: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin,

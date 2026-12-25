@@ -223,6 +223,39 @@ Reading: **with the plan in the request, Haiku fails in 9 of 10 runs.** Reproduc
 
 **Round 5: robust long answers** (a stream that ends without a stop reason or `message_stop` counts as a failure and is tried again, and the shell drops what the failed try had delivered; an answer cut at the token limit is continued up to three times when the limit is 4000 tokens or more; a request with a plan goes to the stronger model). Unit tests 39, 0 failures (three new tests: continuation, giving up after three continuations, restart after a failure in the middle of the stream; the dropped-connection test first showed that the client took an incomplete stream as a finished answer).
 
+**Round 5 results, app default model `claude-haiku-5-5` (plan by Haiku, apps that carry a plan by `claude-sonnet-5-5`), run with the new direct runner (`scripts/stress-direct.sh`, no UI automation, no screenshots).**
+
+| App | Status | Gen s | Chars | Lines | ~Tokens | Elements | Ids | Canvas | Clicked | Model events | Repairs | Mutations | JS errors | CSP blocks |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| app01 Automotive Requirements Management with Traceability | timeout | - | 0 | - | 0 | - | - | - | - | - | - | - | 0 | 0 |
+| app02 Test Management with Requirement Coverage | ok | 90.7 | 30836 | 287 | 8566 | 229 | 29 | 0 | 14 | 0 | 0 | 4 | 0 | 0 |
+| app03 3D Robot Action Game | ok | 79.2 | 19854 | 188 | 5515 | 39 | 12 | 1 | 9 | 0 | 0 | 8 | 0 | 0 |
+| app04 3D Voxel World Builder | failed | 0 | 0 | 0 | 0 | - | - | - | - | 0 | 0 | - | 0 | 0 |
+| app05 Spreadsheet with Formulas and Charts | ok | 480.1 | 33210 | 369 | 9225 | 10942 | 50 | 1 | 49 | 0 | 1 | 4985 | 0 | 0 |
+| app06 Multi-File Code Editor with Syntax Highlighting | ok | 297.8 | 20168 | 168 | 5602 | 36 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| app07 Chess with Engine | failed | 0 | 0 | 0 | 0 | - | - | - | - | 0 | 0 | - | 0 | 0 |
+| app08 Terminal with Virtual File System and Scripting | timeout | - | 0 | - | 0 | - | - | - | - | - | - | - | 0 | 0 |
+| app09 Music Tracker | ok | 82.3 | 27018 | 254 | 7505 | 352 | 71 | 0 | 80 | 0 | 0 | 331 | 0 | 0 |
+| app10 Gantt Project Planner with Critical Path | ok | 666.1 | 54219 | 492 | 15061 | 699 | 52 | 0 | 42 | 0 | 0 | 248 | 0 | 0 |
+
+Details: app04 and app07 "The request timed out"; app05 used `confirm` once, `prompt` three times and `alert` once (the sandbox ignores these; see Findings); app06 has no element with an id and no clickable element left (36 elements; it may have started in an error state, not examined).
+
+Reading: six of ten apps finished; the failures and timeouts of this run are **not** evidence about VibeOS (see the next finding). app10 is the largest app so far (54219 characters, 492 lines, 666 s) after a continued answer.
+
+**Finding: direct runs stalled because the hidden app was throttled (App Nap), not because of the apps.** The progress lines that the stress hook writes every 30 seconds (added after round 5) stopped after 30 to 60 seconds in a first try of round 6 although the app was still running; the last line of a stalled app showed it in the middle of a stream. With the fix (a stress run comes to the front and holds a `beginActivity(.userInitiated, .latencyCritical)` assertion), app01 and app03, the two apps that had stalled, finished in 72 s and 62.6 s. The round 4 runs (XCUITest, app in front) are not affected. Rounds 5 and the stalled first try of round 6 are therefore only used for the findings above that were also reproduced outside the app (hidden deliberation of the model with a plan in the request, the retry bug, the idle limit).
+
+**Finding: with a plan in the request, the model goes silent for minutes and spends its output budget on text the gateway does not forward.** Measured outside the app with the real prompt and the same app ("Automotive Requirements Management with Traceability"), `claude-sonnet-5-5`:
+
+| Variant | Total s | First text s | Longest silence s | Characters | Output tokens | Stop |
+|---|---|---|---|---|---|---|
+| plan in the request | 220 | 2 | 177 | 17075 | 32000 | `max_tokens` |
+| plan as a comment in the answer, one request | 50 | 1 | 1 | 17650 | 8635 | `end_turn` |
+| plan in the request, plus "Start writing the document at once. Do not deliberate or reason before the first character." (two runs) | 128, 96 | 1, 1 | 1, 1 | 44962, 35064 | 23293, 17755 | `end_turn` |
+
+The same last variant with Haiku (two runs): 121 s, longest silence 85 s, 25273 characters, `max_tokens` (a failure), and 67 s, longest silence 4 s, 37462 characters, `end_turn`. The 180-second idle limit of the client fits the 177-second silence exactly, which explains the "The request timed out" failures. Decision for round 6, from this measurement: the CREATE section of the prompt gets the sentence "Start writing the document at once. Do not deliberate or reason before the first character."; the idle limit of a request becomes 300 seconds and can be set with `VIBEOS_REQUEST_TIMEOUT`; apps that carry a plan stay with the stronger model, because Haiku was still unreliable.
+
+**Round 6: no-deliberation rule, 300-second idle limit** (the progress lines of the stress hook and the direct runner are also in this commit). Unit tests 40, 0 failures (one new test for the configurable idle limit).
+
 ### Findings & Final Approval
 
 | Round | Severity | Goal | Owner | Finding or approval | Commit |

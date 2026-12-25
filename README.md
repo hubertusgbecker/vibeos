@@ -55,9 +55,9 @@ A few design choices are worth knowing:
 - **Small updates, not full re-renders.** For an event, the model usually
   answers with `<vibe-patch select="#R7">…</vibe-patch>` blocks. The shell swaps
   only that part of the page, so the app keeps running and few tokens are used.
-- **Isolated apps.** Each app lives in an iframe with `sandbox="allow-scripts"`.
-  It has no network, no cookies and no `localStorage`. Anything an app wants to
-  keep goes through `vibe.fs`.
+- **Isolated apps.** Each app lives in an iframe with `sandbox="allow-scripts allow-modals"`.
+  It has no network, no cookies and no `localStorage`. `alert`, `confirm` and
+  `prompt` open a native dialog. Anything an app wants to keep goes through `vibe.fs`.
 - **Live preview.** While an app streams in, a second script-free iframe shows
   the page as it grows.
 - **A thin native layer.** The Swift side hosts a `WKWebView`, streams requests
