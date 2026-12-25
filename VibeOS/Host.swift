@@ -22,6 +22,7 @@ final class Host: NSObject, WKScriptMessageHandler, WKUIDelegate {
     let webView: WKWebView
     let store = Persistence()
     var client: AnthropicClient?
+    var activity: NSObjectProtocol?   // keeps the app out of App Nap during stress runs
 
     // Test hook: add one line to the trace file. Does nothing when the variable is not set.
     static func trace(_ line: String) {
@@ -80,6 +81,12 @@ final class Host: NSObject, WKScriptMessageHandler, WKUIDelegate {
             c.model = m
         }
         client = c
+        // A stress run can start the app behind other windows. A hidden window makes macOS throttle the page and the app
+        // (App Nap), and a long answer then never arrives. So a stress run comes to the front and stays awake.
+        if ["1", "true", "yes"].contains((DotEnv.merged()["VIBEOS_STRESS"] ?? "").lowercased()) {
+            activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical], reason: "VibeOS stress run")
+            NSApp.activate(ignoringOtherApps: true)
+        }
         loadShell()
     }
 
