@@ -40,7 +40,7 @@ Excluded: new built-in apps; shipping generated apps as files in the repository;
 
 **Decisions from the User (2026-12-24):**
 - Operation Mode autonomous (User input: "mode=autonomous").
-- The tests use the app default model, Haiku (User input: "model=Haiku (app default)"). The stronger model is used where the shell already uses it (changes to an existing app) and, if a round shows it is needed for creation, only after the Project Manager records the measurement.
+- The tests are meant to use the app default model, Haiku (User input: "model=Haiku (app default)"). Rounds 0 to 3 ran with `claude-sonnet-5-5` by mistake of the Project Manager (the `.env` setting overrides the default); later runs set `VIBEOS_MODEL=claude-haiku-5-5` explicitly. The stronger model is used where the shell already uses it (changes to an existing app, repairs) and, if a round shows it is needed for creation, only after the Project Manager records the measurement.
 - Test with XCUITest only (User input: "playwright=XCUITest only").
 - The line limit and the 3500-token limit go away (User input, translated from German: "I do not want the line limit any more, and 3500 tokens do not seem appropriate to me either").
 - Think in really complex apps; the examples are a 3D game and automotive requirements management with traceability (User input, translated from German: "I want to be able to play, for example, Android in 3D, or complex requirements management software in the automotive area that ensures complex traceability").
@@ -96,7 +96,7 @@ Impact query: not run yet
 
 ### Stress results
 
-Measured with `scripts/stress-complex-apps.sh <round>`, Haiku (`claude-haiku-5-5`) unless the round says otherwise, real WKWebView, fresh data dir per app. "Model events" is the number of clicks that the shell would have sent to the model (the harness counts them and does not send them); the probe clicks every element with an id `R<n>`, at most 80. "JS errors" are uncaught errors, rejections, and `console.error` calls in the app after load and the clicks. All checks are smoke and monkey level: they show that an app loads, is alive, and throws no error, not that every feature is right. Screenshots (git-ignored, in `build/stress/<round>/`) are for the User's judgment.
+Measured with `scripts/stress-complex-apps.sh <round>`, with the model named in the User's `.env`, which is `claude-sonnet-5-5` for rounds 0 to 3. This was found only after round 3: `VIBEOS_MODEL` in `.env` overrides the app default `claude-haiku-5-5`, so the planned Haiku runs were Sonnet runs, and the "Haiku" in the first versions of this Contract was wrong. Runs with `VIBEOS_MODEL=claude-haiku-5-5` follow and are labelled. Real WKWebView, fresh data dir per app. "Model events" is the number of clicks that the shell would have sent to the model (the harness counts them and does not send them); in rounds 0 and 1 the probe clicks every element with an id `R<n>`, at most 80. "JS errors" are uncaught errors, rejections, and `console.error` calls in the app after load and the clicks. All checks are smoke and monkey level: they show that an app loads, is alive, and throws no error, not that every feature is right. Screenshots (git-ignored, in `build/stress/<round>/`) are for the User's judgment.
 
 **Round 0: baseline, current VibeOS** (prompt "Be compact: under 180 lines", shell `max: 3500`, client cap 8192). Commit: harness at `dcbac04`. The "Save a file" panel of app01 stayed open over the window during the screenshot (the probe clicked an export button); the harness answers it with Cancel from round 1 on.
 
@@ -115,7 +115,7 @@ Measured with `scripts/stress-complex-apps.sh <round>`, Haiku (`claude-haiku-5-5
 
 Reading: no app was cut by the 3500-token limit; the binding limit was the prompt. Every app has 59 to 85 lines (1100 to 1700 tokens), a toy size. The requirements app showed four rows and no trace matrix.
 
-**Round 1: remove the three size limits** (prompt line limit replaced by a SCALE rule, shell `max` 32000 for making and changing an app, client default 32000 and cap 64000, `CACHE_V` 13). The API accepted 32000 output tokens for Haiku. Unit tests 36, 0 failures.
+**Round 1: remove the three size limits** (prompt line limit replaced by a SCALE rule, shell `max` 32000 for making and changing an app, client default 32000 and cap 64000, `CACHE_V` 13). The API accepted 32000 output tokens for `claude-sonnet-5-5`. Unit tests 36, 0 failures.
 
 | App | Status | Gen s | Chars | Lines | ~Tokens | Elements | Ids | Canvas | Model events | Mutations | JS errors | CSP blocks |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -130,7 +130,7 @@ Reading: no app was cut by the 3500-token limit; the binding limit was the promp
 | app09 Music Tracker | ok | 17.7 | 6915 | 149 | 1921 | 67 | 19 | 0 | 10 | 303 | 0 | 0 |
 | app10 Gantt Project Planner with Critical Path | ok | 35.8 | 13201 | 210 | 3667 | 250 | 32 | 0 | 17 | 23 | 0 | 0 |
 
-Reading: apps are 2 to 7 times longer (117 to 433 lines, 1900 to 7700 tokens) and look like real products (the requirements app has filters, ASIL, status, a trace matrix tab and a coverage and issues tab; the code editor has six files, find, go to line, run). No truncation, no JS error. Haiku still stops at about 200 lines for most apps although the prompt says there is no limit. Visible limits for the next rounds: the fixed window of 520 by 380 pixels cuts the apps' panels; each click on an element with an id would be a model request carrying the whole app (11 to 69 per app in the probe).
+Reading: apps are 2 to 7 times longer (117 to 433 lines, 1900 to 7700 tokens) and look like real products (the requirements app has filters, ASIL, status, a trace matrix tab and a coverage and issues tab; the code editor has six files, find, go to line, run). No truncation, no JS error. The model (`claude-sonnet-5-5` in this round) still stops at about 200 lines for most apps although the prompt says there is no limit. Visible limits for the next rounds: the fixed window of 520 by 380 pixels cuts the apps' panels; each click on an element with an id would be a model request carrying the whole app (11 to 69 per app in the probe).
 
 **Round 2: events go to the model only from `data-ai` elements; larger windows** (prompt sections ELEMENT IDS and EVENTS rewritten, the bridge sends a click or an edit only from an element with `data-ai`, new windows open at 80% by 86% of the desktop). The probe now clicks buttons, links, tabs and checkboxes as well as elements with an id (up to 120), so "Clicked" is new and "Mutations" and "JS errors" are not comparable with round 1. Unit tests 36, 0 failures. The harness needed the User to answer a macOS dialog ("XCTest is trying to Enable UI Automation") before a run; Developer Mode was enabled with the User's approval, and the dialog still came back after about 30 minutes.
 
@@ -150,6 +150,23 @@ Reading: apps are 2 to 7 times longer (117 to 433 lines, 1900 to 7700 tokens) an
 Details: app08: `error: Script error. (line 0)`. The screenshot of app08 shows a black window without any text: the Terminal app did not start. In round 1 the Terminal app (117 lines) did start; in round 2 it was 256 lines and broken. Two reruns of app08 did not finish (one timeout after 900 s with no answer from the endpoint, one "Timed out while enabling automation mode"), so the cause of "Script error" is not found yet.
 
 Reading: all 172 clicks of the probe stay local: "Model events" went from 2 to 69 per app (round 1) to 0. The spreadsheet grew to 410 lines. The apps keep their size (91 to 410 lines); the larger window shows the panels in full. One of ten apps (Terminal) fails at start. Generation times of app08 and app10 (268 s and 220 s) came from a network interruption on the maintainer's machine, not from the model.
+
+**Round 3: repair loop** (every app reports uncaught errors and rejections to the shell; an error within 20 s after start, from the app's own start or from the probe's clicks, sends the app back to the stronger model once or twice with the error text, and the full document it returns replaces the app; prompt gets a REPAIR section). Unit tests 36, 0 failures. Single run per app; the probe's own click bug in app10 (SVG elements have no `click()`) is fixed after this round and the line counts differ by up to a factor of two between runs of the same app, so size differences smaller than that are noise.
+
+| App | Status | Gen s | Chars | Lines | ~Tokens | Elements | Ids | Canvas | Clicked | Model events | Mutations | JS errors | CSP blocks |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| app01 Automotive Requirements Management with Traceability | ok | 49.5 | 17567 | 250 | 4880 | 151 | 26 | 0 | 26 | 0 | 20 | 0 | 0 |
+| app02 Test Management with Requirement Coverage | ok | 30.2 | 11045 | 135 | 3068 | 68 | 12 | 0 | 12 | 0 | 15 | 0 | 0 |
+| app03 3D Robot Action Game | ok | 26.7 | 7639 | 99 | 2122 | 24 | 10 | 1 | 10 | 0 | 112 | 0 | 0 |
+| app04 3D Voxel World Builder | ok | 28.5 | 9245 | 122 | 2568 | 53 | 14 | 1 | 14 | 0 | 30 | 0 | 0 |
+| app05 Spreadsheet with Formulas and Charts | ok | 70.7 | 24211 | 274 | 6725 | 2891 | 32 | 1 | 29 | 0 | 57666 | 0 | 0 |
+| app06 Multi-File Code Editor with Syntax Highlighting | ok | 31.4 | 11549 | 150 | 3208 | 72 | 27 | 0 | 21 | 0 | 4 | 0 | 0 |
+| app07 Chess with Engine | ok | 88.7 | 18997 | 415 | 5277 | 161 | 18 | 0 | 18 | 0 | 22 | 0 | 0 |
+| app08 Terminal with Virtual File System and Scripting | ok | 38.1 | 12224 | 164 | 3396 | 19 | 5 | 0 | 5 | 0 | 0 | 0 | 0 |
+| app09 Music Tracker | ok | 23.3 | 8584 | 163 | 2384 | 123 | 24 | 0 | 24 | 0 | 87 | 0 | 0 |
+| app10 Gantt Project Planner with Critical Path | ok | 42.4 | 14315 | 204 | 3976 | 204 | 27 | 0 | 18 | 0 | 6 | 1 | 0 |
+
+Repairs (from the JSON lines): one app, app07 Chess, threw an error at start and was repaired once (18997 to 18855 characters, no error after the repair). The other nine needed none. The Terminal app started this time (164 lines, no error), so the repair loop is not shown to rescue a broken start yet; it is shown to work in one case. The one "JS error" of app10 is the probe's own click bug.
 
 ### Findings & Final Approval
 

@@ -12,6 +12,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The three size limits for apps are gone: the prompt no longer says "under 180 lines", the shell asks for up to 32000 output tokens (was 3500), and the client cap is 64000 (was 8192). Apps are now much longer and more complete.
 - A click or an edit goes to the model only when the element has the attribute `data-ai` (and an id). Before, every element with an id sent an event, which cost one model request per click. Script can still call `vibe.event(text)`. Cached apps are made again (`CACHE_V` 13).
 - New windows open at 80% of the desktop width and 86% of its height (minimum 520 by 380 pixels).
+- An app that throws an uncaught error within 20 seconds after it starts goes back to the stronger model once or twice with the error text. The full document that comes back replaces the app.
+- A new app that is not one of the common apps gets a short feature plan from the model first, and the plan goes into the request that makes the app. `VIBEOS_PLAN=0` turns this off.
 
 ## [1.0.0] - 2026-12-24
 

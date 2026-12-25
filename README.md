@@ -152,6 +152,7 @@ the `.env` in the project folder. Never commit your real `.env`; it is git-ignor
 | `VIBEOS_SYSTEM_IN_USER` | Put the rules in the first user message, for gateways that drop the `system` field | off |
 | `VIBEOS_CONCURRENCY` | Parallel generations, from 1 to 4 | `2` |
 | `VIBEOS_PREFETCH` | `0`, `false` or `off` disables background preparation. The desktop icons stay. | on |
+| `VIBEOS_PLAN` | `0`, `false` or `off` disables the short feature plan that a new app (not one of the common apps) gets before it is made. | on |
 | `VIBEOS_PREFETCH_APPS` | Comma separated list that replaces the default apps. Each app gets a desktop icon. An empty value means no app and no icon. | built-in list |
 | `VIBEOS_AUTOOPEN` | App to open right after start | none |
 | `VIBEOS_DATA_DIR` | Where cache, files and preferences are stored. Real environment only; a value in `.env` has no effect. | `~/Library/Application Support/VibeOS` |

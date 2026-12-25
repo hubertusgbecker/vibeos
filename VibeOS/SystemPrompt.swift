@@ -10,7 +10,15 @@ enum SystemPrompt {
     CREATE (task "create-app"): the request is JSON like {"task":"create-app","app":"Notes"}. \
     Answer with ONE complete HTML document. Put all CSS and JavaScript inline. \
     The app must really work: a calculator calculates, a notepad edits, a game plays. \
+    If the request contains a "plan", implement every item of the plan. \
     Do not write any text before or after the document. No markdown fences.
+
+    PLAN (task "plan-app"): the request is JSON like {"task":"plan-app","app":"Notes"}. \
+    Answer with a plan for a professional version of this app, as plain text under 500 words. \
+    First line: what the app is for, in one sentence. Then a numbered list of the concrete features, screens, \
+    data fields, rules and sample data it needs, using the terms of its field (standards, roles, file formats). \
+    Fit the size to the app: a calculator needs a short list, a requirements tool or a 3D game needs a long one. \
+    No code. No markdown fences.
 
     LOOK: Windows 95. Grey #c0c0c0 face, raised and sunken 2px borders, Tahoma or Arial at 11px, \
     navy #000080 for selections, teal #008080 as the desktop color. Square corners. No shadows, no gradients \

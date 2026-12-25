@@ -510,6 +510,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     "send('user typed \"'+String(t.value).slice(0,200)+'\" in element '+t.id);},true);" +
     "var aiq={},ain=0,ne=0;" +
     "function rep(m){if(ne++<5)pm({vibe:'apperror',text:String(m).slice(0,400)});}" +
+    "setTimeout(function(){if(document.readyState!=='complete')rep('the page did not finish loading after 15 seconds (readyState '+document.readyState+')');},15000);" +
     "window.addEventListener('error',function(e){rep((e.message||'error')+' (line '+(e.lineno||'?')+')'+(e.error&&e.error.stack?' '+String(e.error.stack).split('\\n').slice(0,3).join(' | '):''));});" +
     "window.addEventListener('unhandledrejection',function(e){var r=e.reason;rep('unhandled rejection: '+(r&&r.stack?String(r.stack).split('\\n').slice(0,3).join(' | '):r));});" +
     "window.addEventListener('message',function(e){var d=e.data;if(!d)return;" +
@@ -556,20 +557,29 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
       return { elements: q("*"), ids: q("[id]"), buttons: q("button,[role=button]"), inputs: q("input,textarea,select"),
         canvases: q("canvas"), textChars: document.body ? document.body.innerText.length : 0 };
     }
-    window.addEventListener("load", function () {
+    var started = false;
+    function go() {
+      if (started) return;
+      started = true;
       new MutationObserver(function (m) { mut += m.length; }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
       setTimeout(function () {
         var sel = "[id],button,a,summary,[role=button],[role=tab],[role=menuitem],[onclick],input[type=checkbox],input[type=radio]";
         var targets = Array.prototype.slice.call(document.querySelectorAll(sel)).filter(function (n) { return !/^(HTML|BODY)$/.test(n.tagName) && n.offsetParent !== null; }).slice(0, 120), i = 0;
         (function next() {
-          if (i < targets.length) { try { targets[i].click(); } catch (x) { add("click: " + x.message); } i++; setTimeout(next, 40); return; }
+          if (i < targets.length) {
+            try { targets[i].dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })); } catch (x) { add("click: " + x.message); }
+            i++; setTimeout(next, 40); return;
+          }
           setTimeout(function () {
-            var s = measure(); s.clicked = targets.length; s.mutations = mut; s.errors = errs; s.csp = csp; s.contexts = ctxs;
+            var s = measure(); s.clicked = targets.length; s.mutations = mut; s.errors = errs; s.csp = csp; s.contexts = ctxs; s.readyState = document.readyState;
             parent.postMessage({ vibe: "stress", stats: s }, "*");
           }, 1500);
         })();
       }, 3000);
-    });
+    }
+    window.addEventListener("load", go);
+    // If the page never fires "load", measure anyway after 12 seconds and say so.
+    setTimeout(function () { if (!started) { add("the page did not finish loading, readyState " + document.readyState); go(); } }, 12000);
   }
   var STRESS = "<script>(" + stressProbe.toString() + ")();<\/script>";
   function withBridge(doc) {
@@ -679,6 +689,19 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     if (qi >= 0) state.preQueue.splice(qi, 1);
     w.history = [{ role: "user", content: JSON.stringify({ task: "create-app", app: w.app }) }];
     w.buf = ""; w.mode = "create"; w.busy = true; w.t0 = Date.now();
+    // A new app that is not one of the common apps is planned first: a short feature plan makes the app deeper.
+    if (window.VIBE_PLAN !== false && prefetchList().indexOf(w.app) < 0) {
+      w.mode = "plan";
+      post({ id: w.id, messages: [{ role: "user", content: JSON.stringify({ task: "plan-app", app: w.app }) }], max: 4000 });
+      return;
+    }
+    post({ id: w.id, messages: w.history, max: MAX_APP_TOKENS });
+  }
+  function planDone(w, plan) {
+    var spec = String(plan || "").trim().slice(0, 6000), req = { task: "create-app", app: w.app };
+    if (spec) req.plan = spec;
+    w.history = [{ role: "user", content: JSON.stringify(req) }];
+    w.buf = ""; w.mode = "create"; w.busy = true; w.planChars = spec.length;
     post({ id: w.id, messages: w.history, max: MAX_APP_TOKENS });
   }
   function openApp(name) {
@@ -702,7 +725,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     if (!window.VIBE_STRESS) return;
     var o = extra || {};
     o.app = w.app; o.status = status; o.genSecs = w.genSecs || 0; o.genChars = w.genChars || 0; o.genLines = w.genLines || 0; o.events = w.stressEvents || 0;
-    o.repairs = w.repairs || 0; o.finalChars = (w.doc || "").length;
+    o.repairs = w.repairs || 0; o.finalChars = (w.doc || "").length; o.planChars = w.planChars || 0;
     post({ control: "stress", json: JSON.stringify(o) });
   }
 
@@ -884,6 +907,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
       if (a) { delete state.ai[id]; if (a.win.iframe && a.win.iframe.contentWindow) a.win.iframe.contentWindow.postMessage(trunc ? { vibe: "ai-result", reqId: a.reqId, error: "The answer was too long." } : { vibe: "ai-result", reqId: a.reqId, text: a.buf }, "*"); return; }
       if (state.pre[id]) { preDone(state.pre[id], trunc); return; }
       var w = state.wins[id]; if (!w) return;
+      if (w.mode === "plan") { var plan = trunc ? "" : w.buf; w.buf = ""; planDone(w, plan); return; }
       w.busy = false; dropPreview(w);
       var doc = stripDoc(w.buf); w.buf = "";
       if (w.mode === "repair") { repairDone(w, doc, trunc); return; }
@@ -913,6 +937,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
       if (a) { delete state.ai[id]; if (a.win.iframe && a.win.iframe.contentWindow) a.win.iframe.contentWindow.postMessage({ vibe: "ai-result", reqId: a.reqId, error: String(msg || "error").slice(0, 500) }, "*"); return; }
       if (state.pre[id]) { preFail(state.pre[id], msg); return; }
       var w = state.wins[id]; if (!w) return;
+      if (w.mode === "plan") { w.buf = ""; planDone(w, ""); return; }   // no plan: make the app without one
       w.busy = false; w.buf = ""; dropPreview(w);
       if (w.mode === "repair") { repairDone(w, "", true); return; }
       if (w.mode === "update") { if (lastIsUser(w)) w.history.pop(); return; }

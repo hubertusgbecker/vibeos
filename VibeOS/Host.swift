@@ -10,6 +10,8 @@ import AppKit
 //   VIBEOS_AUTOOPEN        app name the shell opens at start (process tests)
 //   VIBEOS_PREFETCH        "0", "false" or "off" turns the background making of common apps off. Default: on.
 //   VIBEOS_PREFETCH_APPS   comma list that replaces the default app list. An empty value means no app.
+//   VIBEOS_PLAN            "0", "false" or "off" turns the planning step off. Default: on. A new app that is not in the prefetch list
+//                          gets a short feature plan from the model first, and the plan goes into the request that makes the app.
 //   VIBEOS_STRESS          "1" turns the stress hook on (complex-app tests): the shell does not send app events to the model,
 //                          and it reports one JSON result line per app to the file in VIBEOS_STRESS_FILE.
 //   VIBEOS_TRACE_FILE      path of a text file. The host adds one line per event:
@@ -55,7 +57,9 @@ final class Host: NSObject, WKScriptMessageHandler, WKUIDelegate {
             listJS = " window.VIBE_PREFETCH_APPS = [" + names.map { Host.js($0) }.joined(separator: ",") + "];"
         }
         let stress = ["1", "true", "yes"].contains((settings["VIBEOS_STRESS"] ?? "").lowercased())
-        let script = WKUserScript(source: "window.VIBE_PREFETCH = \(prefetch); window.VIBE_STRESS = \(stress); window.VIBE_CONC = \(max(1, min(4, conc))); window.VIBE_AUTOOPEN = \(Host.js(auto)); window.VIBE_MODEL_COMPLEX = \(Host.js(complex));" + listJS,
+        let planSetting = (settings["VIBEOS_PLAN"] ?? "1").lowercased()
+        let plan = !(planSetting == "0" || planSetting == "false" || planSetting == "off")
+        let script = WKUserScript(source: "window.VIBE_PREFETCH = \(prefetch); window.VIBE_PLAN = \(plan); window.VIBE_STRESS = \(stress); window.VIBE_CONC = \(max(1, min(4, conc))); window.VIBE_AUTOOPEN = \(Host.js(auto)); window.VIBE_MODEL_COMPLEX = \(Host.js(complex));" + listJS,
                                   injectionTime: .atDocumentStart, forMainFrameOnly: true)
         config.userContentController.addUserScript(script)
         config.mediaTypesRequiringUserActionForPlayback = []
