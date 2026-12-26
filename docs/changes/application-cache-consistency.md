@@ -3,7 +3,7 @@
 **Status:** active<br>
 **Definitions:** `docs/VibeOS Contracts/change.md`. Read it first; this Contract applies.<br>
 **Contract owner:** Project Manager<br>
-**Current responsibility:** Tester@Crew1<br>
+**Current responsibility:** Quality@Crew1<br>
 **Current blocker:** none<br>
 **Created:** 2026-12-26<br>
 **Assigned crew:** Crew1<br>
@@ -14,6 +14,7 @@
 
 | Date-Time | From Actor | To Actor | Note |
 |---|---|---|---|
+| 2026-12-26 23:30 +0100 | Tester@Crew1 | Quality@Crew1 | Acceptance Testing done @ 917f62d: harness `VibeOSTests/ApplicationCacheTests.swift`; viability passes; eight outcomes pass (9 of 9 tests); full suite 49 of 49 at 917f62d; baseline `cd28f81` fails six of eight. Finding round 5 asks Quality to confirm the outcome mapping. Branch does not contain main 1d1453f (not run). |
 | 2026-12-26 | User | Project Manager | Approved the shared cache snapshot design and autonomous execution. |
 | 2026-12-26 | Project Manager | Architect@Crew1 | The User checked Intent & Release at `e41cfe0`; assess impact and hand off the scoped Change through the crew. |
 | 2026-12-26 20:12 +0100 | Architect@Crew1 | Quality@Crew1 | Architecture & Specification done @ 9b6bc80. Please check the Oracle. Open for Project Manager: JavaScript regression harness (Findings round 1). |
@@ -54,7 +55,7 @@
 | Infrastructure Impact | Admin | Existing Swift protocol, test infrastructure, on-disk format, and CI impacts are assessed. | Quality | done @ f1dbc6f |
 | Implementation | Developer | One cache commit and independent snapshots cover the settled scope. | Quality | checked @ 7c7d2fc2a9eb61553004d2db6ccea0c7d9ef6ef3 |
 | User Documentation | Technical Writer | The English changelog and affected documentation reflect cache behavior and persistence limitations. | Quality | done @ 9ffc71f |
-| Acceptance Testing | Tester | The eight requested scenarios and full test suite pass without live credentials. | Quality | open |
+| Acceptance Testing | Tester | The eight requested scenarios and full test suite pass without live credentials. | Quality | done @ 917f62d |
 | User Validation | Quality | Presents verified behavior from Crew1 and requests acceptance. | User | open |
 | Integration & Closure | Project Manager | The PR `fix: ensure consistent application cache commits` records cause, implementation, test results, compatibility, and limits; the checked Change is integrated and locks released. | — | open |
 
@@ -122,6 +123,11 @@ The ontology holds 0 Need instances. The strict build (`-W --keep-going`) exits 
 |---|---|---|---|
 | Developer | Node check (read-only): `shell.html` parses; `commitCache` extracted from the file. A valid commit writes `state.cache` and one `savecache` with the same values; a caller's later edit to its history does not reach the cache; wrong `v`, non-`isDoc` doc, bad role, empty app and app over 60 characters are refused with no write. `save(` no longer appears in `shell.html`. | Pass by code run; the Swift suite is not affected (no Swift file changed) | 7c7d2fc |
 | Developer | Not run: the XCTest harness and the eight Oracle scenarios; they belong to Acceptance Testing (Tester). The running app is not observed. | — | — |
+| Tester | Viability: `xcodebuild test -project VibeOS.xcodeproj -scheme VibeOS -destination 'platform=macOS' -only-testing:VibeOSTests/ApplicationCacheTests/testShellLoadsAndDeliversBridgeMessages`. Production `shell.html` loads unhosted; `loadcache` and `loadprefs` bridge messages arrive. | Passed | 917f62d |
+| Tester | Eight scenarios, `-only-testing:VibeOSTests/ApplicationCacheTests`. The Contract names no numbered list; the eight are the Intent's observable outcomes, in order: (1) generation reuse on reopen; (2) full update reuse; (3) repair reuse; (4) prefetch reuse; (5) restart from disk; (6) joining an in-flight prefetch gives one request; (7) edits in an open window do not change the cached history (a truncated edit, then reopen, next request has 5 messages and no truncated edit); (8) failed and truncated answers keep the last valid snapshot, on screen and on disk. | 9 of 9 tests passed, including viability (`Executed 9 tests, with 0 failures`). | 917f62d |
+| Tester | Baseline comparison: the same nine tests against the parent of `7c7d2fc` (`cd28f81`, pre-change `shell.html`), in a temporary worktree (removed). | Six fail, as the Intent predicts: (1) reopen regenerates (`Notepad shows v1` times out); (2), (7), (8) update never reaches memory (`shows v2` times out); (3) repair (`Calculator shows v2` times out); (5) restart shows the old version. Outcomes (4) and (6) pass on the baseline, so they guard against regression only. | cd28f81 |
+| Tester | Full suite: `xcodebuild test -project VibeOS.xcodeproj -scheme VibeOS -destination 'platform=macOS'` at 917f62d. The branch does not contain `main` 1d1453f (not run). | `TEST SUCCEEDED`; `Executed 49 tests, with 0 failures`. | 917f62d |
+| Tester | Walkthrough by code reading (not run as a shell): the `commitCache` validation (`shell.html`, `commitCache`) is exercised by the scenarios only through valid input. Invalid input cases are not covered by the eight scenarios. | Not tested by the harness; the Developer's Node check (7c7d2fc) covers them. | 917f62d |
 
 ### Findings & Final Approval
 
@@ -132,3 +138,4 @@ The ontology holds 0 Need instances. The strict build (`-W --keep-going`) exits 
 | 2 | Info | Infrastructure Impact | Project Manager | Decision: unhosted XCTest in `VibeOSTests` with `WKWebView`, the production `shell.html` loaded via `#filePath`, failing with an explicit path error if missing; no `TEST_HOST`, no dependency, no UI Automation, existing scheme. Node is the fallback only after an observed WebKit or CI blocker. The Architect's ADR and DDR updates follow this decision (Architecture & Specification, handed back to the Architect). | — |
 | 3 | — | Architecture & Specification | Quality | Round 3 check of 3c24798: the uv command matches the verified run (exit 3). Gap: the Impact paragraph lacks the sentence that ROOT_VIBEOS is a placeholder argument, not a Need ID. ADR (XCTest harness, commitCache signature), DDR validation rules and Infrastructure labels match the decision; Node is named as fallback only. Goal reopened until the sentence is added. | — |
 | 4 | — | Architecture & Specification | Quality | Checked @ f12d7a5: the placeholder sentence is present and the uv command exits 3. Round 3 closed. | — |
+| 5 | Info | Acceptance Testing | Tester | Harness note for Quality: the baseline comparison (`cd28f81`) fails six of eight outcomes, as the Intent predicts. Outcomes (4) prefetch reuse and (6) joining an in-flight prefetch pass on the baseline too, because `preJobFor` and prefetch commits already worked. They guard against regression but do not prove this Change. The eight outcomes are derived from the Intent's Observable outcome (the Contract lists no numbered scenarios); Quality should confirm that mapping. | 917f62d |
