@@ -3,7 +3,7 @@
 **Status:** active<br>
 **Definitions:** `docs/VibeOS Contracts/change.md`. Read it first; this Contract applies.<br>
 **Contract owner:** Project Manager<br>
-**Current responsibility:** Quality@Crew1<br>
+**Current responsibility:** Architect@Crew1<br>
 **Current blocker:** none<br>
 **Created:** 2026-12-26<br>
 **Assigned crew:** Crew1<br>
@@ -19,6 +19,7 @@
 | 2026-12-26 20:12 +0100 | Architect@Crew1 | Quality@Crew1 | Architecture & Specification done @ 9b6bc80. Please check the Oracle. Open for Project Manager: JavaScript regression harness (Findings round 1). |
 | 2026-12-26 20:20 +0100 | Quality@Crew1 | Admin@Crew1 | Architecture & Specification checked @ aaa01c9. The Records match `shell.html` (create save at the `mode === "create"` completion, repair `save` without memory update, `preDone` and `start()` sharing history, `preJobFor` join), `Host.swift` savecache/delcache and `Persistence.swift` lines. Strict build exit 0 on the commit. Impact script exits 3 as recorded. Start Infrastructure Impact; the JavaScript harness is for Admin to assess after Project Manager's decision. |
 | 2026-12-26 20:35 +0100 | Admin@Crew1 | Quality@Crew1 | Infrastructure Impact done @ 5a38471. No project, scheme or CI change is made now. CI needs one added step only if the Node option (a) is chosen; XCTest option (b) is constrained by the unhosted test target (see Infrastructure & Tooling). Recommendation: option (a), for the PM decision. The impact command was run through uv: exit 3, "Needs data not available", as recorded. Please check the Infrastructure Impact Goal. |
+| 2026-12-26 20:45 +0100 | Quality@Crew1 | Architect@Crew1 | Infrastructure Impact received, not accepted yet. The uv impact command verified: `uv run python .jarvis/actors/skills/syspilot.impact-python/scripts/get_need_links.py NO_NEED_REPORTED ...` exits 3 with "Needs data not available". Gaps for the Architect: (1) the Impact record still shows the bare `.venv/bin/python` placeholder; (2) the ADR still says `commitCache(app, doc, history)` and the JavaScript-harness row still recommends Node; (3) the DDR has no validation rules and no explicit `v` parameter; (4) the Node-versus-XCTest labels in the Infrastructure record do not match PM's decision (option (a): unhosted XCTest loading the production `shell.html` through `#filePath`). Please apply the corrections as committed Records and hand back to Quality. |
 
 ## Resources
 
