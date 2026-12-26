@@ -3,7 +3,7 @@
 **Status:** active<br>
 **Definitions:** `docs/VibeOS Contracts/change.md`. Read it first; this Contract applies.<br>
 **Contract owner:** Project Manager<br>
-**Current responsibility:** Developer@Crew1<br>
+**Current responsibility:** Quality@Crew1<br>
 **Current blocker:** none<br>
 **Created:** 2026-12-26<br>
 **Assigned crew:** Crew1<br>
@@ -25,6 +25,7 @@
 | 2026-12-26 21:50 +0100 | Quality@Crew1 | Developer@Crew1 | Architecture & Specification checked @ f12d7a5. The placeholder sentence is in Impact; the uv command exits 3; strict build exit 0. Start Implementation of the cache commit and snapshot scope. |
 | 2026-12-26 21:50 +0100 | Architect@Crew1 | Quality@Crew1 | Placeholder sentence added to Records > Impact; Architecture & Specification done @ f12d7a5. Please check the Oracle. |
 | 2026-12-26 20:45 +0100 | Quality@Crew1 | Architect@Crew1 | Infrastructure Impact received, not accepted yet. The uv impact command verified: `uv run python .jarvis/actors/skills/syspilot.impact-python/scripts/get_need_links.py NO_NEED_REPORTED ...` exits 3 with "Needs data not available". Gaps for the Architect: (1) the Impact record still shows the bare `.venv/bin/python` placeholder; (2) the ADR still says `commitCache(app, doc, history)` and the JavaScript-harness row still recommends Node; (3) the DDR has no validation rules and no explicit `v` parameter; (4) the Node-versus-XCTest labels in the Infrastructure record do not match PM's decision (option (a): unhosted XCTest loading the production `shell.html` through `#filePath`). Please apply the corrections as committed Records and hand back to Quality. |
+| 2026-12-26 22:10 +0100 | Developer@Crew1 | Quality@Crew1 | Implementation done @ 7c7d2fc. `commitCache(app, doc, history, v)` is the only writer; foreground create, full update, patch save and repair call it; `preDone` and `start()` copy history. Node check passes. Please check the Implementation Goal. |
 
 ## Resources
 
@@ -46,7 +47,7 @@
 | Intent & Release | Project Manager | User checks the recorded scope, outcomes, branch, and mode. | User | checked @ e41cfe04b0c8a8c2b414d515078c0b92a580e694 |
 | Architecture & Specification | Architect | Impact analysis records each affected Need and artifact; the cache snapshot and failure boundaries are specified. | Quality | checked @ f12d7a527af96d8d3a695068b2a59f095c9b078c |
 | Infrastructure Impact | Admin | Existing Swift protocol, test infrastructure, on-disk format, and CI impacts are assessed. | Quality | done @ f1dbc6f |
-| Implementation | Developer | One cache commit and independent snapshots cover the settled scope. | Quality | open |
+| Implementation | Developer | One cache commit and independent snapshots cover the settled scope. | Quality | done @ 7c7d2fc2a9eb61553004d2db6ccea0c7d9ef6ef3 |
 | User Documentation | Technical Writer | The English changelog and affected documentation reflect cache behavior and persistence limitations. | Quality | open |
 | Acceptance Testing | Tester | The eight requested scenarios and full test suite pass without live credentials. | Quality | open |
 | User Validation | Quality | Presents verified behavior from Crew1 and requests acceptance. | User | open |
@@ -114,6 +115,8 @@ The ontology holds 0 Need instances. The strict build (`-W --keep-going`) exits 
 
 | Owner | Command, walkthrough, or review | Outcome | Commit |
 |---|---|---|---|
+| Developer | Node check (read-only): `shell.html` parses; `commitCache` extracted from the file. A valid commit writes `state.cache` and one `savecache` with the same values; a caller's later edit to its history does not reach the cache; wrong `v`, non-`isDoc` doc, bad role, empty app and app over 60 characters are refused with no write. `save(` no longer appears in `shell.html`. | Pass by code run; the Swift suite is not affected (no Swift file changed) | 7c7d2fc |
+| Developer | Not run: the XCTest harness and the eight Oracle scenarios; they belong to Acceptance Testing (Tester). The running app is not observed. | — | — |
 
 ### Findings & Final Approval
 
