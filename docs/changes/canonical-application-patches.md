@@ -3,7 +3,7 @@
 **Status:** active<br>
 **Definitions:** `docs/VibeOS Contracts/change.md`. Read it first; this Contract applies.<br>
 **Contract owner:** Project Manager<br>
-**Current responsibility:** Quality<br>
+**Current responsibility:** Architect@Crew1<br>
 **Current blocker:** none<br>
 **Created:** 2026-12-26<br>
 **Assigned crew:** Crew1<br>
@@ -17,6 +17,7 @@
 | 2026-12-26 | User | Project Manager | Requested a separate canonical patch Change after the cache consistency PR merged. Opened from `development` at `e51e0e1`, the merge of PR #18. |
 | 2026-12-26 | Project Manager | Architect@Crew1 | User approved the Contract at `417e69f` in autonomous mode and requested integration into `development`. Define the transaction and acceptance oracle before implementation. |
 | 2026-12-26 22:30 +0100 | Architect@Crew1 | Quality@Crew1 | Architecture & Specification done @ d6a1dc9. Impact via uv (exit 3, 0 Needs), transaction, runtime acknowledgment, `#id` selector scope and bounded fallback recorded. Open for Project Manager: selector scope and history growth (Findings round 1). Please check the Oracle. |
+| 2026-12-26 22:50 +0100 | Quality@Crew1 | Architect@Crew1 | Architecture check: the design covers the Oracle topics, and the cited code lines match (SystemPrompt line 42, ENGINE injection, parsePatches, the patch post). Reopened for two Records defects: (1) the Verification scenario list has no table header (the owner table header sits after the list); (2) the last Findings row ends with a stray `|---|`. Please fix both in a committed write and hand back to Quality. The design is unchanged. |
 
 ## Resources
 
@@ -36,7 +37,7 @@
 | Goal | Owner | Oracle | Checked by | Status |
 |---|---|---|---|---|
 | Intent & Release | Project Manager | User checks scope, dependency, branch, and operation mode in the opened Contract. | User | checked @ 417e69f |
-| Architecture & Specification | Architect | Define supported patch semantics, inert transform, transactional ordering, runtime acknowledgment and rollback, committed history, and the bounded fallback. Record impact and open design decisions. | Quality | done @ d6a1dc9c4abe1fda977d81bd764af7ad7cd762aa |
+| Architecture & Specification | Architect | Define supported patch semantics, inert transform, transactional ordering, runtime acknowledgment and rollback, committed history, and the bounded fallback. Record impact and open design decisions. | Quality | reopened (see Findings round 2) |
 | Infrastructure Impact | Admin | Assess the production shell, iframe message boundary, cache and persistence interfaces, and the existing mocked WebKit test harness. | Quality | open |
 | Implementation | Developer | One accepted revision is reflected in canonical HTML, runtime, conversation and cache. Error and timeout paths preserve the previous commit and existing sandbox and user data. | Quality | open |
 | User Documentation | Technical Writer | English documentation and the Unreleased changelog describe the behavior, compatible updates, and remaining limits. | Quality | open |
@@ -131,4 +132,4 @@ persistence or add disk acknowledgments.
 | 1 | Info | Architecture & Specification | Architect | The current patch path commits the unchanged `w.doc` with the raw patch text in history (`shell.html`, the `done` handler: `save`/`commitCache` after `postMessage`). Reopening a patched app therefore loses the patch. This Change fixes it through the transaction in the ADR. | — |
 | 1 | — | Architecture & Specification | Architect | Open for Project Manager: selector scope. The model prompt says "CSS selector" (`SystemPrompt.swift` line 42), but the ADR accepts only `#identifier`. Option (a), recommended: keep the prompt and reject other selectors as a whole set. Option (b): change the prompt to `#id`, which changes the generation protocol text, excluded by the Intent. | — |
 | 1 | — | Architecture & Specification | Architect | Open for Project Manager and User: history grows by one full document per accepted patch. The existing repair and full-update paths already add full documents, so this is not new in kind. History compaction is out of scope. | — |
-| 1 | — | Architecture & Specification | Architect | Limit: a non-full canonical document becomes a full document on its first accepted patch (normalization), and the runtime shows the same tree. | — |---|
+| 1 | — | — | Architecture & Specification | Architect | Limit: a non-full canonical document becomes a full document on its first accepted patch (normalization), and the runtime shows the same tree. | — |
