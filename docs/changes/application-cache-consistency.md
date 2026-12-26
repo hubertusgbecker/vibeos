@@ -3,8 +3,8 @@
 **Status:** active<br>
 **Definitions:** `docs/VibeOS Contracts/change.md`. Read it first; this Contract applies.<br>
 **Contract owner:** Project Manager<br>
-**Current responsibility:** Project Manager<br>
-**Current blocker:** User check of Intent & Release<br>
+**Current responsibility:** Architect@Crew1<br>
+**Current blocker:** none<br>
 **Created:** 2026-12-26<br>
 **Assigned crew:** Crew1<br>
 **Branch:** `fix/application-cache-consistency`<br>
@@ -15,6 +15,7 @@
 | Date-Time | From Actor | To Actor | Note |
 |---|---|---|---|
 | 2026-12-26 | User | Project Manager | Approved the shared cache snapshot design and autonomous execution. |
+| 2026-12-26 | Project Manager | Architect@Crew1 | The User checked Intent & Release at `e41cfe0`; assess impact and hand off the scoped Change through the crew. |
 
 ## Resources
 
@@ -33,7 +34,7 @@
 
 | Goal | Owner | Oracle | Checked by | Status |
 |---|---|---|---|---|
-| Intent & Release | Project Manager | User checks the recorded scope, outcomes, branch, and mode. | User | open |
+| Intent & Release | Project Manager | User checks the recorded scope, outcomes, branch, and mode. | User | checked @ e41cfe04b0c8a8c2b414d515078c0b92a580e694 |
 | Architecture & Specification | Architect | Impact analysis records each affected Need and artifact; the cache snapshot and failure boundaries are specified. | Quality | open |
 | Infrastructure Impact | Admin | Existing Swift protocol, test infrastructure, on-disk format, and CI impacts are assessed. | Quality | open |
 | Implementation | Developer | One cache commit and independent snapshots cover the settled scope. | Quality | open |
