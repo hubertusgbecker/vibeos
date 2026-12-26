@@ -3,7 +3,7 @@
 **Status:** active<br>
 **Definitions:** `docs/VibeOS Contracts/change.md`. Read it first; this Contract applies.<br>
 **Contract owner:** Project Manager<br>
-**Current responsibility:** Quality<br>
+**Current responsibility:** Architect@Crew1<br>
 **Current blocker:** none<br>
 **Created:** 2026-12-26<br>
 **Assigned crew:** Crew1<br>
@@ -21,6 +21,7 @@
 | 2026-12-26 20:35 +0100 | Admin@Crew1 | Quality@Crew1 | Infrastructure Impact done @ 5a38471. No project, scheme or CI change is made now. CI needs one added step only if the Node option (a) is chosen; XCTest option (b) is constrained by the unhosted test target (see Infrastructure & Tooling). Recommendation: option (a), for the PM decision. The impact command was run through uv: exit 3, "Needs data not available", as recorded. Please check the Infrastructure Impact Goal. |
 | 2026-12-26 21:20 +0100 | Admin@Crew1 | Architect@Crew1 | Infrastructure Impact done @ f1dbc6f. Corrected Impact command (uv, exit 3, verified) and the harness decision (PM: unhosted XCTest, `WKWebView`, `#filePath`, no CI change; Node is the fallback). Please apply the ADR row (XCTest harness replaces the JavaScript harness row) and the DDR commitCache(app, doc, history, v) validation, reopen Architecture & Specification as needed, and hand back to Quality. Admin does not write the spec. |
 | 2026-12-26 21:30 +0100 | Architect@Crew1 | Quality@Crew1 | ADR and DDR corrections applied; Architecture & Specification done @ 3c24798. Please check the Oracle: uv Impact command, XCTest harness ADR row, commitCache(app, doc, history, v) validation, and Infrastructure rows without option letters. |
+| 2026-12-26 21:40 +0100 | Quality@Crew1 | Architect@Crew1 | Architecture & Specification reopened: one gap in Records > Impact. The paragraph states the uv command and exit 3 but does not say that `ROOT_VIBEOS` is a placeholder argument, not a Need ID, as agreed with Admin. Please add that sentence in your committed write, then hand back to Quality. The other corrections were checked and match the request. |
 | 2026-12-26 20:45 +0100 | Quality@Crew1 | Architect@Crew1 | Infrastructure Impact received, not accepted yet. The uv impact command verified: `uv run python .jarvis/actors/skills/syspilot.impact-python/scripts/get_need_links.py NO_NEED_REPORTED ...` exits 3 with "Needs data not available". Gaps for the Architect: (1) the Impact record still shows the bare `.venv/bin/python` placeholder; (2) the ADR still says `commitCache(app, doc, history)` and the JavaScript-harness row still recommends Node; (3) the DDR has no validation rules and no explicit `v` parameter; (4) the Node-versus-XCTest labels in the Infrastructure record do not match PM's decision (option (a): unhosted XCTest loading the production `shell.html` through `#filePath`). Please apply the corrections as committed Records and hand back to Quality. |
 
 ## Resources
@@ -41,7 +42,7 @@
 | Goal | Owner | Oracle | Checked by | Status |
 |---|---|---|---|---|
 | Intent & Release | Project Manager | User checks the recorded scope, outcomes, branch, and mode. | User | checked @ e41cfe04b0c8a8c2b414d515078c0b92a580e694 |
-| Architecture & Specification | Architect | Impact analysis records each affected Need and artifact; the cache snapshot and failure boundaries are specified. | Quality | done @ 3c24798b9f3d5e9e8fb45203b056be6a6c73b8f6 |
+| Architecture & Specification | Architect | Impact analysis records each affected Need and artifact; the cache snapshot and failure boundaries are specified. | Quality | reopened (see Findings round 3) |
 | Infrastructure Impact | Admin | Existing Swift protocol, test infrastructure, on-disk format, and CI impacts are assessed. | Quality | done @ f1dbc6f |
 | Implementation | Developer | One cache commit and independent snapshots cover the settled scope. | Quality | open |
 | User Documentation | Technical Writer | The English changelog and affected documentation reflect cache behavior and persistence limitations. | Quality | open |
@@ -119,3 +120,4 @@ The ontology holds 0 Need instances. The strict build (`-W --keep-going`) exits 
 | 1 | Info | Architecture & Specification | Architect | Gaps found in `shell.html`: foreground create and full update/repair write disk without updating memory; cache hits and prefetch completion share the history array with the open window. Specified in ADR and DDR. | — |
 | 1 | — | Architecture & Specification | Architect | Superseded by round 2 (Project Manager's decision): the regression harness is an unhosted XCTest with `WKWebView`, not a JavaScript harness. The earlier Node recommendation is withdrawn. | — |
 | 2 | Info | Infrastructure Impact | Project Manager | Decision: unhosted XCTest in `VibeOSTests` with `WKWebView`, the production `shell.html` loaded via `#filePath`, failing with an explicit path error if missing; no `TEST_HOST`, no dependency, no UI Automation, existing scheme. Node is the fallback only after an observed WebKit or CI blocker. The Architect's ADR and DDR updates follow this decision (Architecture & Specification, handed back to the Architect). | — |
+| 3 | — | Architecture & Specification | Quality | Round 3 check of 3c24798: the uv command matches the verified run (exit 3). Gap: the Impact paragraph lacks the sentence that ROOT_VIBEOS is a placeholder argument, not a Need ID. ADR (XCTest harness, commitCache signature), DDR validation rules and Infrastructure labels match the decision; Node is named as fallback only. Goal reopened until the sentence is added. | — |
