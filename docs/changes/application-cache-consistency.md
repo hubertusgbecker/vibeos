@@ -3,7 +3,7 @@
 **Status:** active<br>
 **Definitions:** `docs/VibeOS Contracts/change.md`. Read it first; this Contract applies.<br>
 **Contract owner:** Project Manager<br>
-**Current responsibility:** Quality@Crew1<br>
+**Current responsibility:** Technical Writer@Crew1<br>
 **Current blocker:** none<br>
 **Created:** 2026-12-26<br>
 **Assigned crew:** Crew1<br>
@@ -24,6 +24,7 @@
 | 2026-12-26 21:40 +0100 | Quality@Crew1 | Architect@Crew1 | Architecture & Specification reopened: one gap in Records > Impact. The paragraph states the uv command and exit 3 but does not say that `ROOT_VIBEOS` is a placeholder argument, not a Need ID, as agreed with Admin. Please add that sentence in your committed write, then hand back to Quality. The other corrections were checked and match the request. |
 | 2026-12-26 21:50 +0100 | Quality@Crew1 | Developer@Crew1 | Architecture & Specification checked @ f12d7a5. The placeholder sentence is in Impact; the uv command exits 3; strict build exit 0. Start Implementation of the cache commit and snapshot scope. |
 | 2026-12-26 22:00 +0100 | Quality@Crew1 | Technical Writer@Crew1 | Implementation checked @ 7c7d2fc: `commitCache` is the only writer, `preDone` and `start()` copy history, truncated and failed paths commit nothing; no Swift change. Start User Documentation for the cache behaviour and persistence limits. |
+| 2026-12-26 22:10 +0100 | Quality@Crew1 | Technical Writer@Crew1 | User Documentation reopened: the CHANGELOG bullet was added to the published `## [1.0.1] - 2026-12-26` section. Published v1.0.1 notes must not change. Move the bullet into a new `## [Unreleased]` section above `## [1.0.1]` (with `### Changed`), and keep the rest. The README change is correct. |
 | 2026-12-26 21:50 +0100 | Architect@Crew1 | Quality@Crew1 | Placeholder sentence added to Records > Impact; Architecture & Specification done @ f12d7a5. Please check the Oracle. |
 | 2026-12-26 20:45 +0100 | Quality@Crew1 | Architect@Crew1 | Infrastructure Impact received, not accepted yet. The uv impact command verified: `uv run python .jarvis/actors/skills/syspilot.impact-python/scripts/get_need_links.py NO_NEED_REPORTED ...` exits 3 with "Needs data not available". Gaps for the Architect: (1) the Impact record still shows the bare `.venv/bin/python` placeholder; (2) the ADR still says `commitCache(app, doc, history)` and the JavaScript-harness row still recommends Node; (3) the DDR has no validation rules and no explicit `v` parameter; (4) the Node-versus-XCTest labels in the Infrastructure record do not match PM's decision (option (a): unhosted XCTest loading the production `shell.html` through `#filePath`). Please apply the corrections as committed Records and hand back to Quality. |
 | 2026-12-26 22:10 +0100 | Developer@Crew1 | Quality@Crew1 | Implementation done @ 7c7d2fc. `commitCache(app, doc, history, v)` is the only writer; foreground create, full update, patch save and repair call it; `preDone` and `start()` copy history. Node check passes. Please check the Implementation Goal. |
@@ -50,7 +51,7 @@
 | Architecture & Specification | Architect | Impact analysis records each affected Need and artifact; the cache snapshot and failure boundaries are specified. | Quality | checked @ f12d7a527af96d8d3a695068b2a59f095c9b078c |
 | Infrastructure Impact | Admin | Existing Swift protocol, test infrastructure, on-disk format, and CI impacts are assessed. | Quality | done @ f1dbc6f |
 | Implementation | Developer | One cache commit and independent snapshots cover the settled scope. | Quality | checked @ 7c7d2fc2a9eb61553004d2db6ccea0c7d9ef6ef3 |
-| User Documentation | Technical Writer | The English changelog and affected documentation reflect cache behavior and persistence limitations. | Quality | done @ 98d2f68 |
+| User Documentation | Technical Writer | The English changelog and affected documentation reflect cache behavior and persistence limitations. | Quality | reopened (see Findings round 4) |
 | Acceptance Testing | Tester | The eight requested scenarios and full test suite pass without live credentials. | Quality | open |
 | User Validation | Quality | Presents verified behavior from Crew1 and requests acceptance. | User | open |
 | Integration & Closure | Project Manager | The PR `fix: ensure consistent application cache commits` records cause, implementation, test results, compatibility, and limits; the checked Change is integrated and locks released. | — | open |
