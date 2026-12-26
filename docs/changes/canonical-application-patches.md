@@ -104,6 +104,19 @@ persistence or add disk acknowledgments.
 | The window closed before acknowledgment: no commit; the closed window is not remounted. | Nothing visible depends on a closed window. | — |
 | The constant is `PATCH_ACK_MS = 3000`. | Bounded wait for a synchronous apply in the same frame. | — |
 
+### Infrastructure & Tooling
+
+| Surface | Change or assessment | Rationale | Commit |
+|---|---|---|---|
+| `VibeOS/shell.html`: iframe boundary | No change | The app iframe is `sandbox="allow-scripts allow-modals"` (line 659), with no `allow-same-origin`. It reaches the shell only through `postMessage`: the app sends `parent.postMessage(…,'*')` (lines 503–504), and the shell listens at line 771. Patch delivery is `postMessage({vibe:"patch"…},"*")` (line 959). The acknowledgment stays in the shell, as the Architect specified. | — |
+| `VibeOS/Host.swift` (bridge) | No change | `savecache` (line 204) is a pass-through and `loadcache` (line 203) returns `store.loadCacheJSON()`. No iframe acknowledgment reaches Swift. | — |
+| `VibeOS/Persistence.swift` | No change | Disk format, location and the single writer are unchanged; `commitCache` remains the only writer (PR #18). | — |
+| `VibeOSTests/ApplicationCacheTests.swift` (existing WebKit harness) | Reuse, no change | It loads the production shell through `#filePath` in an unhosted test, drives it with a fake model and a real store in a temporary directory. Run: `xcodebuild test -project VibeOS.xcodeproj -scheme VibeOS -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO -only-testing:VibeOSTests/ApplicationCacheTests`: exit 0, "Executed 9 tests, with 0 failures". The WebKit `RBSServiceErrorDomain` / `XPCConnectionTerminationWatchdog` log line in that run is a WebKit log message, not a failure. | — |
+| `VibeOS.xcodeproj`, `VibeOS.xcscheme` | No change | `VibeOSTests` is a testable in the existing scheme. Test files in `VibeOSTests/` are covered by a synchronized group, so a new case needs no project edit. | — |
+| CI (`.github/workflows/ci.yml`) | No change | The single step `xcodebuild test -scheme VibeOS` runs the new cases. | — |
+| `.gitignore` | No change | No new generated path. | — |
+| Impact command (Dependency and impact) | Verified | `uv run --project . python …/get_need_links.py ROOT_VIBEOS --direction both --depth 2 --no-build`: exit 3, "Needs data not available" (0 Needs). Re-run by Admin at this commit, same outcome. | — |
+
 ### Verification
 
 | # | Regression scenario |
