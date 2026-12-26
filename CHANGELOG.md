@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Stress harness for complex apps: `scripts/stress-complex-apps.sh <round>` (XCUITest, with screenshots) and `scripts/stress-direct.sh <round>` (starts the built app directly, no automation permission) make ten complex apps (for example automotive requirements management with traceability, a 3D game, a spreadsheet) in the real app and write a result table to `build/stress/`. The shell has a test hook `VIBEOS_STRESS` for it. See `docs/changes/complex-apps-stress.md`.
 
 ### Changed
+- The apps the model makes now follow the Windows 95 look. The system prompt named Windows 98 before; it now says Windows 95 everywhere.
 - The three size limits for apps are gone: the prompt no longer says "under 180 lines", the shell asks for up to 32000 output tokens (was 3500), and the client cap is 64000 (was 8192). Apps are now much longer and more complete.
 - A click or an edit goes to the model only when the element has the attribute `data-ai` (and an id). Before, every element with an id sent an event, which cost one model request per click. Script can still call `vibe.event(text)`. Cached apps are made again (`CACHE_V` 13).
 - New windows open at 80% of the desktop width and 86% of its height (minimum 520 by 380 pixels).
