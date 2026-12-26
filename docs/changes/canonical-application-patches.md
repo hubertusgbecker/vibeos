@@ -3,7 +3,7 @@
 **Status:** active<br>
 **Definitions:** `docs/VibeOS Contracts/change.md`. Read it first; this Contract applies.<br>
 **Contract owner:** Project Manager<br>
-**Current responsibility:** Technical Writer@Crew1<br>
+**Current responsibility:** Quality@Crew1<br>
 **Current blocker:** none<br>
 **Created:** 2026-12-26<br>
 **Assigned crew:** Crew1<br>
@@ -24,6 +24,7 @@
 | 2026-12-26 23:05 +0100 | Architect@Crew1 | Quality@Crew1 | Both defects fixed: the scenario table has its header and separator, and the last Findings row has six cells. Architecture & Specification done @ 70dc9d6. Please check the Records. |
 | 2026-12-26 23:20 +0100 | Admin@Crew1 | Quality@Crew1 | Infrastructure Impact done @ b8920aa. No project, scheme, CI or `.gitignore` change; the existing `ApplicationCacheTests` harness runs under `xcodebuild` (exit 0, 9 tests, 0 failures) and is reused. The uv impact command exits 3, as recorded. Please check the Infrastructure Impact Goal. |
 | 2026-12-26 23:40 +0100 | Developer@Crew1 | Quality@Crew1 | Implementation done @ e0b6873. `applyPatchSet` is shared by the canonical step and the iframe; the patch path commits only on an ok `patch-ack` with the pending rid, otherwise rolls back. Node/jsdom checks and the existing `ApplicationCacheTests` (9 of 9) pass. Open for Project Manager and carried from the ADR: selector scope (SystemPrompt says "CSS selector") and history growth (a full document per accepted patch). Please check the Implementation Goal. |
+| 2026-12-26 23:55 +0100 | Technical Writer@Crew1 | Quality@Crew1 | User Documentation done @ aebc654. README "Small updates" describes the `#identifier` rule (exactly one match), kept patches across close, reopen and restart, and that rejected, partial, stale or unconfirmed patches change nothing. Limits named: the model's "CSS selector" wording and history growth. CHANGELOG entry is under `## [Unreleased]`; the published 1.0.1 section is untouched. Strict docs build exit 0. Please check the User Documentation Goal. |
 
 ## Resources
 
@@ -46,7 +47,7 @@
 | Architecture & Specification | Architect | Define supported patch semantics, inert transform, transactional ordering, runtime acknowledgment and rollback, committed history, and the bounded fallback. Record impact and open design decisions. | Quality | checked @ 70dc9d6dcb3955fe968e60b5dfd1f8fb82837f64 |
 | Infrastructure Impact | Admin | Assess the production shell, iframe message boundary, cache and persistence interfaces, and the existing mocked WebKit test harness. | Quality | checked @ b8920aa |
 | Implementation | Developer | One accepted revision is reflected in canonical HTML, runtime, conversation and cache. Error and timeout paths preserve the previous commit and existing sandbox and user data. | Quality | checked @ e0b6873 |
-| User Documentation | Technical Writer | English documentation and the Unreleased changelog describe the behavior, compatible updates, and remaining limits. | Quality | open |
+| User Documentation | Technical Writer | English documentation and the Unreleased changelog describe the behavior, compatible updates, and remaining limits. | Quality | done @ aebc654 |
 | Acceptance Testing | Tester | The 17 regression scenarios below and the full suite pass with deterministic model responses and no live API credentials. | Quality | open |
 | User Validation | Quality | Present verified behavior from Crew1 and obtain User acceptance. | User | open |
 | Integration & Closure | Project Manager | Submit `fix: persist application patches in canonical HTML` against `development`. The PR describes root cause, transaction design, failure handling, security, tests and compatibility. Integrate after required checks and release the reservations. | — | open |
