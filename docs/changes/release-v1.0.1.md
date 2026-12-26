@@ -3,7 +3,7 @@
 **Status:** active<br>
 **Definitions:** `docs/VibeOS Contracts/release.md`. Read it first; this Contract applies.<br>
 **Contract owner:** Project Manager<br>
-**Current responsibility:** Admin@Crew1<br>
+**Current responsibility:** Quality@Crew1<br>
 **Current blocker:** none<br>
 **Created:** 2026-12-26<br>
 **Assigned crew:** Crew1<br>
@@ -15,6 +15,7 @@
 |---|---|---|---|
 | 2026-12-26 | User | Project Manager | Requested v1.0.1, a release PR, release notes, a tag, and repository-wide agent instructions. |
 | 2026-12-26 | Project Manager | Admin@Crew1 | The User checked Release start at `77a8e34e5290e8439bd31434c252381ae991a22b`; prepare the release candidate and technical evidence. Publication still requires the separate User check of Release notes. |
+| 2026-12-26 | Admin@Crew1 | Quality@Crew1 | Candidate P `11d521f15a06b85f73b2c3d9a92afeb6671e4a6a` with preflight passed (docs exit 0; tests 40/0; version 1.0.1). Please run Release verification on P and the promotion ranges. The User's notes check comes after your verification. |
 
 ## Resources
 
@@ -75,8 +76,19 @@ Archive check: both files at `docs/changes/v1.0.1/` are identical to their `HEAD
 
 ### Preflight
 
-- Strict docs: from `docs/`, `uv run python docs-build.py clean`.
-- Release tests: `xcodebuild test -project VibeOS.xcodeproj -scheme VibeOS -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO`.
+Candidate P: `11d521f15a06b85f73b2c3d9a92afeb6671e4a6a` (`Set changelog heading to 1.0.1 for release`).
+
+| Check | Command / evidence at P | Timing | Result |
+|---|---|---|---|
+| Preflighted commit P | `11d521f15a06b85f73b2c3d9a92afeb6671e4a6a` | after P exists and before R | recorded |
+| Strict docs | `cd docs && uv run python docs-build.py clean` | at P | exit 0, "Documentation built successfully" |
+| Release tests | `xcodebuild test -project VibeOS.xcodeproj -scheme VibeOS -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO` | at P | exit 0, 40 tests, 0 failures, `** TEST SUCCEEDED **` |
+| Version | `MARKETING_VERSION = 1.0.1` at lines 433 and 474 of `project.pbxproj`; `## [1.0.1] - 2026-12-26` is the first CHANGELOG heading; tag form `v1.0.1` | at P | agree on 1.0.1 |
+| Screenshots | `scripts/capture-readme-screenshots.sh` at `3077e02`, after the version bump (`a4c37c8`); six PNGs, `VibeOSScreenshots` `** TEST SUCCEEDED **`; notepad viewed | before P | passed; no app source change after `a4c37c8` |
+| Co-author trailers | P and every release commit since `development` | at P | zero matches |
+
+Commits after P in this Contract are Contract records only; the Release definition allows R to differ from P by the release record.
+
 - README screenshots: `scripts/capture-readme-screenshots.sh`; run Python through `uv`, verify all six PNGs and README references, and commit the verified images before the tag.
 - Review new commit and PR text for agent co-author trailers; do not publish if the release gate fails.
 
@@ -89,5 +101,6 @@ Archive check: both files at `docs/changes/v1.0.1/` are identical to their `HEAD
 | 1 | Medium | Release notes | Project Manager | The Windows 95 guidance (`0a3a372`) is user-facing and needs a CHANGELOG entry under `[Unreleased]`. The Technical Writer writes it; the Jarvis ignore rules are internal. Open until the Technical Writer commits. | — |
 | 1 | Info | Release notes | Technical Writer | Release notes ready for the User check: the `[Unreleased]` section of `CHANGELOG.md` at `edfad3e` (one Windows 95 bullet under Changed; verified against `0a3a372`, which changed Windows 98 to Windows 95). Open question for PM and Technical Writer: the Added stress-harness bullet describes developer tooling; the v1.0.0 precedent does not list developer tooling. Recommend removing it before the User check. The `[Unreleased]` heading is still unrenamed; Admin renames it after that decision. | `edfad3e` |
 | 1 | Info | Infrastructure | Project Manager | Resolved and out of scope (CONSULTRESPOND): the older feature commits are not rewritten or published. The PM checked: the cited SHAs are not reachable from local project branches or origin-tracking branches; origin advertises only `main`, `development`, `release/v1.0.1`; `main`, `development`, `v1.0.0` and `7d9a7d4` have zero Co-authored-by matches. Quality rechecks both promotion ranges, PR text and final tag ancestry before publication. The Python change in `a4c37c8` is scoped to the release capture; historical stress scripts still call `python3` and are not claimed as uv-compliant. | — |
+| 2 | Info | Preflight | Admin | Candidate P `11d521f` passes the preflight gates (strict docs exit 0; release tests 40/0; version 1.0.1 agrees). The Release notes hold is lifted: the stress-harness bullet was removed in `5dd3420` per PM decision; the English notes are the `[1.0.1] - 2026-12-26` section at `11d521f`. Release verification is handed to Quality; the User's notes check follows Quality's verification. | `11d521f` |
 | 1 | Info | Release notes | Project Manager | Proceed to final candidate and preflight. Held by Admin until the stress-harness bullet decision (Release notes row above) is made, because removing it changes candidate P. | — |
 | 1 | Low | Infrastructure | Admin | Some commits on the feature branches made by Admin, Quality and Developer carry a Copilot `Co-authored-by` trailer (for example `3f42403`, `17e15c9`, `ebf4881`, `b53d149`, `3e88893`, `bfac927`, `6eebafa`). `AGENTS.md` prohibits AI co-author trailers. None of them is a release commit: the release commits `a4c37c8` and `3077e02` have none. Quality checks the release PR text and every commit from `release/v1.0.1` onward. Whether older feature commits need rewriting is a PM decision. | — |
