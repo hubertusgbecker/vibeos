@@ -30,7 +30,7 @@ func jsString(_ s: String) -> String {
 final class FakeModel {
     enum Reply { case text(String, truncated: Bool), failed(String) }
     struct Request { let id: String; let app: String; let kind: String; let model: String?; let messages: [String] }
-    enum Outcome { case ok, truncated, failed }
+    enum Outcome { case ok, truncated, failed, raw(String) }
 
     private(set) var requests: [Request] = []
     private(set) var versions: [String: Int] = [:]
@@ -69,6 +69,8 @@ final class FakeModel {
                 reply(.text("<!DOCTYPE html><html><body><p id=\"v\">" + app + " v", truncated: true))
             case .failed:
                 reply(.failed("scripted failure"))
+            case .raw(let text):
+                reply(.text(text, truncated: false))
             }
         }
         if holdApps.contains(app) { held[app, default: []].append(work) } else { work() }
@@ -169,7 +171,7 @@ final class CacheShell: NSObject, WKScriptMessageHandler {
 
     func eval(_ js: String) async throws -> Any? { try await webView.evaluateJavaScript(js) }
 
-    private func window(_ app: String) -> String {
+    func window(_ app: String) -> String {
         "[...document.querySelectorAll('.win')].filter(w => w.querySelector('.title') && w.querySelector('.title').textContent === \(jsString(app)))[0]"
     }
 
