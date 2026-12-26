@@ -682,7 +682,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
   }
   function repairDone(w, doc, trunc) {
     w.repairPending = false; w.mode = "update";
-    if (!trunc && isFullDoc(doc)) { w.history.push({ role: "assistant", content: doc }); mount(w, doc); save(w); return; }
+    if (!trunc && isFullDoc(doc)) { w.history.push({ role: "assistant", content: doc }); mount(w, doc); commitCache(w.app, w.doc, w.history, CACHE_V); return; }
     if (lastIsUser(w)) w.history.pop();
     if (w.lastStats) stressReport(w, "ok", w.lastStats);   // the repair gave nothing usable: report what the first run measured
   }
@@ -690,7 +690,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
   /* ---------- open an app: one window, one session ---------- */
   function start(w) {
     var hit = state.cache[w.app];
-    if (hit && hit.v === CACHE_V && hit.doc) { w.history = hit.history || []; mount(w, hit.doc); return; }
+    if (hit && hit.v === CACHE_V && hit.doc) { w.history = copyHistory(hit.history); mount(w, hit.doc); return; }
     // The app is being made in the background (prefetch): wait for that answer. No second request.
     var job = preJobFor(w.app);
     if (job) { job.win = w; w.mode = "create"; w.busy = true; w.buf = job.buf; if (w.buf) showPreview(w); return; }
@@ -731,7 +731,21 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     w.buf = ""; w.mode = "update"; w.busy = true;
     post({ id: w.id, messages: w.history, max: MAX_APP_TOKENS, model: window.VIBE_MODEL_COMPLEX });
   }
-  function save(w) { post({ control: "savecache", app: w.app, doc: w.doc || "", history: w.history, v: CACHE_V }); }
+  // The only writer of the cache. Memory and disk get the same values. Invalid input writes neither, and the refusal is logged.
+  // The cache keeps its own copy of the history; a window never shares that array.
+  function copyHistory(h) { return Array.isArray(h) ? JSON.parse(JSON.stringify(h)) : []; }
+  function validHistory(h) {
+    return Array.isArray(h) && h.every(function (m) { return !!m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string"; });
+  }
+  function commitCache(app, doc, history, v) {
+    if (!(typeof app === "string" && app.length > 0 && app.length <= 60 && isDoc(doc) && validHistory(history) && v === CACHE_V)) {
+      console.error("VibeOS: cache commit refused for " + String(app).slice(0, 60)); return false;
+    }
+    var h = copyHistory(history);
+    state.cache[app] = { doc: doc, history: h, v: CACHE_V };
+    post({ control: "savecache", app: app, doc: doc, history: h, v: CACHE_V });
+    return true;
+  }
   // Stress hook (VIBEOS_STRESS): one JSON result line per app for the test harness. Does nothing otherwise.
   function stressReport(w, status, extra) {
     if (!window.VIBE_STRESS) return;
@@ -897,9 +911,8 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
       prefetchPump(); return;
     }
     job.history.push({ role: "assistant", content: doc });
-    state.cache[job.app] = { doc: doc, history: job.history, v: CACHE_V };
-    post({ control: "savecache", app: job.app, doc: doc, history: job.history, v: CACHE_V });
-    if (w) { w.history = job.history; mount(w, doc); }
+    commitCache(job.app, doc, job.history, CACHE_V);
+    if (w) { w.history = copyHistory(job.history); mount(w, doc); }
     prefetchPump();
   }
   function preFail(job, msg) {
@@ -937,17 +950,17 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
       if (w.mode === "create") {
         if (!isDoc(doc)) { w.el.classList.add("failed"); w.status.textContent = "The model did not send an app."; stressReport(w, "no-app"); return; }
         w.history.push({ role: "assistant", content: doc });
-        mount(w, doc); save(w);
+        mount(w, doc); commitCache(w.app, w.doc, w.history, CACHE_V);
         return;
       }
       var patches = parsePatches(doc);
       if (patches) {
         w.history.push({ role: "assistant", content: doc });
         w.iframe.contentWindow.postMessage({ vibe: "patch", patches: patches }, "*");
-        save(w);
+        commitCache(w.app, w.doc, w.history, CACHE_V);
       } else if (isFullDoc(doc)) {
         w.history.push({ role: "assistant", content: doc });
-        mount(w, doc); save(w);
+        mount(w, doc); commitCache(w.app, w.doc, w.history, CACHE_V);
       } else if (lastIsUser(w)) w.history.pop();
     },
     fail: function (id, msg) {
