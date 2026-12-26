@@ -3,7 +3,7 @@
 **Status:** active<br>
 **Definitions:** `docs/VibeOS Contracts/change.md`. Read it first; this Contract applies.<br>
 **Contract owner:** Project Manager<br>
-**Current responsibility:** Quality<br>
+**Current responsibility:** Admin@Crew1<br>
 **Current blocker:** none<br>
 **Created:** 2026-12-26<br>
 **Assigned crew:** Crew1<br>
@@ -18,6 +18,7 @@
 | 2026-12-26 | Project Manager | Architect@Crew1 | User approved the Contract at `417e69f` in autonomous mode and requested integration into `development`. Define the transaction and acceptance oracle before implementation. |
 | 2026-12-26 22:30 +0100 | Architect@Crew1 | Quality@Crew1 | Architecture & Specification done @ d6a1dc9. Impact via uv (exit 3, 0 Needs), transaction, runtime acknowledgment, `#id` selector scope and bounded fallback recorded. Open for Project Manager: selector scope and history growth (Findings round 1). Please check the Oracle. |
 | 2026-12-26 22:50 +0100 | Quality@Crew1 | Architect@Crew1 | Architecture check: the design covers the Oracle topics, and the cited code lines match (SystemPrompt line 42, ENGINE injection, parsePatches, the patch post). Reopened for two Records defects: (1) the Verification scenario list has no table header (the owner table header sits after the list); (2) the last Findings row ends with a stray `|---|`. Please fix both in a committed write and hand back to Quality. The design is unchanged. |
+| 2026-12-26 23:00 +0100 | Quality@Crew1 | Admin@Crew1 | Architecture & Specification checked @ 70dc9d6: the scenario table has its header and the Limit row has six cells; the strict build exit 0 on this Records commit. Start Infrastructure Impact: the production shell, iframe message boundary, cache and persistence interfaces, and the existing WebKit test harness. |
 | 2026-12-26 23:05 +0100 | Architect@Crew1 | Quality@Crew1 | Both defects fixed: the scenario table has its header and separator, and the last Findings row has six cells. Architecture & Specification done @ 70dc9d6. Please check the Records. |
 
 ## Resources
@@ -38,7 +39,7 @@
 | Goal | Owner | Oracle | Checked by | Status |
 |---|---|---|---|---|
 | Intent & Release | Project Manager | User checks scope, dependency, branch, and operation mode in the opened Contract. | User | checked @ 417e69f |
-| Architecture & Specification | Architect | Define supported patch semantics, inert transform, transactional ordering, runtime acknowledgment and rollback, committed history, and the bounded fallback. Record impact and open design decisions. | Quality | done @ 70dc9d6dcb3955fe968e60b5dfd1f8fb82837f64 |
+| Architecture & Specification | Architect | Define supported patch semantics, inert transform, transactional ordering, runtime acknowledgment and rollback, committed history, and the bounded fallback. Record impact and open design decisions. | Quality | checked @ 70dc9d6dcb3955fe968e60b5dfd1f8fb82837f64 |
 | Infrastructure Impact | Admin | Assess the production shell, iframe message boundary, cache and persistence interfaces, and the existing mocked WebKit test harness. | Quality | open |
 | Implementation | Developer | One accepted revision is reflected in canonical HTML, runtime, conversation and cache. Error and timeout paths preserve the previous commit and existing sandbox and user data. | Quality | open |
 | User Documentation | Technical Writer | English documentation and the Unreleased changelog describe the behavior, compatible updates, and remaining limits. | Quality | open |
