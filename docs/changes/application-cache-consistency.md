@@ -53,12 +53,12 @@
 | Goal | Owner | Oracle | Checked by | Status |
 |---|---|---|---|---|
 | Intent & Release | Project Manager | User checks the recorded scope, outcomes, branch, and mode. | User | checked @ e41cfe04b0c8a8c2b414d515078c0b92a580e694 |
-| Architecture & Specification | Architect | Impact analysis records each affected Need and artifact; the cache snapshot and failure boundaries are specified. | Quality | checked @ f12d7a527af96d8d3a695068b2a59f095c9b078c |
-| Infrastructure Impact | Admin | Existing Swift protocol, test infrastructure, on-disk format, and CI impacts are assessed. | Quality | done @ f1dbc6f |
-| Implementation | Developer | One cache commit and independent snapshots cover the settled scope. | Quality | checked @ 7c7d2fc2a9eb61553004d2db6ccea0c7d9ef6ef3 |
-| User Documentation | Technical Writer | The English changelog and affected documentation reflect cache behavior and persistence limitations. | Quality | done @ 9ffc71f |
-| Acceptance Testing | Tester | The eight requested scenarios and full test suite pass without live credentials. | Quality | checked @ 917f62d |
-| User Validation | Quality | Presents verified behavior from Crew1 and requests acceptance. | User | accepted by User @ a4d287c |
+| Architecture & Specification | Architect | Impact analysis records each affected Need and artifact; the cache snapshot and failure boundaries are specified. | Quality | checked @ 6e8f34f |
+| Infrastructure Impact | Admin | Existing Swift protocol, test infrastructure, on-disk format, and CI impacts are assessed. | Quality | done @ 6673cc9 |
+| Implementation | Developer | One cache commit and independent snapshots cover the settled scope. | Quality | checked @ df1aa65 |
+| User Documentation | Technical Writer | The English changelog and affected documentation reflect cache behavior and persistence limitations. | Quality | checked @ efb60a3 |
+| Acceptance Testing | Tester | The eight requested scenarios and full test suite pass without live credentials. | Quality | checked @ dac6dc3 |
+| User Validation | Quality | Presents verified behavior from Crew1 and requests acceptance. | User | checked @ afea271 |
 | Integration & Closure | Project Manager | The PR `fix: ensure consistent application cache commits` records cause, implementation, test results, compatibility, and limits; the checked Change is integrated and locks released. | — | open |
 
 ## Records
@@ -120,6 +120,16 @@ The ontology holds 0 Need instances. The strict build (`-W --keep-going`) exits 
 - **Not verified in this environment:** that `WKWebView` runs JavaScript and delivers bridge messages in an unhosted run, including on the headless `macos-latest` runner. The viability test is the check.
 
 ### Verification
+
+Before the first push, the Project Manager removed 13 prohibited attribution
+trailers from unpublished commits. The rewrite preserved every tree, author,
+committer, ordered parent relationship, and all other message content. Earlier
+handover and verification records retain their original IDs. The corresponding
+publication commits for the main evidence are:
+`f1dbc6f` → `6673cc9` (infrastructure), `f12d7a5` → `6e8f34f` (specification),
+`cd28f81` → `6886d75` (baseline), `7c7d2fc` → `df1aa65` (implementation),
+`9ffc71f` → `efb60a3` (documentation), `917f62d` → `dac6dc3` (tests),
+`a4d287c` → `afea271` (User validation), and `97c285c` → `f685e13` (handoff).
 
 | Owner | Command, walkthrough, or review | Outcome | Commit |
 |---|---|---|---|
