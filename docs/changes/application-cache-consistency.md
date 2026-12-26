@@ -64,15 +64,16 @@ The ontology holds 0 Need instances. The strict build (`-W --keep-going`) exits 
 | `VibeOS/Host.swift` (`savecache`, `loadcache`, `delcache`, lines 203–208) | No change | Pass-through to `store`; the payload and the `v` field are unchanged. | — |
 | `VibeOS/Persistence.swift` (`saveCache` line 39, `deleteCache` line 44, `loadCacheJSON` line 47) | No change | Disk format and file location unchanged; `loadCacheJSON` returns the saved entries on restart. | — |
 | `VibeOSTests/PersistenceTests.swift` | No change | Existing XCTest cases cover the Swift store only; no shell JavaScript is run by XCTest. | — |
-| JavaScript regression tests for `shell.html` | Open, see Findings | No JavaScript test harness exists in the repo; the Oracle needs one. Decision for Project Manager. | — |
+| Regression harness for `shell.html` | Decided, see ADR | Unhosted XCTest with `WKWebView` (Project Manager, Findings round 2). No JavaScript harness exists in the repo today. | — |
 
 ### Architecture Decision Records (ADR)
 
 | Decision | Rationale | Commit |
 |---|---|---|
-| One function, `commitCache(app, doc, history)` in `shell.html`, is the only writer of the cache. It sets `state.cache[app]` and posts `savecache` with the same `doc`, `history` and `CACHE_V`. Every writer calls it: foreground create, prefetch completion, full update, repair. | Memory and disk are written from the same values in one place, so they cannot diverge. | — |
+| One function, `commitCache(app, doc, history, v)` in `shell.html`, is the only writer of the cache. It validates its inputs (DDR), sets `state.cache[app]` and posts `savecache` with the same `doc`, `history` and `v`. `v` is always `CACHE_V`; callers pass `CACHE_V` unchanged. Every writer calls it: foreground create, prefetch completion, full update, repair. | Memory and disk are written from the same values in one place, so they cannot diverge. | — |
 | Commit and open each copy the history. The copy is a JSON round trip of the `[{role, content}]` array; it holds only strings, so the copy is exact. The cache keeps its own copy; each window keeps another. | Active history edits never change the cache. | — |
 | Patches: the commit uses `w.doc`, the last canonical document, and the history with the raw patch text, as today. The live DOM is never serialized. | Keeps the existing patch-history save and the Intent's limit. | — |
+| Test harness: an unhosted XCTest in `VibeOSTests` drives `WKWebView` with the production `shell.html`, resolved through `#filePath`, with a deterministic fake bridge and model, and a temporary real Swift `Persistence` store (`VIBEOS_DATA_DIR` hook) for the restart case. It is decided by Project Manager (Findings round 2). No UI Automation, no npm dependency, no `TEST_HOST`, existing scheme. Viability is not yet verified (headless `macos-latest`). | Replaces the earlier JavaScript harness row. | — |
 | No change to `CACHE_V`, the disk schema, the `savecache`/`loadcache` payload, or the Swift bridge. No persistence acknowledgment. | Intent scope. An in-memory commit does not confirm disk persistence; the Swift side returns no result. | — |
 
 ### Design Decision Records (DDR)
@@ -85,6 +86,7 @@ The ontology holds 0 Need instances. The strict build (`-W --keep-going`) exits 
 | `start()` cache hit sets `w.history` to a copy of `hit.history`. | Same reason as above; the joined prefetch path (`preJobFor`) keeps its existing behavior. | — |
 | Truncated or failed responses (`trunc`, `fail`, `repairDone` with no usable document, `preDone` failure) call no commit. The window copy is the only history changed (the existing pop of the last user message). | The cache keeps the last valid snapshot. | — |
 | Prefetch join stays as is: `preJobFor` finds the job, so no second request. | Already the rule (`start()`); the Oracle checks it. | — |
+| `commitCache(app, doc, history, v)` validates before any write. `app`: non-empty string, at most 60 characters. `doc`: passes `isDoc`. `history`: an array of `{role, content}` with `role` either `user` or `assistant` and `content` a string. `v`: equal to `CACHE_V`. Invalid input writes neither `state.cache` nor `savecache`, and the failure is logged to the console. | The disk and memory entry only ever hold data the loader accepts; the explicit `v` ties each write to the schema version. | — |
 
 ### Infrastructure & Tooling
 
@@ -93,8 +95,8 @@ The ontology holds 0 Need instances. The strict build (`-W --keep-going`) exits 
 | `.github/workflows/ci.yml` | No change | The decided harness is an XCTest in `VibeOSTests`, which the existing `xcodebuild test -scheme VibeOS` step runs. No new step is needed. The Node fallback would need one added step (`node --test`), and would be a separate Admin change. | — |
 | `VibeOS.xcodeproj` (`project.pbxproj`) | No change | Test files in `VibeOSTests/` are picked up by synchronized groups (`PBXFileSystemSynchronizedRootGroup`, 2 groups in the project). No file must be registered by hand. | — |
 | `VibeOS.xcodeproj/xcshareddata/xcschemes/VibeOS.xcscheme` | No change | `VibeOSTests` is a testable (`skipped = "NO"`), so new XCTest cases run in the existing `test` action. | — |
-| `VibeOSTests` unit-test target (no `TEST_HOST`, no `BUNDLE_LOADER`) | Constraint on option (b) | The unit-test bundle is not hosted, so `Bundle.main` is the test runner. The shell is loaded in `VibeOS/Host.swift:144` through `Bundle.main.url(forResource: "shell", …)`, which returns nil there. Option (b) would need a source-path lookup or a project change. | — |
-| `package.json` / npm | No change | None exists. Option (a) uses Node's built-in `node --test` with no dependency, so no npm manifest is needed. | — |
+| `VibeOSTests` unit-test target (no `TEST_HOST`, no `BUNDLE_LOADER`) | Constraint on the XCTest harness | The unit-test bundle is not hosted, so `Bundle.main` is the test runner. The shell is loaded in `VibeOS/Host.swift:144` through `Bundle.main.url(forResource: "shell", …)`, which returns nil there. The harness resolves `shell.html` through `#filePath`, not the bundle. | — |
+| `package.json` / npm | No change | None exists. The decided XCTest harness needs no npm manifest. | — |
 | `.gitignore` | No change | A `tests/` directory and the Node test files are not ignored. `docs/_build/` is already ignored. | — |
 | Persistence hook `VIBEOS_DATA_DIR` (`VibeOS/Persistence.swift:14`) | No change | Gives a temporary real Swift store for a restart test in either option. | — |
 | Docs (`docs/conf.py`, strict Sphinx build) | No change | The build reads `docs/` only; this Change adds no `docs/` source except the Contract. | — |
@@ -114,5 +116,5 @@ The ontology holds 0 Need instances. The strict build (`-W --keep-going`) exits 
 | Round | Severity | Goal | Owner | Finding or approval | Commit |
 |---|---|---|---|---|---|
 | 1 | Info | Architecture & Specification | Architect | Gaps found in `shell.html`: foreground create and full update/repair write disk without updating memory; cache hits and prefetch completion share the history array with the open window. Specified in ADR and DDR. | — |
-| 1 | — | Architecture & Specification | Architect | Open for Project Manager: the Oracle asks for regression tests, but the repo has no JavaScript harness (`VibeOSTests` is XCTest only). Options: (a) a Node built-in test (`node --test`) that runs the `<script>` of `shell.html` against a small DOM stub, with no new npm dependency; (b) XCTest with a `WKWebView`. Architect's recommendation: (a). A new test harness is tooling, so Admin assesses it under Infrastructure Impact. | — |
+| 1 | — | Architecture & Specification | Architect | Superseded by round 2 (Project Manager's decision): the regression harness is an unhosted XCTest with `WKWebView`, not a JavaScript harness. The earlier Node recommendation is withdrawn. | — |
 | 2 | Info | Infrastructure Impact | Project Manager | Decision: unhosted XCTest in `VibeOSTests` with `WKWebView`, the production `shell.html` loaded via `#filePath`, failing with an explicit path error if missing; no `TEST_HOST`, no dependency, no UI Automation, existing scheme. Node is the fallback only after an observed WebKit or CI blocker. The Architect's ADR and DDR updates follow this decision (Architecture & Specification, handed back to the Architect). | — |
