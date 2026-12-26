@@ -23,7 +23,8 @@ Inspired by the vibeOS idea shown by Steve Sanderson at
 - **Apps on demand.** Choose **Start → Run…** (or **Find…**), type any app name
   and watch it stream in. Calculators calculate, games play, notepads save.
 - **Apps that stay.** Every generated app is cached on disk, so it opens
-  instantly the next time, also after a restart.
+  instantly the next time, also after a restart. The cache holds the latest
+  complete version of each app. A failed or cut-off answer does not replace it.
 - **Common apps in advance.** At start the shell quietly prepares Notepad,
   Calculator, Paint, Minesweeper, Solitaire and WordPad in the background. Each
   of them has its own desktop icon in the Windows 95 style, and a double click
