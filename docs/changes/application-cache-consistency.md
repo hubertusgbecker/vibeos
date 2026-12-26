@@ -52,7 +52,7 @@
 ### Impact
 
 Impact query: no start IDs, so no traversal. Command:
-`.venv/bin/python .jarvis/actors/skills/syspilot.impact-python/scripts/get_need_links.py <NEED_ID> --direction both --depth 2 --no-build`.
+`uv run --project . python .jarvis/actors/skills/syspilot.impact-python/scripts/get_need_links.py ROOT_VIBEOS --direction both --depth 2 --no-build` (run with uv; exit 3, "Needs data not available").
 The ontology holds 0 Need instances. The strict build (`-W --keep-going`) exits 0 and writes 0 per-ID Need files, so the script exits 3. No Need ID was reported. The artifacts below were identified directly from `VibeOS/shell.html`; they are not impact-tool evidence.
 
 | Artifact or Need | Disposition | Rationale | Commit |
@@ -89,7 +89,7 @@ The ontology holds 0 Need instances. The strict build (`-W --keep-going`) exits 
 
 | Surface | Change or assessment | Rationale | Commit |
 |---|---|---|---|
-| `.github/workflows/ci.yml` | No change now; change needed only if the Node harness option is chosen | CI runs `xcodebuild test -scheme VibeOS` and nothing else. `actions/setup-node@v7` with Node 22 is already set up, but no step runs JavaScript. Option (a) needs one added step, `node --test <dir>`. | — |
+| `.github/workflows/ci.yml` | No change | The decided harness is an XCTest in `VibeOSTests`, which the existing `xcodebuild test -scheme VibeOS` step runs. No new step is needed. The Node fallback would need one added step (`node --test`), and would be a separate Admin change. | — |
 | `VibeOS.xcodeproj` (`project.pbxproj`) | No change | Test files in `VibeOSTests/` are picked up by synchronized groups (`PBXFileSystemSynchronizedRootGroup`, 2 groups in the project). No file must be registered by hand. | — |
 | `VibeOS.xcodeproj/xcshareddata/xcschemes/VibeOS.xcscheme` | No change | `VibeOSTests` is a testable (`skipped = "NO"`), so new XCTest cases run in the existing `test` action. | — |
 | `VibeOSTests` unit-test target (no `TEST_HOST`, no `BUNDLE_LOADER`) | Constraint on option (b) | The unit-test bundle is not hosted, so `Bundle.main` is the test runner. The shell is loaded in `VibeOS/Host.swift:144` through `Bundle.main.url(forResource: "shell", …)`, which returns nil there. Option (b) would need a source-path lookup or a project change. | — |
@@ -97,12 +97,11 @@ The ontology holds 0 Need instances. The strict build (`-W --keep-going`) exits 
 | `.gitignore` | No change | A `tests/` directory and the Node test files are not ignored. `docs/_build/` is already ignored. | — |
 | Persistence hook `VIBEOS_DATA_DIR` (`VibeOS/Persistence.swift:14`) | No change | Gives a temporary real Swift store for a restart test in either option. | — |
 | Docs (`docs/conf.py`, strict Sphinx build) | No change | The build reads `docs/` only; this Change adds no `docs/` source except the Contract. | — |
-| Impact tool invocation (Records > Impact) | Corrected invocation; outcome recorded | The Impact record shows `.venv/bin/python` and a placeholder `<NEED_ID>`. Run through uv: `uv run python .jarvis/actors/skills/syspilot.impact-python/scripts/get_need_links.py --help` exits 0. The query with `NO_NEED_REPORTED --direction both --depth 2 --no-build` exits 3 with "Needs data not available at …/docs/_build/html/needs_id", matching the Architect's outcome. No Need ID exists, so no per-ID query is due. | — |
-
-**Harness assessment (Admin, for the PM decision in Findings):**
-- **Option (a), `node --test` against `shell.html`:** no project change, no npm dependency, Node 26 locally and Node 22 in CI. Needs one added `ci.yml` step (Admin change once chosen) and a DOM stub. Node is already set up in CI, so the runtime is known.
-- **Option (b), XCTest with `WKWebView`:** no added dependency, but it needs a resolved shell path (see the constraint row) and a run in an unhosted macOS test. Not verified in this environment, including on the headless `macos-latest` runner. Higher and less certain cost.
-- **Recommendation:** option (a), as the Architect recommends. Its cost is one CI step and a stub, and its risk is known.
+| Impact tool invocation (Records > Impact) | Corrected invocation; outcome recorded | The Impact record originally showed `.venv/bin/python` with a placeholder. The invocation actually run, with `uv`, is `uv run --project . python .jarvis/actors/skills/syspilot.impact-python/scripts/get_need_links.py ROOT_VIBEOS --direction both --depth 2 --no-build`: exit 3, "Needs data not available at …/docs/_build/html/needs_id" (0 Needs). `uv run python … --help` exits 0. No Need ID exists, so no per-ID query is due. | — |
+**Harness decision and Admin assessment:**
+- **Decided (PM):** an unhosted XCTest in `VibeOSTests` that drives `WKWebView` with the production `shell.html`, loaded from a repo-relative path resolved via `#filePath`. It fails with an explicit path error if the file is missing. No `TEST_HOST`, no new dependency, no UI Automation, existing scheme. Its first test is the viability check: the shell loads and delivers the fake bridge message under `xcodebuild test`, and the behavioral assertion fails for the baseline reason, not for resource lookup or WebKit.
+- **Fallback (only after an observed WebKit or CI blocker, reported to the PM first):** Node `node --test` with a DOM stub and a real Swift Persistence round trip. This adds one CI step, and would be an Admin change.
+- **Not verified in this environment:** that `WKWebView` runs JavaScript and delivers bridge messages in an unhosted run, including on the headless `macos-latest` runner. The viability test is the check.
 
 ### Verification
 
@@ -115,3 +114,4 @@ The ontology holds 0 Need instances. The strict build (`-W --keep-going`) exits 
 |---|---|---|---|---|---|
 | 1 | Info | Architecture & Specification | Architect | Gaps found in `shell.html`: foreground create and full update/repair write disk without updating memory; cache hits and prefetch completion share the history array with the open window. Specified in ADR and DDR. | — |
 | 1 | — | Architecture & Specification | Architect | Open for Project Manager: the Oracle asks for regression tests, but the repo has no JavaScript harness (`VibeOSTests` is XCTest only). Options: (a) a Node built-in test (`node --test`) that runs the `<script>` of `shell.html` against a small DOM stub, with no new npm dependency; (b) XCTest with a `WKWebView`. Architect's recommendation: (a). A new test harness is tooling, so Admin assesses it under Infrastructure Impact. | — |
+| 2 | Info | Infrastructure Impact | Project Manager | Decision: unhosted XCTest in `VibeOSTests` with `WKWebView`, the production `shell.html` loaded via `#filePath`, failing with an explicit path error if missing; no `TEST_HOST`, no dependency, no UI Automation, existing scheme. Node is the fallback only after an observed WebKit or CI blocker. The Architect's ADR and DDR updates follow this decision (Architecture & Specification, handed back to the Architect). | — |
