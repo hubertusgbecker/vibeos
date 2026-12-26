@@ -3,10 +3,14 @@
 All notable changes to this project are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [1.0.1] - 2026-12-26
+## [Unreleased]
 
 ### Changed
 - Reopening an app shows its latest complete version, after generation, a full update, a repair or a background preparation. Edits in an open app no longer change the cached copy of its conversation, and a failed or cut-off answer leaves the cache unchanged. The cache is written to the Mac store without a reply from it, so the shell cannot confirm that a write reached the disk. The cache format is unchanged.
+
+## [1.0.1] - 2026-12-26
+
+### Changed
 - The apps the model makes now follow the Windows 95 look. The system prompt named Windows 98 before; it now says Windows 95 everywhere.
 - The three size limits for apps are gone: the prompt no longer says "under 180 lines", the shell asks for up to 32000 output tokens (was 3500), and the client cap is 64000 (was 8192). Apps are now much longer and more complete.
 - A click or an edit goes to the model only when the element has the attribute `data-ai` (and an id). Before, every element with an id sent an event, which cost one model request per click. Script can still call `vibe.event(text)`. Cached apps are made again (`CACHE_V` 13).
