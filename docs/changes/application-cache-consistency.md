@@ -3,7 +3,7 @@
 **Status:** active<br>
 **Definitions:** `docs/VibeOS Contracts/change.md`. Read it first; this Contract applies.<br>
 **Contract owner:** Project Manager<br>
-**Current responsibility:** Quality<br>
+**Current responsibility:** Admin@Crew1<br>
 **Current blocker:** none<br>
 **Created:** 2026-12-26<br>
 **Assigned crew:** Crew1<br>
@@ -17,6 +17,7 @@
 | 2026-12-26 | User | Project Manager | Approved the shared cache snapshot design and autonomous execution. |
 | 2026-12-26 | Project Manager | Architect@Crew1 | The User checked Intent & Release at `e41cfe0`; assess impact and hand off the scoped Change through the crew. |
 | 2026-12-26 20:12 +0100 | Architect@Crew1 | Quality@Crew1 | Architecture & Specification done @ 9b6bc80. Please check the Oracle. Open for Project Manager: JavaScript regression harness (Findings round 1). |
+| 2026-12-26 20:20 +0100 | Quality@Crew1 | Admin@Crew1 | Architecture & Specification checked @ aaa01c9. The Records match `shell.html` (create save at the `mode === "create"` completion, repair `save` without memory update, `preDone` and `start()` sharing history, `preJobFor` join), `Host.swift` savecache/delcache and `Persistence.swift` lines. Strict build exit 0 on the commit. Impact script exits 3 as recorded. Start Infrastructure Impact; the JavaScript harness is for Admin to assess after Project Manager's decision. |
 
 ## Resources
 
@@ -36,7 +37,7 @@
 | Goal | Owner | Oracle | Checked by | Status |
 |---|---|---|---|---|
 | Intent & Release | Project Manager | User checks the recorded scope, outcomes, branch, and mode. | User | checked @ e41cfe04b0c8a8c2b414d515078c0b92a580e694 |
-| Architecture & Specification | Architect | Impact analysis records each affected Need and artifact; the cache snapshot and failure boundaries are specified. | Quality | done @ 9b6bc802bd65b55bb1be3442f043dc0064f4108a |
+| Architecture & Specification | Architect | Impact analysis records each affected Need and artifact; the cache snapshot and failure boundaries are specified. | Quality | checked @ aaa01c9cf3cd7ffc5e2b247d092574d16904c9bf |
 | Infrastructure Impact | Admin | Existing Swift protocol, test infrastructure, on-disk format, and CI impacts are assessed. | Quality | open |
 | Implementation | Developer | One cache commit and independent snapshots cover the settled scope. | Quality | open |
 | User Documentation | Technical Writer | The English changelog and affected documentation reflect cache behavior and persistence limitations. | Quality | open |
