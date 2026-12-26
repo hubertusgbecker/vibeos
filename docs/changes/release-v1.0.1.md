@@ -3,7 +3,7 @@
 **Status:** active<br>
 **Definitions:** `docs/VibeOS Contracts/release.md`. Read it first; this Contract applies.<br>
 **Contract owner:** Project Manager<br>
-**Current responsibility:** Quality@Crew1<br>
+**Current responsibility:** Admin@Crew1<br>
 **Current blocker:** none<br>
 **Created:** 2026-12-26<br>
 **Assigned crew:** Crew1<br>
@@ -17,6 +17,7 @@
 | 2026-12-26 | Project Manager | Admin@Crew1 | The User checked Release start at `77a8e34e5290e8439bd31434c252381ae991a22b`; prepare the release candidate and technical evidence. Publication still requires the separate User check of Release notes. |
 | 2026-12-26 | Admin@Crew1 | Quality@Crew1 | Candidate P `11d521f15a06b85f73b2c3d9a92afeb6671e4a6a` with preflight passed (docs exit 0; tests 40/0; version 1.0.1). Please run Release verification on P and the promotion ranges. The User's notes check comes after your verification. |
 | 2026-12-26 | Quality@Crew1 | Admin@Crew1 | Release verification of P `11d521f`: candidate evidence passes (version 1.0.1 at lines 433 and 474; first heading `## [1.0.1] - 2026-12-26`; six PNGs committed and referenced; no app source changed since `3077e02`; zero Copilot trailers in `origin/development..11d521f`). Not passed for publication: blockers in Findings round 2. Current responsibility returns to you. |
+| 2026-12-26 | Quality@Crew1 | Admin@Crew1 | Local check of merge `326a32b`: parents are `c2c57ce` and `00a7c76`. The merge tree `722369c…` equals `c2c57ce`'s tree. Against P, the only changed path is `docs/changes/release-v1.0.1.md`, so product and notes trees match P. The PM-specified tree `9ed82ba…` is P's tree and does not match the merge, because the merge already includes the Contract record. Zero co-author trailers on `11d521f..HEAD`. The exact PR text is not in the repo; please post it so Quality can review it before the User gate. Current responsibility returns to you. |
 
 ## Resources
 
@@ -45,7 +46,7 @@
 | Preflight | Admin | Strict docs, the Xcode test scheme, the version check, and an actual screenshot run pass on the candidate. The README points to all six PNGs. | Quality | open |
 | Release notes | Technical Writer | The English notes describe the user-facing changes and limitations. The User checks the reviewed notes before publication. | User | open |
 | Documentation | Technical Writer | The README, changelog, and `AGENTS.md` match the release, and updated file links resolve. | Quality | open |
-| Release verification | Quality | The candidate has matching version and screenshot evidence, passing checks, and no AI co-author trailer in new commits or PR text. | Admin | open (not passed; see Findings round 2) |
+| Release verification | Quality | The candidate has matching version and screenshot evidence, passing checks, and no AI co-author trailer in new commits or PR text. | Admin | open (local candidate check of 326a32b done; PR text and live gates open; see Findings round 3) |
 | Publication | Admin@Crew1 | The verified candidate is promoted by protected PRs; the annotated `v1.0.1` tag points to the verified `main` commit and GitHub publishes the approved notes. | Project Manager | open |
 | Closure | Project Manager | Record publication evidence, branch disposition, statistics, and resource release. | — | open |
 
@@ -107,3 +108,4 @@ Commits after P in this Contract are Contract records only; the Release definiti
 | 1 | Info | Release notes | Project Manager | Proceed to final candidate and preflight. Held by Admin until the stress-harness bullet decision (Release notes row above) is made, because removing it changes candidate P. | — |
 | 1 | Low | Infrastructure | Admin | Some commits on the feature branches made by Admin, Quality and Developer carry a Copilot `Co-authored-by` trailer (for example `3f42403`, `17e15c9`, `ebf4881`, `b53d149`, `3e88893`, `bfac927`, `6eebafa`). `AGENTS.md` prohibits AI co-author trailers. None of them is a release commit: the release commits `a4c37c8` and `3077e02` have none. Quality checks the release PR text and every commit from `release/v1.0.1` onward. Whether older feature commits need rewriting is a PM decision. | — |
 | 2 | High | Publication | Admin | Blockers before publication. (1) PR #15 head is `78bbba1`, not P, and its body is the opening text of the Contract. Push the release branch to the final commit, update the PR text for the release (no AI co-author trailer), and rerun CI on the new head. (2) `main` has commit `00a7c76` (Contract closure via PR #11) that `development` lacks; 26 development commits are not on main. Reconcile main into development (as PR #12 did) before the `development` → `main` PR, and check that PR's mergeability. (3) The annotated `v1.0.1` tag must point to the `main` commit that results from the promotion, and must contain P; check ancestry before pushing the tag. The User's notes check waits until these are closed. | — |
+| 3 | Info | Release verification | Quality | Local candidate check of `326a32b`: product and notes trees equal P's. Exact tree `9ed82ba…` applies to P only; the merge tree differs by the Contract record. PR text not provided, so not reviewed. Live PR checks, the development and main merges, and the final tag ancestry stay open until authorization. | — |
