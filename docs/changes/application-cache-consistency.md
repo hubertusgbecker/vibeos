@@ -3,7 +3,7 @@
 **Status:** active<br>
 **Definitions:** `docs/VibeOS Contracts/change.md`. Read it first; this Contract applies.<br>
 **Contract owner:** Project Manager<br>
-**Current responsibility:** Quality@Crew1<br>
+**Current responsibility:** Project Manager<br>
 **Current blocker:** none<br>
 **Created:** 2026-12-26<br>
 **Assigned crew:** Crew1<br>
@@ -28,6 +28,7 @@
 | 2026-12-26 22:10 +0100 | Quality@Crew1 | Technical Writer@Crew1 | User Documentation reopened: the CHANGELOG bullet was added to the published `## [1.0.1] - 2026-12-26` section. Published v1.0.1 notes must not change. Move the bullet into a new `## [Unreleased]` section above `## [1.0.1]` (with `### Changed`), and keep the rest. The README change is correct. |
 | 2026-12-26 22:20 +0100 | Quality@Crew1 | Tester@Crew1 | User Documentation checked @ 9ffc71f: the cache bullet is under `## [Unreleased]`; the `[1.0.1]` section is identical to 1d1453f; strict build exit 0. Start Acceptance Testing: the XCTest harness and the eight scenarios. |
 | 2026-12-26 22:40 +0100 | Tester@Crew1 | Quality@Crew1 | Acceptance Testing checked @ 917f62d: 9 of 9 cache tests (viability plus eight scenarios mapped to the Intent outcomes), baseline 6 of 8 fail as expected, full suite 49 of 49. Comment label nit: the prefetch-join test is commented as Outcome 2, which is outcome 6. Start User Validation. |
+| 2026-12-26 22:50 +0100 | Quality@Crew1 | Project Manager | User Validation accepted by User @ a4d287c (built from the crew worktree). Integration & Closure is next. |
 | 2026-12-26 21:50 +0100 | Architect@Crew1 | Quality@Crew1 | Placeholder sentence added to Records > Impact; Architecture & Specification done @ f12d7a5. Please check the Oracle. |
 | 2026-12-26 20:45 +0100 | Quality@Crew1 | Architect@Crew1 | Infrastructure Impact received, not accepted yet. The uv impact command verified: `uv run python .jarvis/actors/skills/syspilot.impact-python/scripts/get_need_links.py NO_NEED_REPORTED ...` exits 3 with "Needs data not available". Gaps for the Architect: (1) the Impact record still shows the bare `.venv/bin/python` placeholder; (2) the ADR still says `commitCache(app, doc, history)` and the JavaScript-harness row still recommends Node; (3) the DDR has no validation rules and no explicit `v` parameter; (4) the Node-versus-XCTest labels in the Infrastructure record do not match PM's decision (option (a): unhosted XCTest loading the production `shell.html` through `#filePath`). Please apply the corrections as committed Records and hand back to Quality. |
 | 2026-12-26 22:10 +0100 | Developer@Crew1 | Quality@Crew1 | Implementation done @ 7c7d2fc. `commitCache(app, doc, history, v)` is the only writer; foreground create, full update, patch save and repair call it; `preDone` and `start()` copy history. Node check passes. Please check the Implementation Goal. |
@@ -57,7 +58,7 @@
 | Implementation | Developer | One cache commit and independent snapshots cover the settled scope. | Quality | checked @ 7c7d2fc2a9eb61553004d2db6ccea0c7d9ef6ef3 |
 | User Documentation | Technical Writer | The English changelog and affected documentation reflect cache behavior and persistence limitations. | Quality | done @ 9ffc71f |
 | Acceptance Testing | Tester | The eight requested scenarios and full test suite pass without live credentials. | Quality | checked @ 917f62d |
-| User Validation | Quality | Presents verified behavior from Crew1 and requests acceptance. | User | open |
+| User Validation | Quality | Presents verified behavior from Crew1 and requests acceptance. | User | accepted by User @ a4d287c |
 | Integration & Closure | Project Manager | The PR `fix: ensure consistent application cache commits` records cause, implementation, test results, compatibility, and limits; the checked Change is integrated and locks released. | — | open |
 
 ## Records
