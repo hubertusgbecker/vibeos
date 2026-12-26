@@ -1,10 +1,10 @@
 # Release Contract: v1.0.1
 
-**Status:** active<br>
+**Status:** published<br>
 **Definitions:** `docs/VibeOS Contracts/release.md`. Read it first; this Contract applies.<br>
 **Contract owner:** Project Manager<br>
 **Current responsibility:** Project Manager<br>
-**Current blocker:** none<br>
+**Current blocker:** Admin check of Release verification and integration of this publication record<br>
 **Created:** 2026-12-26<br>
 **Assigned crew:** Crew1<br>
 **Operation Mode:** user-guided<br>
@@ -18,6 +18,7 @@
 | 2026-12-26 | Admin@Crew1 | Quality@Crew1 | Candidate P `11d521f15a06b85f73b2c3d9a92afeb6671e4a6a` with preflight passed (docs exit 0; tests 40/0; version 1.0.1). Please run Release verification on P and the promotion ranges. The User's notes check comes after your verification. |
 | 2026-12-26 | Quality@Crew1 | Admin@Crew1 | Release verification of P `11d521f`: candidate evidence passes (version 1.0.1 at lines 433 and 474; first heading `## [1.0.1] - 2026-12-26`; six PNGs committed and referenced; no app source changed since `3077e02`; zero Copilot trailers in `origin/development..11d521f`). Not passed for publication: blockers in Findings round 2. Current responsibility returns to you. |
 | 2026-12-26 | Quality@Crew1 | Admin@Crew1 | Local check of merge `326a32b`: parents are `c2c57ce` and `00a7c76`. The merge tree `722369c…` equals `c2c57ce`'s tree. Against P, the only changed path is `docs/changes/release-v1.0.1.md`, so product and notes trees match P. The PM-specified tree `9ed82ba…` is P's tree and does not match the merge, because the merge already includes the Contract record. Zero co-author trailers on `11d521f..HEAD`. The exact PR text is not in the repo; please post it so Quality can review it before the User gate. Current responsibility returns to you. |
+| 2026-12-26 | Admin@Crew1 | Project Manager | Published v1.0.1 and handed back the Contract at `39c2015`. Quality independently verified the tagged commit and release notes after publication. |
 
 ## Resources
 
@@ -25,8 +26,8 @@
 |---|---|---|
 | `release-slot` | Project Manager | held |
 | `Crew1` | Project Manager | held |
-| `development` | Project Manager | not held |
-| `main` | Admin | not held |
+| `development` | Project Manager | held for closure |
+| `main` | Admin | released |
 
 ## Intent
 
@@ -39,15 +40,15 @@
 | Goal | Owner | Oracle | Checked by | Status |
 |---|---|---|---|---|
 | Release start | Project Manager | The User checks this opened Contract at its recorded commit. | User | checked @ 77a8e34e5290e8439bd31434c252381ae991a22b |
-| Change inventory | Admin | The release scope lists all included Changes, their disposition, and the user-facing notes items. | Quality | open |
-| Version | Admin | Both Xcode marketing versions, the latest changelog heading, and the tag form agree on 1.0.1. | Quality | open |
-| Archive | Admin | The two closed Change Contracts are moved unchanged into `docs/changes/v1.0.1/`. | Quality | open |
-| Infrastructure | Admin | The clean GitHub destination, protected branch route, CI, and screenshot prerequisites are confirmed. | Quality | open |
-| Preflight | Admin | Strict docs, the Xcode test scheme, the version check, and an actual screenshot run pass on the candidate. The README points to all six PNGs. | Quality | open |
+| Change inventory | Admin | The release scope lists all included Changes, their disposition, and the user-facing notes items. | Quality | checked @ 11d521f |
+| Version | Admin | Both Xcode marketing versions, the latest changelog heading, and the tag form agree on 1.0.1. | Quality | checked @ 11d521f |
+| Archive | Admin | The two closed Change Contracts are moved unchanged into `docs/changes/v1.0.1/`. | Quality | checked @ a4c37c8 |
+| Infrastructure | Admin | The clean GitHub destination, protected branch route, CI, and screenshot prerequisites are confirmed. | Quality | checked @ 1d1453f |
+| Preflight | Admin | Strict docs, the Xcode test scheme, the version check, and an actual screenshot run pass on the candidate. The README points to all six PNGs. | Quality | checked @ 326a32b |
 | Release notes | Technical Writer | The English notes describe the user-facing changes and limitations. The User checks the reviewed notes before publication. | User | checked @ 326a32b (User decision `release_notes=approve` for the exact English `1.0.1` CHANGELOG section and candidate 326a32b, tree 722369c; recorded by PM, 14:03Z) |
-| Documentation | Technical Writer | The README, changelog, and `AGENTS.md` match the release, and updated file links resolve. | Quality | open |
-| Release verification | Quality | The candidate has matching version and screenshot evidence, passing checks, and no AI co-author trailer in new commits or PR text. | Admin | open (local candidate check of 326a32b done; PR text and live gates open; see Findings round 3) |
-| Publication | Admin@Crew1 | The verified candidate is promoted by protected PRs; the annotated `v1.0.1` tag points to the verified `main` commit and GitHub publishes the approved notes. | Project Manager | open |
+| Documentation | Technical Writer | The README, changelog, and `AGENTS.md` match the release, and updated file links resolve. | Quality | checked @ 1d1453f |
+| Release verification | Quality | The candidate has matching version and screenshot evidence, passing checks, and no AI co-author trailer in new commits or PR text. | Admin | done @ 1d1453f; Admin check pending |
+| Publication | Admin@Crew1 | The verified candidate is promoted by protected PRs; the annotated `v1.0.1` tag points to the verified `main` commit and GitHub publishes the approved notes. | Project Manager | checked @ 1d1453f |
 | Closure | Project Manager | Record publication evidence, branch disposition, statistics, and resource release. | — | open |
 
 ## Records
@@ -115,7 +116,7 @@ Commits after P in this Contract are Contract records only; the Release definiti
 
 | Release notes authorization | Commit / reference | Admin full-diff review | Quality full-diff review |
 |---|---|---|---|
-| User `release_notes=approve` (PM record, 14:03Z) for the exact English `[1.0.1]` section and candidate `326a32b` | `326a32b`; Contract record `d224ff4` | Admin: `d224ff4` vs `326a32b` differs only by this file. `0a8825f` vs `d224ff4`: merge of PR #15, development tree equal to `d224ff4` plus the promotion. `1d1453f` vs `0a8825f`: tree equal (no delta). P-to-main: product tree equal to P's; only `docs/changes/` and the release evidence differ | Quality pre-merge check of promotion (14:13Z), read-only; post-merge check of `1d1453f` and the tag target by Quality pending in Findings |
+| User `release_notes=approve` (PM record, 14:03Z) for the exact English `[1.0.1]` section and candidate `326a32b` | `326a32b`; Contract record `d224ff4` | Admin confirmed that only this Contract differs between P and R; both protected promotion merges preserve the candidate product tree. | Quality independently checked the final tag, P ancestry, Contract-only P-to-R diff, lack of co-author trailers, and published notes at `1d1453f`. |
 
 | P-to-R full diff review | Branch push | Tag push | Workflow / publication evidence |
 |---|---|---|---|
@@ -125,4 +126,13 @@ Commits after P in this Contract are Contract records only; the Release definiti
 
 | Back-merge / branch disposition | Pushes | Statistics | Lock release | Commit |
 |---|---|---|---|---|
-| Not applicable: `main` contains `development` and `release/v1.0.1` via PR #15 and PR #16. Branch disposition for PM | `release/v1.0.1` to `d224ff4`; `main` merge `1d1453f`; tag `v1.0.1`; release `v1.0.1` | Pending (PM) | `main` held by Admin until Admin releases it; `development`, `Crew1`, `release-slot` held by PM | pending |
+| The release content is on `development` and `main`; the post-tag Contract-only record still needs integration. | PRs #15 and #16 merged; annotated tag and GitHub release published. | Local ignored record `.syspilot/stats/release-v1.0.1-stat.md` generated by the Project Manager. | `main` released; Project Manager still holds `development`, `Crew1`, and `release-slot`. | Publication evidence at `39c2015`. |
+
+Post-tag CI: GitHub Actions run `51959568149` attempts 1 and 2 were
+cancelled before assigning a hosted runner or executing any job step. A third
+attempt was requested on the same `main` commit, `1d1453f`. The required PR
+checks in the Publication record passed before merging.
+
+Non-blocking follow-up: the comment in `VibeOS/shell.html` still names the old
+path of the archived complex-app Change Contract. It does not affect the app
+or the README links. Fix it separately without changing the release tag.
