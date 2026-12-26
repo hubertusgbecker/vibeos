@@ -3,7 +3,7 @@
 **Status:** active<br>
 **Definitions:** `docs/VibeOS Contracts/release.md`. Read it first; this Contract applies.<br>
 **Contract owner:** Project Manager<br>
-**Current responsibility:** Admin@Crew1<br>
+**Current responsibility:** Project Manager<br>
 **Current blocker:** none<br>
 **Created:** 2026-12-26<br>
 **Assigned crew:** Crew1<br>
@@ -110,3 +110,19 @@ Commits after P in this Contract are Contract records only; the Release definiti
 | 1 | Low | Infrastructure | Admin | Some commits on the feature branches made by Admin, Quality and Developer carry a Copilot `Co-authored-by` trailer (for example `3f42403`, `17e15c9`, `ebf4881`, `b53d149`, `3e88893`, `bfac927`, `6eebafa`). `AGENTS.md` prohibits AI co-author trailers. None of them is a release commit: the release commits `a4c37c8` and `3077e02` have none. Quality checks the release PR text and every commit from `release/v1.0.1` onward. Whether older feature commits need rewriting is a PM decision. | — |
 | 2 | High | Publication | Admin | Blockers before publication. (1) PR #15 head is `78bbba1`, not P, and its body is the opening text of the Contract. Push the release branch to the final commit, update the PR text for the release (no AI co-author trailer), and rerun CI on the new head. (2) `main` has commit `00a7c76` (Contract closure via PR #11) that `development` lacks; 26 development commits are not on main. Reconcile main into development (as PR #12 did) before the `development` → `main` PR, and check that PR's mergeability. (3) The annotated `v1.0.1` tag must point to the `main` commit that results from the promotion, and must contain P; check ancestry before pushing the tag. The User's notes check waits until these are closed. | — |
 | 3 | Info | Release verification | Quality | Local candidate check of `326a32b`: product and notes trees equal P's. Exact tree `9ed82ba…` applies to P only; the merge tree differs by the Contract record. PR text not provided, so not reviewed. Live PR checks, the development and main merges, and the final tag ancestry stay open until authorization. | — |
+
+### Publication
+
+| Release notes authorization | Commit / reference | Admin full-diff review | Quality full-diff review |
+|---|---|---|---|
+| User `release_notes=approve` (PM record, 14:03Z) for the exact English `[1.0.1]` section and candidate `326a32b` | `326a32b`; Contract record `d224ff4` | Admin: `d224ff4` vs `326a32b` differs only by this file. `0a8825f` vs `d224ff4`: merge of PR #15, development tree equal to `d224ff4` plus the promotion. `1d1453f` vs `0a8825f`: tree equal (no delta). P-to-main: product tree equal to P's; only `docs/changes/` and the release evidence differ | Quality pre-merge check of promotion (14:13Z), read-only; post-merge check of `1d1453f` and the tag target by Quality pending in Findings |
+
+| P-to-R full diff review | Branch push | Tag push | Workflow / publication evidence |
+|---|---|---|---|
+| R = `1d1453f` (merge of PR #16, parents `00a7c76` and `0a8825f`); P `11d521f` and `326a32b` are ancestors; no co-author trailer in `00a7c76..1d1453f` | `release/v1.0.1` at `d224ff4` (PR #15 merged as `0a8825f`); PR #16 merged as `1d1453f` | annotated `v1.0.1` (object `5e7f8c55d8c63ed101b8e1ca99efe8ba18690f71`) → commit `1d1453f`, contains P | PR #15 `test` SUCCESS on `d224ff4`; PR #16 `test` and `only-from-development` SUCCESS on `0a8825f`; GitHub release https://github.com/hubertusgbecker/vibeos/releases/tag/v1.0.1 (not draft, not prerelease, target `main`, notes = `[1.0.1]` section) |
+
+### Closure
+
+| Back-merge / branch disposition | Pushes | Statistics | Lock release | Commit |
+|---|---|---|---|---|
+| Not applicable: `main` contains `development` and `release/v1.0.1` via PR #15 and PR #16. Branch disposition for PM | `release/v1.0.1` to `d224ff4`; `main` merge `1d1453f`; tag `v1.0.1`; release `v1.0.1` | Pending (PM) | `main` held by Admin until Admin releases it; `development`, `Crew1`, `release-slot` held by PM | pending |
