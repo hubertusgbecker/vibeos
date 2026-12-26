@@ -55,7 +55,7 @@
 ### Impact
 
 Impact query: no start IDs, so no traversal. Command:
-`uv run --project . python .jarvis/actors/skills/syspilot.impact-python/scripts/get_need_links.py ROOT_VIBEOS --direction both --depth 2 --no-build` (run with uv; exit 3, "Needs data not available").
+`uv run --project . python .jarvis/actors/skills/syspilot.impact-python/scripts/get_need_links.py ROOT_VIBEOS --direction both --depth 2 --no-build` (run with uv; exit 3, "Needs data not available"). `ROOT_VIBEOS` is a placeholder start ID that the script accepts as an argument; it is not a Need ID, and the ontology holds no Need, so the command reports exit 3 instead of a traversal.
 The ontology holds 0 Need instances. The strict build (`-W --keep-going`) exits 0 and writes 0 per-ID Need files, so the script exits 3. No Need ID was reported. The artifacts below were identified directly from `VibeOS/shell.html`; they are not impact-tool evidence.
 
 | Artifact or Need | Disposition | Rationale | Commit |
