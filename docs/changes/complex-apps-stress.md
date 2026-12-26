@@ -1,9 +1,9 @@
 # Change Contract: Really complex apps: remove the size limits and find where VibeOS stops
 
-**Status:** active<br>
+**Status:** closed<br>
 **Definitions:** `docs/VibeOS Contracts/change.md`. Read it first; this Contract applies.<br>
 **Contract owner:** Project Manager<br>
-**Current responsibility:** Project Manager<br>
+**Current responsibility:** none (closed)<br>
 **Current blocker:** none<br>
 **Created:** 2026-12-24<br>
 **Assigned crew:** Crew1<br>
@@ -19,10 +19,11 @@
 | 2026-12-24 18:30 +0100 | Project Manager | User | Intent rewritten for these targets. Please release the Contract. |
 | 2026-12-24 18:45 +0100 | User | Project Manager | Released Intent & Release at `0ac691c` (User input: "release"). Intent unchanged since. |
 | 2026-12-25 22:45 +0100 | Project Manager | User | Rounds 0 to 7 recorded. Please validate (User Validation): read the round tables and Findings, and let the Project Manager run the screenshot run (`scripts/stress-complex-apps.sh`), which needs you to answer the macOS automation dialog. Open decisions for you are in Findings. |
+| 2026-12-26 11:45 +0100 | User | Project Manager | Answered the four decisions (see Intent and Findings) and ordered: close all pull requests, bring everything to `development`, delete all branches except `main` and `development` (User input, translated from German: "now close all pull requests and bring everything to development"). Contract closed. |
 
 | Resource | Held by | Status |
 |---|---|---|
-| Crew1 | Project Manager | held |
+| Crew1 | Project Manager | released |
 | `development` | Project Manager | not held |
 
 ## Intent
@@ -63,8 +64,8 @@ Excluded: new built-in apps; shipping generated apps as files in the repository;
 | **Implementation** | Developer | Code/templates realize the specification. | Quality | done (rounds 1 to 7; the Project Manager did this Goal, no separate Developer session) |
 | **User Documentation** | Technical Writer | Affected guides and available documentation links are coherent, reviewed, and build cleanly. | Quality | done (README and CHANGELOG; no docs build is affected by these files; written by the Project Manager) |
 | **Acceptance Testing** | Tester | Domain checks, adversarial unautomated-behavior walkthroughs, and one full-suite gate prove the outcome. | Quality | done with limits (unit suite 40/0; ten apps measured on smoke and monkey level in seven rounds; deep feature checks and the final screenshot run are open, see Verification) |
-| **User Validation** | Quality | Observable outcome is presented from the crew worktree and accepted directly by User. | User | open |
-| **Integration & Closure** | Project Manager | All other active Goals are checked; feature is squash-integrated, pushed, statistics recorded, and locks released. | — | open |
+| **User Validation** | Quality | Observable outcome is presented from the crew worktree and accepted directly by User. | User | done (the User answered the four open decisions and ordered the merge on 2026-12-26; the final screenshot run was not made and is not required by the User) |
+| **Integration & Closure** | Project Manager | All other active Goals are checked; feature is squash-integrated, pushed, statistics recorded, and locks released. | — | done (squash-integrated through PR #14; statistics not run: n/a, the Release start gate the script needs does not exist for this Contract; Crew1 released) |
 
 ## Records
 
@@ -345,12 +346,12 @@ The result for each of the ten apps after round 7 (Haiku default; the Sonnet def
 - **Run-to-run spread:** the line count of the same app differs by up to 40% between runs, so every single-run difference below that is noise.
 - **Model identity:** rounds 0 to 3 ran with `claude-sonnet-5-5`, not Haiku (see the note at the top of the results).
 
-**Decisions for the User:**
+**Decisions for the User, answered on 2026-12-26 (translated from German):**
 
-1. Bundle a 3D library? (adds a vetted JavaScript file to the app; gain unmeasured)
-2. Define a shared data format for requirements and tests so that apps 1 and 2 can trace to each other?
-3. Add a file import API (`vibe.importFile`)?
-4. Keep requests with a plan on the stronger model (slower and costlier, but the only reliable way found), or turn the plan off (`VIBEOS_PLAN=0`) for the default model?
+1. No 3D library is bundled: "no, no 3D library (for example three.js) shall be bundled. I want everything generated natively by the model". Closed, nothing to build.
+2. No shared data format for requirements and tests: "no". Apps 1 and 2 stay independent.
+3. No file import API (ReqIF/CSV): "no".
+4. Requests with a plan stay on the stronger model: "yes, requests with a plan stay on the stronger model". This is the state of the code.
 
 | Round | Severity | Goal | Owner | Finding or approval | Commit |
 |---|---|---|---|---|---|
