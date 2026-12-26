@@ -49,17 +49,29 @@
 
 ## Records
 
+### Change Inventory
+
+| Change | Integrated commit | Closed or User decision | Release notes classification | Example Sync |
+|---|---|---|---|---|
+| Complex-app stress testing and reliability (`complex-apps-stress`) | `6702a38` | Closed; archived in `docs/changes/v1.0.1/` at `a4c37c8` | App generation, interactions, and reliability | Not applicable; no examples directory |
+| Windows 95 system prompt; Jarvis ignore rules (`chore-prompt-win95-jarvis-gitignore`) | `0a3a372` | Closed; archived in `docs/changes/v1.0.1/` at `a4c37c8` | User-facing: Windows 95 visual guidance. Internal, no notes: Jarvis ignore rules | Not applicable; no examples directory |
+| README screenshot refresh (release preflight, not a Change) | `3077e02` | PM decision in Findings | Documentation only; not a user-facing feature | Not applicable |
+
+Archive check: both files at `docs/changes/v1.0.1/` are identical to their `HEAD` content before the move (`git diff` empty).
+
 ### Version
 
 **Version:** 1.0.1<br>
-**Tag:** `v1.0.1`
+**Tag:** `v1.0.1`<br>
+**Evidence:** `MARKETING_VERSION = 1.0.1` in both app configurations of `VibeOS.xcodeproj/project.pbxproj` (commit `a4c37c8`). No other target sets `MARKETING_VERSION`. The newest CHANGELOG heading is set after the Technical Writer's commit (see Findings).
 
-### Change Inventory
+### Infrastructure
 
-| Change | Integrated commit | Release notes classification | Example Sync |
-|---|---|---|---|
-| Complex-app stress testing and reliability | `6702a38` | App generation, interactions, and reliability | Not applicable; no examples directory |
-| Windows 95 prompt and Jarvis ignore rules | `0a3a372` | Windows 95 visual guidance; ignore rules are internal | Not applicable; no examples directory |
+- Destination: `origin` is `https://github.com/hubertusgbecker/vibeos.git`; default branch `main`; branches `development` and `main` exist.
+- Protected route: `main` requires PRs and the checks `test` and `only-from-development`, and enforces rules on admins. `development` requires `test`. Route: `release/v1.0.1` → `development` (PR, check `test`) → `main` (PR, checks `test` and `only-from-development`).
+- CI: `.github/workflows/ci.yml` runs `xcodebuild test -scheme VibeOS` on `macos-latest` on push to `main` and on PRs; `branch-policy.yml` allows PRs into `main` only from `development`.
+- Screenshot prerequisites: `VibeOSScreenshots` scheme is present; `uv` 0.13.7 is installed; the settings file is the main checkout's git-ignored `.env`, which the script finds through the git common directory; ad-hoc signing is used by the script.
+- Tooling change in this release: `scripts/capture-readme-screenshots.sh` now runs its Python through `uv run python` (`a4c37c8`), per AGENTS.md. Other scripts (`stress-complex-apps.sh`, `stress-direct.sh`) still call `python3`; they are not in this release's run and are noted, not changed.
 
 ### Preflight
 
@@ -72,3 +84,7 @@
 
 | Round | Severity | Goal | Owner | Finding or approval | Commit |
 |---|---|---|---|---|---|
+| 1 | Info | Infrastructure | Project Manager | Closed by Project Manager (CONSULTRESPOND): the Project Manager keeps `Crew1` and `release-slot` for this Contract; crew Actors do not take the crew lock. | — |
+| 1 | Info | Preflight | Project Manager | Closed by Project Manager: the six README PNGs are regenerated in this release by the User-required screenshot run, not as a new product Change. | `3077e02` |
+| 1 | Medium | Release notes | Project Manager | The Windows 95 guidance (`0a3a372`) is user-facing and needs a CHANGELOG entry under `[Unreleased]`. The Technical Writer writes it; the Jarvis ignore rules are internal. Open until the Technical Writer commits. | — |
+| 1 | Low | Infrastructure | Admin | Some commits on the feature branches made by Admin, Quality and Developer carry a Copilot `Co-authored-by` trailer (for example `3f42403`, `17e15c9`, `ebf4881`, `b53d149`, `3e88893`, `bfac927`, `6eebafa`). `AGENTS.md` prohibits AI co-author trailers. None of them is a release commit: the release commits `a4c37c8` and `3077e02` have none. Quality checks the release PR text and every commit from `release/v1.0.1` onward. Whether older feature commits need rewriting is a PM decision. | — |
