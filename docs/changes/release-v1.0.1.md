@@ -4,7 +4,7 @@
 **Definitions:** `docs/VibeOS Contracts/release.md`. Read it first; this Contract applies.<br>
 **Contract owner:** Project Manager<br>
 **Current responsibility:** Project Manager<br>
-**Current blocker:** Admin check of Release verification and integration of this publication record<br>
+**Current blocker:** Protected integration of the closure record<br>
 **Created:** 2026-12-26<br>
 **Assigned crew:** Crew1<br>
 **Operation Mode:** user-guided<br>
@@ -47,7 +47,7 @@
 | Preflight | Admin | Strict docs, the Xcode test scheme, the version check, and an actual screenshot run pass on the candidate. The README points to all six PNGs. | Quality | checked @ 326a32b |
 | Release notes | Technical Writer | The English notes describe the user-facing changes and limitations. The User checks the reviewed notes before publication. | User | checked @ 326a32b (User decision `release_notes=approve` for the exact English `1.0.1` CHANGELOG section and candidate 326a32b, tree 722369c; recorded by PM, 14:03Z) |
 | Documentation | Technical Writer | The README, changelog, and `AGENTS.md` match the release, and updated file links resolve. | Quality | checked @ 1d1453f |
-| Release verification | Quality | The candidate has matching version and screenshot evidence, passing checks, and no AI co-author trailer in new commits or PR text. | Admin | done @ 1d1453f; Admin check pending |
+| Release verification | Quality | The candidate has matching version and screenshot evidence, passing checks, and no AI co-author trailer in new commits or PR text. | Admin | checked @ 1d1453f |
 | Publication | Admin@Crew1 | The verified candidate is promoted by protected PRs; the annotated `v1.0.1` tag points to the verified `main` commit and GitHub publishes the approved notes. | Project Manager | checked @ 1d1453f |
 | Closure | Project Manager | Record publication evidence, branch disposition, statistics, and resource release. | — | open |
 
@@ -130,8 +130,13 @@ Commits after P in this Contract are Contract records only; the Release definiti
 
 Post-tag CI: GitHub Actions run `51959568149` attempts 1 and 2 were
 cancelled before assigning a hosted runner or executing any job step. A third
-attempt was requested on the same `main` commit, `1d1453f`. The required PR
-checks in the Publication record passed before merging.
+attempt was queued on the same `main` commit, `1d1453f`, when Admin checked
+Release verification. The required PR checks passed before merging. The
+User and Project Manager agreed that the extra push run is recorded but
+does not block closure (`post_tag_ci=close`); it is not a required gate in
+this Contract. Admin confirmed the tagged commit, its ancestry, the
+Contract-only tree difference, the published notes, and the absence of
+co-author trailers at `1d1453f`.
 
 Non-blocking follow-up: the comment in `VibeOS/shell.html` still names the old
 path of the archived complex-app Change Contract. It does not affect the app
