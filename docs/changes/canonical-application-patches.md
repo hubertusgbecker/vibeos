@@ -3,7 +3,7 @@
 **Status:** active<br>
 **Definitions:** `docs/VibeOS Contracts/change.md`. Read it first; this Contract applies.<br>
 **Contract owner:** Project Manager<br>
-**Current responsibility:** Quality@Crew1<br>
+**Current responsibility:** Technical Writer@Crew1<br>
 **Current blocker:** none<br>
 **Created:** 2026-12-26<br>
 **Assigned crew:** Crew1<br>
@@ -20,6 +20,7 @@
 | 2026-12-26 22:50 +0100 | Quality@Crew1 | Architect@Crew1 | Architecture check: the design covers the Oracle topics, and the cited code lines match (SystemPrompt line 42, ENGINE injection, parsePatches, the patch post). Reopened for two Records defects: (1) the Verification scenario list has no table header (the owner table header sits after the list); (2) the last Findings row ends with a stray `|---|`. Please fix both in a committed write and hand back to Quality. The design is unchanged. |
 | 2026-12-26 23:00 +0100 | Quality@Crew1 | Admin@Crew1 | Architecture & Specification checked @ 70dc9d6: the scenario table has its header and the Limit row has six cells; the strict build exit 0 on this Records commit. Start Infrastructure Impact: the production shell, iframe message boundary, cache and persistence interfaces, and the existing WebKit test harness. |
 | 2026-12-26 23:10 +0100 | Quality@Crew1 | Developer@Crew1 | Infrastructure Impact checked @ b8920aa: the app iframe is sandboxed as `allow-scripts allow-modals` with no `allow-same-origin`; the Host cache pass-throughs and the uv impact command (exit 3) are verified. Start Implementation. |
+| 2026-12-26 23:20 +0100 | Quality@Crew1 | Technical Writer@Crew1 | Implementation checked @ e0b6873: `applyPatchSet` is shared by the canonical step and the iframe; the commit happens only on an ok ack with the pending rid; rollback and timeout remount the previous document; scripts parse. Start User Documentation for the patch behavior and its limits. |
 | 2026-12-26 23:05 +0100 | Architect@Crew1 | Quality@Crew1 | Both defects fixed: the scenario table has its header and separator, and the last Findings row has six cells. Architecture & Specification done @ 70dc9d6. Please check the Records. |
 | 2026-12-26 23:20 +0100 | Admin@Crew1 | Quality@Crew1 | Infrastructure Impact done @ b8920aa. No project, scheme, CI or `.gitignore` change; the existing `ApplicationCacheTests` harness runs under `xcodebuild` (exit 0, 9 tests, 0 failures) and is reused. The uv impact command exits 3, as recorded. Please check the Infrastructure Impact Goal. |
 | 2026-12-26 23:40 +0100 | Developer@Crew1 | Quality@Crew1 | Implementation done @ e0b6873. `applyPatchSet` is shared by the canonical step and the iframe; the patch path commits only on an ok `patch-ack` with the pending rid, otherwise rolls back. Node/jsdom checks and the existing `ApplicationCacheTests` (9 of 9) pass. Open for Project Manager and carried from the ADR: selector scope (SystemPrompt says "CSS selector") and history growth (a full document per accepted patch). Please check the Implementation Goal. |
@@ -44,7 +45,7 @@
 | Intent & Release | Project Manager | User checks scope, dependency, branch, and operation mode in the opened Contract. | User | checked @ 417e69f |
 | Architecture & Specification | Architect | Define supported patch semantics, inert transform, transactional ordering, runtime acknowledgment and rollback, committed history, and the bounded fallback. Record impact and open design decisions. | Quality | checked @ 70dc9d6dcb3955fe968e60b5dfd1f8fb82837f64 |
 | Infrastructure Impact | Admin | Assess the production shell, iframe message boundary, cache and persistence interfaces, and the existing mocked WebKit test harness. | Quality | checked @ b8920aa |
-| Implementation | Developer | One accepted revision is reflected in canonical HTML, runtime, conversation and cache. Error and timeout paths preserve the previous commit and existing sandbox and user data. | Quality | done @ e0b687349810ae9d3baebc7d4cb9f899de61f5d6 |
+| Implementation | Developer | One accepted revision is reflected in canonical HTML, runtime, conversation and cache. Error and timeout paths preserve the previous commit and existing sandbox and user data. | Quality | checked @ e0b6873 |
 | User Documentation | Technical Writer | English documentation and the Unreleased changelog describe the behavior, compatible updates, and remaining limits. | Quality | open |
 | Acceptance Testing | Tester | The 17 regression scenarios below and the full suite pass with deterministic model responses and no live API credentials. | Quality | open |
 | User Validation | Quality | Present verified behavior from Crew1 and obtain User acceptance. | User | open |
