@@ -46,8 +46,8 @@ open app ─▶ shell sends the app name to the model
          ─▶ model streams back ONE self-contained HTML document
          ─▶ shell mounts it in a sandboxed iframe and injects the `vibe` API
          ─▶ the app runs locally, so most clicks cost nothing
-         ─▶ elements with an id (R1, R2, …) can report events to the model,
-            which answers with small patches or a new document
+         ─▶ elements marked data-ai (with an id R1, R2, …) report events to
+            the model, which answers with small patches or a new document
 ```
 
 A few design choices are worth knowing:
@@ -55,9 +55,9 @@ A few design choices are worth knowing:
 - **Small updates, not full re-renders.** For an event, the model usually
   answers with `<vibe-patch select="#R7">…</vibe-patch>` blocks. The shell swaps
   only that part of the page, so the app keeps running and few tokens are used.
-- **Isolated apps.** Each app lives in an iframe with `sandbox="allow-scripts"`.
-  It has no network, no cookies and no `localStorage`. Anything an app wants to
-  keep goes through `vibe.fs`.
+- **Isolated apps.** Each app lives in an iframe with `sandbox="allow-scripts allow-modals"`.
+  It has no network, no cookies and no `localStorage`. `alert`, `confirm` and
+  `prompt` open a native dialog. Anything an app wants to keep goes through `vibe.fs`.
 - **Live preview.** While an app streams in, a second script-free iframe shows
   the page as it grows.
 - **A thin native layer.** The Swift side hosts a `WKWebView`, streams requests
@@ -152,6 +152,8 @@ the `.env` in the project folder. Never commit your real `.env`; it is git-ignor
 | `VIBEOS_SYSTEM_IN_USER` | Put the rules in the first user message, for gateways that drop the `system` field | off |
 | `VIBEOS_CONCURRENCY` | Parallel generations, from 1 to 4 | `2` |
 | `VIBEOS_PREFETCH` | `0`, `false` or `off` disables background preparation. The desktop icons stay. | on |
+| `VIBEOS_PLAN` | `0`, `false` or `off` disables the short feature plan that a new app (not one of the common apps) gets before it is made. | on |
+| `VIBEOS_REQUEST_TIMEOUT` | Seconds that a model stream may stay silent before the request fails and is tried again. | 300 |
 | `VIBEOS_PREFETCH_APPS` | Comma separated list that replaces the default apps. Each app gets a desktop icon. An empty value means no app and no icon. | built-in list |
 | `VIBEOS_AUTOOPEN` | App to open right after start | none |
 | `VIBEOS_DATA_DIR` | Where cache, files and preferences are stored. Real environment only; a value in `.env` has no effect. | `~/Library/Application Support/VibeOS` |
@@ -187,8 +189,8 @@ what is sent to the model API you configured.
 | [`VibeOS/shell.html`](VibeOS/shell.html) | The whole desktop shell and the `vibe` API for apps |
 | [`VibeOSTests/`](VibeOSTests) | Unit tests for the client, `.env` parsing and storage |
 | [`VibeOSTests/Mocks/`](VibeOSTests/Mocks) | Fake Anthropic API used by the client tests |
-| [`VibeOSUITests/`](VibeOSUITests) | UI test that captures the README screenshots |
-| [`scripts/`](scripts) | Release helper: `capture-readme-screenshots.sh` |
+| [`VibeOSUITests/`](VibeOSUITests) | UI tests: the README screenshots and the complex-app stress tests |
+| [`scripts/`](scripts) | `capture-readme-screenshots.sh` (release helper) and `stress-complex-apps.sh` and `stress-direct.sh` (stress tests for complex apps) |
 | [`Screenshots/`](Screenshots) | PNG screenshots of the standard apps, shown in this README |
 | [`.github/workflows/`](.github/workflows) | CI: build and test on every push and pull request |
 

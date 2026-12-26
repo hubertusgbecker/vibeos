@@ -63,7 +63,9 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
 <script>
 (function () {
   "use strict";
-  var CACHE_V = 12;
+  var CACHE_V = 13;
+  // Output limit for making or changing an app. A complex app can be many thousands of tokens long.
+  var MAX_APP_TOKENS = 32000;
   var state = { wins: {}, seq: 0, fs: [], prefs: {}, ai: {}, aiSeq: 0, cache: {}, cacheReady: false, queue: [], z: 10 };
 
   function post(m) { try { window.webkit.messageHandlers.bridge.postMessage(JSON.stringify(m)); } catch (e) {} }
@@ -500,14 +502,17 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
   var BRIDGE = "<script>(function(){" +
     "function send(t){parent.postMessage({vibe:'event',text:t},'*');}" +
     "function pm(o){parent.postMessage(o,'*');}" +
-    "document.addEventListener('click',function(e){var t=e.target&&e.target.closest?e.target.closest('[id]'):null;" +
-    "if(t)send('user clicked element '+t.id);" +
-    "else if(e.target&&e.target.closest&&e.target.closest('button,a,[onclick],[data-vibe]'))console.warn('clickable element has no id');},true);" +
+    "document.addEventListener('click',function(e){var t=e.target&&e.target.closest?e.target.closest('[data-ai]'):null;" +
+    "if(t&&t.id)send('user clicked element '+t.id);},true);" +
     "document.addEventListener('keydown',function(e){if(e.key!=='Enter')return;var t=e.target&&e.target.closest?e.target.closest('[data-vibe-enter]'):null;" +
     "if(t&&t.id)send('user pressed Enter in element '+t.id);},true);" +
-    "document.addEventListener('change',function(e){var t=e.target;if(!t||!t.id||t.value==null)return;" +
+    "document.addEventListener('change',function(e){var t=e.target;if(!t||!t.id||t.value==null||!t.hasAttribute('data-ai'))return;" +
     "send('user typed \"'+String(t.value).slice(0,200)+'\" in element '+t.id);},true);" +
-    "var aiq={},ain=0;" +
+    "var aiq={},ain=0,ne=0;" +
+    "function rep(m){if(ne++<5)pm({vibe:'apperror',text:String(m).slice(0,400)});}" +
+    "setTimeout(function(){if(document.readyState!=='complete')rep('the page did not finish loading after 15 seconds (readyState '+document.readyState+')');},15000);" +
+    "window.addEventListener('error',function(e){rep((e.message||'error')+' (line '+(e.lineno||'?')+')'+(e.error&&e.error.stack?' '+String(e.error.stack).split('\\n').slice(0,3).join(' | '):''));});" +
+    "window.addEventListener('unhandledrejection',function(e){var r=e.reason;rep('unhandled rejection: '+(r&&r.stack?String(r.stack).split('\\n').slice(0,3).join(' | '):r));});" +
     "window.addEventListener('message',function(e){var d=e.data;if(!d)return;" +
     "if(d.vibe==='patch'){d.patches.forEach(function(p){var n=document.querySelector(p.select);if(n)n.innerHTML=p.html;});}" +
     "if(d.vibe==='fs-sync'){window.__vibeFS=d.files||[];window.dispatchEvent(new CustomEvent('vibe-fs',{detail:window.__vibeFS}));}" +
@@ -535,13 +540,65 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     "stop:function(){var s=window.vibe.camera._s;if(s){s.getTracks().forEach(function(t){t.stop();});window.vibe.camera._s=null;}}};" +
     "})();<\/script>";
   var CSP = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data:; font-src data:; media-src data: blob:">';
+  // Test hook (VIBEOS_STRESS). Runs inside the generated app: collects errors, blocked resources and simple measures,
+  // clicks every element with an R id, and reports once to the shell.
+  function stressProbe() {
+    var errs = [], csp = [], ctxs = {}, mut = 0;
+    function add(s) { if (errs.length < 25) errs.push(String(s).slice(0, 220)); }
+    window.addEventListener("error", function (e) { add("error: " + e.message + " (line " + (e.lineno || 0) + ":" + (e.colno || 0) + ", file " + String(e.filename).slice(0, 30) + ")" + (e.error && e.error.stack ? " " + String(e.error.stack).replace(/\s+/g, " ").slice(0, 160) : "")); });
+    window.addEventListener("unhandledrejection", function (e) { add("rejection: " + e.reason); });
+    document.addEventListener("securitypolicyviolation", function (e) { if (csp.length < 25) csp.push(e.violatedDirective + " " + String(e.blockedURI).slice(0, 40)); });
+    var ce = console.error;
+    console.error = function () { add("console.error: " + Array.prototype.join.call(arguments, " ")); try { ce.apply(console, arguments); } catch (x) {} };
+    var gc = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (t) { ctxs[t] = (ctxs[t] || 0) + 1; return gc.apply(this, arguments); };
+    // Count calls of browser features that the sandbox may block, to see which ones apps really use.
+    var apis = {};
+    function hit(k) { apis[k] = (apis[k] || 0) + 1; }
+    ["alert", "confirm", "prompt"].forEach(function (k) {
+      var o = window[k];
+      window[k] = function () { var r = o.apply(window, arguments); hit(k + " returned " + (r === undefined ? "undefined" : r === null ? "null" : String(r).slice(0, 12))); return r; };
+    });
+    ["requestPointerLock", "requestFullscreen", "webkitRequestFullscreen"].forEach(function (k) {
+      var o = Element.prototype[k]; if (o) Element.prototype[k] = function () { hit(k); return o.apply(this, arguments); };
+    });
+    function measure() {
+      var q = function (s) { return document.querySelectorAll(s).length; };
+      return { elements: q("*"), ids: q("[id]"), buttons: q("button,[role=button]"), inputs: q("input,textarea,select"),
+        canvases: q("canvas"), textChars: document.body ? document.body.innerText.length : 0 };
+    }
+    var started = false;
+    function go() {
+      if (started) return;
+      started = true;
+      new MutationObserver(function (m) { mut += m.length; }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
+      setTimeout(function () {
+        var sel = "[id],button,a,summary,[role=button],[role=tab],[role=menuitem],[onclick],input[type=checkbox],input[type=radio]";
+        var targets = Array.prototype.slice.call(document.querySelectorAll(sel)).filter(function (n) { return !/^(HTML|BODY)$/.test(n.tagName) && n.offsetParent !== null; }).slice(0, 120), i = 0;
+        (function next() {
+          if (i < targets.length) {
+            try { targets[i].dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })); } catch (x) { add("click: " + x.message); }
+            i++; setTimeout(next, 40); return;
+          }
+          setTimeout(function () {
+            var s = measure(); s.clicked = targets.length; s.mutations = mut; s.errors = errs; s.csp = csp; s.contexts = ctxs; s.apis = apis; s.readyState = document.readyState;
+            parent.postMessage({ vibe: "stress", stats: s }, "*");
+          }, 1500);
+        })();
+      }, 3000);
+    }
+    window.addEventListener("load", go);
+    // If the page never fires "load", measure anyway after 12 seconds and say so.
+    setTimeout(function () { if (!started) { add("the page did not finish loading, readyState " + document.readyState); go(); } }, 12000);
+  }
+  var STRESS = "<script>(" + stressProbe.toString() + ")();<\/script>";
   function withBridge(doc) {
     var snap = "<script>window.__vibeFS=" + JSON.stringify(state.fs).replace(/</g, "\\u003c") + ";<\/script>";
     // The bridge goes into the head, so vibe.* exists before the app's own scripts run.
     var inj = snap + BRIDGE + ENGINE;
     // The sandboxed iframe has no storage. A model often uses localStorage anyway, and the first call then throws.
     // This stand-in keeps the values in memory, so such an app still works while the window is open.
-    var head = CSP + inj + "<script>try{localStorage.getItem('x')}catch(e){var __m={};Object.defineProperty(window,'localStorage',{configurable:true,value:{getItem:function(k){return Object.prototype.hasOwnProperty.call(__m,k)?__m[k]:null},setItem:function(k,v){__m[k]=String(v)},removeItem:function(k){delete __m[k]},clear:function(){__m={}},key:function(i){return Object.keys(__m)[i]||null},get length(){return Object.keys(__m).length}}})}<\/script>";
+    var head = CSP + (window.VIBE_STRESS ? STRESS : "") + inj + "<script>try{localStorage.getItem('x')}catch(e){var __m={};Object.defineProperty(window,'localStorage',{configurable:true,value:{getItem:function(k){return Object.prototype.hasOwnProperty.call(__m,k)?__m[k]:null},setItem:function(k,v){__m[k]=String(v)},removeItem:function(k){delete __m[k]},clear:function(){__m={}},key:function(i){return Object.keys(__m)[i]||null},get length(){return Object.keys(__m).length}}})}<\/script>";
     if (/<head[^>]*>/i.test(doc)) doc = doc.replace(/<head[^>]*>/i, function (m) { return m + head; });
     else if (/^\s*<!doctype[^>]*>/i.test(doc)) doc = doc.replace(/^\s*<!doctype[^>]*>/i, function (m) { return m + head; });
     else doc = head + doc;
@@ -558,7 +615,9 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     var id = "w" + (++state.seq), n = Object.keys(state.wins).length;
     var w = { id: id, app: name, history: [], buf: "", busy: false, mode: "create" };
     w.el = el("div", "win raised"); w.el.id = "win-" + id;
-    w.el.style.left = (40 + n * 28) + "px"; w.el.style.top = (30 + n * 28) + "px"; w.el.style.width = "520px"; w.el.style.height = "380px";
+    // A new window is large, because complex apps need room. The user can still resize or maximize it.
+    var dsk = $("desktop"), ww = Math.max(520, Math.round(dsk.clientWidth * 0.8)), wh = Math.max(380, Math.round(dsk.clientHeight * 0.86));
+    w.el.style.left = (40 + n * 28) + "px"; w.el.style.top = (30 + n * 28) + "px"; w.el.style.width = ww + "px"; w.el.style.height = wh + "px";
     var bar = el("div", "titlebar");
     var bMin = el("button", "tbtn raised min-btn", "_"), bMax = el("button", "tbtn raised max-btn", "□"), bClose = el("button", "tbtn raised close-btn", "x");
     bar.appendChild(el("div", "title", name)); bar.appendChild(bMin); bar.appendChild(bMax); bar.appendChild(bClose);
@@ -597,9 +656,35 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
   }
   function mount(w, doc) {
     var f = document.createElement("iframe");
-    f.className = "app"; f.setAttribute("sandbox", "allow-scripts"); f.setAttribute("allow", "camera *; microphone *");
+    f.className = "app"; f.setAttribute("sandbox", "allow-scripts allow-modals"); f.setAttribute("allow", "camera *; microphone *");
     f.srcdoc = withBridge(doc);
-    w.pv = null; w.body.innerHTML = ""; w.body.appendChild(f); w.iframe = f; w.doc = doc;
+    w.pv = null; w.body.innerHTML = ""; w.body.appendChild(f); w.iframe = f; w.doc = doc; w.mountedAt = Date.now();
+  }
+
+  /* ---------- repair: an app that throws right after it starts goes back to the model ---------- */
+  var REPAIR_WINDOW_MS = 20000, REPAIR_MAX = 2;
+  function appError(w, text) {
+    if (!w.mountedAt || Date.now() - w.mountedAt > REPAIR_WINDOW_MS || (w.repairs || 0) >= REPAIR_MAX || w.busy) return;
+    w.errBuf = w.errBuf || [];
+    if (w.errBuf.length < 5) w.errBuf.push(String(text).slice(0, 400));
+    if (w.repairTimer) return;
+    w.repairPending = true;
+    w.repairTimer = setTimeout(function () { w.repairTimer = null; startRepair(w); }, 1500);
+  }
+  function startRepair(w) {
+    var errs = w.errBuf || []; w.errBuf = [];
+    if (!errs.length || w.busy || !state.wins[w.id]) { w.repairPending = false; return; }
+    w.repairs = (w.repairs || 0) + 1;
+    w.history.push({ role: "user", content: "REPAIR: the app threw these errors in the browser right after it started:\n" + errs.join("\n") +
+      "\nFind the cause and fix it. Keep every feature. Answer with ONE complete HTML document." });
+    w.buf = ""; w.mode = "repair"; w.busy = true;
+    post({ id: w.id, messages: w.history, max: MAX_APP_TOKENS, model: window.VIBE_MODEL_COMPLEX });
+  }
+  function repairDone(w, doc, trunc) {
+    w.repairPending = false; w.mode = "update";
+    if (!trunc && isFullDoc(doc)) { w.history.push({ role: "assistant", content: doc }); mount(w, doc); save(w); return; }
+    if (lastIsUser(w)) w.history.pop();
+    if (w.lastStats) stressReport(w, "ok", w.lastStats);   // the repair gave nothing usable: report what the first run measured
   }
 
   /* ---------- open an app: one window, one session ---------- */
@@ -613,8 +698,23 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     var qi = state.preQueue.indexOf(w.app);
     if (qi >= 0) state.preQueue.splice(qi, 1);
     w.history = [{ role: "user", content: JSON.stringify({ task: "create-app", app: w.app }) }];
-    w.buf = ""; w.mode = "create"; w.busy = true;
-    post({ id: w.id, messages: w.history, max: 3500 });
+    w.buf = ""; w.mode = "create"; w.busy = true; w.t0 = Date.now();
+    // A new app that is not one of the common apps is planned first: a short feature plan makes the app deeper.
+    if (window.VIBE_PLAN !== false && prefetchList().indexOf(w.app) < 0) {
+      w.mode = "plan";
+      post({ id: w.id, messages: [{ role: "user", content: JSON.stringify({ task: "plan-app", app: w.app }) }], max: 4000 });
+      return;
+    }
+    post({ id: w.id, messages: w.history, max: MAX_APP_TOKENS });
+  }
+  function planDone(w, plan) {
+    var spec = String(plan || "").trim().slice(0, 6000), req = { task: "create-app", app: w.app };
+    if (spec) req.plan = spec;
+    w.history = [{ role: "user", content: JSON.stringify(req) }];
+    w.buf = ""; w.mode = "create"; w.busy = true; w.planChars = spec.length;
+    // A request with a plan goes to the stronger model: with the plan in the request, the default model (Haiku) used its whole
+    // output budget without writing a single character in 9 of 10 stress runs (see docs/changes/complex-apps-stress.md, round 4).
+    post({ id: w.id, messages: w.history, max: MAX_APP_TOKENS, model: spec ? window.VIBE_MODEL_COMPLEX : undefined });
   }
   function openApp(name) {
     name = String(name || "").trim().slice(0, 60);
@@ -625,12 +725,21 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     if (!state.cacheReady) state.queue.push(w); else start(w);
   }
   function sendEvent(w, text) {
+    if (window.VIBE_STRESS) { w.stressEvents = (w.stressEvents || 0) + 1; return; }   // stress hook: count, do not ask the model
     if (w.busy) return;
     w.history.push({ role: "user", content: text });
     w.buf = ""; w.mode = "update"; w.busy = true;
-    post({ id: w.id, messages: w.history, max: 3500, model: window.VIBE_MODEL_COMPLEX });
+    post({ id: w.id, messages: w.history, max: MAX_APP_TOKENS, model: window.VIBE_MODEL_COMPLEX });
   }
   function save(w) { post({ control: "savecache", app: w.app, doc: w.doc || "", history: w.history, v: CACHE_V }); }
+  // Stress hook (VIBEOS_STRESS): one JSON result line per app for the test harness. Does nothing otherwise.
+  function stressReport(w, status, extra) {
+    if (!window.VIBE_STRESS) return;
+    var o = extra || {};
+    o.app = w.app; o.status = status; o.genSecs = w.genSecs || 0; o.genChars = w.genChars || 0; o.genLines = w.genLines || 0; o.events = w.stressEvents || 0;
+    o.repairs = w.repairs || 0; o.finalChars = (w.doc || "").length; o.planChars = w.planChars || 0;
+    post({ control: "stress", json: JSON.stringify(o) });
+  }
 
   function fsPersist() { post({ control: "savefs", user: "user", fs: state.fs }); renderIcons(); }
   function fsBroadcast(except) {
@@ -651,6 +760,8 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     for (var i = 0; i < ids.length; i++) { var c = state.wins[ids[i]]; if (c.iframe && c.iframe.contentWindow === e.source) { w = c; break; } }
     if (!w) return;
     if (d.vibe === "event") sendEvent(w, String(d.text).slice(0, 400));
+    else if (d.vibe === "apperror") appError(w, d.text);
+    else if (d.vibe === "stress") { w.lastStats = d.stats; if (!w.repairPending) stressReport(w, "ok", d.stats); }
     else if (d.vibe === "open") openApp(String(d.app).slice(0, 60));
     else if (d.vibe === "fs-write") {
       var path = String(d.path).slice(0, 200), f = state.fs.filter(function (x) { return x.path === path; })[0];
@@ -772,7 +883,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
       var n = state.preQueue.shift(), id = "p" + (++state.preSeq);
       var job = { id: id, app: n, history: [{ role: "user", content: JSON.stringify({ task: "create-app", app: n }) }], buf: "", win: null };
       state.pre[id] = job; state.preRunning++;
-      post({ id: id, messages: job.history, max: 3500 });
+      post({ id: id, messages: job.history, max: MAX_APP_TOKENS });
     }
   }
   function preEnd(job) { delete state.pre[job.id]; state.preRunning--; }
@@ -800,6 +911,12 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
 
   /* ---------- callbacks from the Swift host ---------- */
   window.vibeos = {
+    // The client starts an answer again after a failure in the middle of the stream: drop what was received so far.
+    restart: function (id) {
+      if (state.ai[id]) { state.ai[id].buf = ""; return; }
+      var j = state.pre[id]; if (j) { j.buf = ""; var jw = preWin(j); if (jw) jw.buf = ""; return; }
+      var w = state.wins[id]; if (w) w.buf = "";
+    },
     chunk: function (id, t) { if (state.ai[id]) { state.ai[id].buf += t; return; }
       var j = state.pre[id]; if (j) { j.buf += t; var jw = preWin(j); if (jw) { jw.buf = j.buf; showPreview(jw); } return; }
       var w = state.wins[id]; if (w) { w.buf += t; showPreview(w); } },
@@ -808,14 +925,17 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
       if (a) { delete state.ai[id]; if (a.win.iframe && a.win.iframe.contentWindow) a.win.iframe.contentWindow.postMessage(trunc ? { vibe: "ai-result", reqId: a.reqId, error: "The answer was too long." } : { vibe: "ai-result", reqId: a.reqId, text: a.buf }, "*"); return; }
       if (state.pre[id]) { preDone(state.pre[id], trunc); return; }
       var w = state.wins[id]; if (!w) return;
+      if (w.mode === "plan") { var plan = trunc ? "" : w.buf; w.buf = ""; planDone(w, plan); return; }
       w.busy = false; dropPreview(w);
       var doc = stripDoc(w.buf); w.buf = "";
+      if (w.mode === "repair") { repairDone(w, doc, trunc); return; }
+      if (w.mode === "create") { w.genSecs = Math.round((Date.now() - (w.t0 || Date.now())) / 100) / 10; w.genChars = doc.length; w.genLines = doc.split("\n").length; }
       if (trunc) {
         if (w.mode === "update") { if (lastIsUser(w)) w.history.pop(); return; }
-        w.el.classList.add("failed"); w.status.textContent = "The app was too big. Close the window and try again."; return;
+        w.el.classList.add("failed"); w.status.textContent = "The app was too big. Close the window and try again."; stressReport(w, "truncated"); return;
       }
       if (w.mode === "create") {
-        if (!isDoc(doc)) { w.el.classList.add("failed"); w.status.textContent = "The model did not send an app."; return; }
+        if (!isDoc(doc)) { w.el.classList.add("failed"); w.status.textContent = "The model did not send an app."; stressReport(w, "no-app"); return; }
         w.history.push({ role: "assistant", content: doc });
         mount(w, doc); save(w);
         return;
@@ -835,9 +955,12 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
       if (a) { delete state.ai[id]; if (a.win.iframe && a.win.iframe.contentWindow) a.win.iframe.contentWindow.postMessage({ vibe: "ai-result", reqId: a.reqId, error: String(msg || "error").slice(0, 500) }, "*"); return; }
       if (state.pre[id]) { preFail(state.pre[id], msg); return; }
       var w = state.wins[id]; if (!w) return;
+      if (w.mode === "plan") { w.buf = ""; planDone(w, ""); return; }   // no plan: make the app without one
       w.busy = false; w.buf = ""; dropPreview(w);
+      if (w.mode === "repair") { repairDone(w, "", true); return; }
       if (w.mode === "update") { if (lastIsUser(w)) w.history.pop(); return; }
       w.el.classList.add("failed"); w.status.textContent = "Failed: " + String(msg || "unknown error").slice(0, 500);
+      stressReport(w, "failed", { error: String(msg || "unknown error").slice(0, 200) });
     },
     cacheLoaded: function (obj) {
       state.cache = obj || {}; state.cacheReady = true;
@@ -888,6 +1011,19 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
   post({ control: "loadprefs" });
   post({ control: "loadfs", user: "user" });
   if (window.VIBE_AUTOOPEN) openApp(window.VIBE_AUTOOPEN);
+  // Stress hook: every 30 seconds one progress line per window, so a run that never finishes can be explained.
+  if (window.VIBE_STRESS) {
+    window.addEventListener("error", function (e) { state.shellErr = String(e.message || "error").slice(0, 200) + " (line " + (e.lineno || 0) + ")"; });
+    window.addEventListener("unhandledrejection", function (e) { state.shellErr = "rejection: " + String(e.reason).slice(0, 200); });
+    setInterval(function () {
+      Object.keys(state.wins).forEach(function (k) {
+        var w = state.wins[k];
+        post({ control: "stress", json: JSON.stringify({ app: w.app, status: "progress", phase: w.mode, busy: !!w.busy, bufChars: (w.buf || "").length,
+          repairs: w.repairs || 0, repairPending: !!w.repairPending, planChars: w.planChars || 0, mounted: !!w.iframe, docChars: (w.doc || "").length,
+          shellErr: state.shellErr || "", secs: Math.round((Date.now() - (w.t0 || Date.now())) / 1000) }) });
+      });
+    }, 30000);
+  }
   window.__vibeReady = true;
 })();
 </script></body></html>

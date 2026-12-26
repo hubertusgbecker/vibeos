@@ -15,7 +15,7 @@
 | Date-Time | From Actor | To Actor | Note |
 |---|---|---|---|
 | 2026-12-22 13:50 +0100 | Project Manager | User | Intent & Release recorded from the User's answers (tool: XCUITest target, folder: `Screenshots`, mode: autonomous, release hook: yes). Please release the Contract. |
-| Datum unbekannt (Chat) | User | Project Manager | Released Intent & Release at `8c9d2bf` (User input: "ja , freigabe für diesen contarct"). Crew1 work was done by the Project Manager directly in Crew1; no separate Actor session was started for the other Goals. |
+| Date unknown (chat) | User | Project Manager | Released Intent & Release at `8c9d2bf` (User input, translated from German: "yes, release for this contract"). Crew1 work was done by the Project Manager directly in Crew1; no separate Actor session was started for the other Goals. |
 | 2026-12-24 | User | Project Manager | Accepted the six screenshots as they are (User input: "screenshot_decision=accept"). Contract closed; archived to `docs/changes/v1.0.0/`. |
 
 ## Resources

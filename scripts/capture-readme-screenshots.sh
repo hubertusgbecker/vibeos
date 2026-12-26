@@ -37,7 +37,7 @@ xcodebuild test \
 xcrun xcresulttool export attachments --path "$RESULT" --output-path "$EXPORT" >/dev/null
 
 mkdir -p "$ROOT/Screenshots"
-python3 - "$EXPORT" "$ROOT/Screenshots" <<'PY'
+uv run python - "$EXPORT" "$ROOT/Screenshots" <<'PY'
 import json, os, shutil, sys
 
 export_dir, out_dir = sys.argv[1], sys.argv[2]
