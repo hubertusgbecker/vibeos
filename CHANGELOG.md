@@ -3,7 +3,7 @@
 All notable changes to this project are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [1.0.1] - 2026-12-26
 
 ### Changed
 - The apps the model makes now follow the Windows 95 look. The system prompt named Windows 98 before; it now says Windows 95 everywhere.
