@@ -47,11 +47,20 @@
 
 ### Dependency and impact
 
+Impact query: no start IDs, so no traversal. Command, run through uv:
+`uv run --project . python .jarvis/actors/skills/syspilot.impact-python/scripts/get_need_links.py ROOT_VIBEOS --direction both --depth 2 --no-build`
+exit 3, "Needs data not available" (0 Needs). `ROOT_VIBEOS` is a placeholder start ID that the script accepts as an argument; it is not a Need ID. The strict docs build exits 0. The artifacts below were identified directly; they are not impact-tool evidence.
+
 | Artifact or Need | Disposition | Rationale | Commit |
 |---|---|---|---|
 | Application cache consistency (PR #18) | Integrated baseline | Reuse `commitCache`; do not implement a second cache writer. | `e51e0e1` |
-| `VibeOS/shell.html` | In scope | The current patch path sends changes to the sandboxed iframe but commits the unchanged `w.doc` with the patch conversation. | `e51e0e1` |
-| `VibeOSTests/ApplicationCacheTests.swift` | Existing test harness | Drives the production shell with a fake bridge/model and the real disk store in a temporary directory. Validate suitability for runtime acknowledgments and restart. | `e51e0e1` |
+| `VibeOS/shell.html` | In scope | `done` (the `patch` branch), `parsePatches`, `commitCache` and the bridge `patch` handler inside `BRIDGE` change. `applyPatchSet` is added and injected into the bridge the way `ENGINE` is. | `e51e0e1` |
+| `VibeOS/SystemPrompt.swift` | No change | The model instruction (lines 41–42) stays as written. Selector scope is an open Finding. | — |
+| `VibeOS/Host.swift` | No change | `savecache` is a pass-through. The iframe acknowledgment stays inside the shell and never reaches Swift. | — |
+| `VibeOS/Persistence.swift` | No change | Disk format, file location and the single writer are unchanged. | — |
+| `VibeOSTests/ApplicationCacheTests.swift` | Existing test harness | `CacheShell` drives the production shell with a fake model and a real store in a temporary directory, loaded through `#filePath`. It can drive the acknowledgment; Infrastructure Impact (Admin) confirms the scope. | `e51e0e1` |
+| `VibeOSTests/PersistenceTests.swift` | No change | Covers the Swift store only. | — |
+| `VibeOS.xcodeproj`, CI, `.gitignore` | No change | No file is added. Infrastructure Impact (Admin) confirms. | — |
 
 ### Transaction boundary
 
@@ -66,9 +75,32 @@ runtime-only target is a rejection, not a reason to save stale source. Use a
 bounded full-document fallback when appropriate and do not change user data
 persistence or add disk acknowledgments.
 
-### Verification
+### Architecture Decision Records (ADR)
 
-| # | Regression scenario |
+| Decision | Rationale | Commit |
+|---|---|---|
+| A patch set is a transaction on the canonical document. The candidate is `applyPatchSet` run on an inert parse of `w.doc`. The runtime confirms the same set on its live DOM. Only an `ok` acknowledgment with the matching request id updates `w.doc`, `w.history` and `commitCache`, in that order. Any other outcome commits nothing and remounts `w.doc`, the previous committed revision. | The Observable outcome requires that rejected, partial, stale or unacknowledged updates cannot change the document, the history or the cache. | — |
+| Supported selector: `#` followed by an identifier of ASCII letters, digits, `-` and `_`, starting with a letter. The target must match exactly one element in the candidate. Zero or several matches reject the whole set. | Model examples use ids (`#R7`). Exact-one matching makes sequential resolution deterministic. The prompt still says "CSS selector"; see Findings. | — |
+| `applyPatchSet(root, patches)` is one function in `shell.html`. The parent calls it on the inert document. The bridge receives it with `.toString()`, as `ENGINE` already does. | One rule on both sides keeps the runtime and the canonical document from drifting apart. | — |
+| The inert transform parses with `new DOMParser().parseFromString(w.doc, 'text/html')` and sets each payload with `innerHTML` in that document. No script runs and no resource loads during the transform. A payload that contains a `script` element rejects the whole set. | Do not execute app scripts in the transformation. Patches add no script, so canonical and runtime stay equal. | — |
+| The committed history replaces the raw patch text with the accepted candidate as one assistant message, a full document. | Later model requests must reflect the canonical source. Patch text alone does not describe the document. Each accepted patch adds a full document to history; this is a limit (see Findings). | — |
+| The canonical text is the doctype, if the candidate has one, plus `documentElement.outerHTML`. A non-full canonical document is normalized to a full document on its first accepted patch. | Browsers already build the same tree from the fragment. The normalization is recorded as a limit. | — |
+| Acknowledgment: the `patch` message carries `rid`. The iframe replies `{vibe:'patch-ack', rid, ok, error}`. The parent accepts it only if `rid` equals the pending request and `e.source` is the current iframe's `contentWindow`. Timeout: 3000 ms, then rollback. | The runtime acknowledgment is the only confirmation needed. No disk acknowledgment is added, as the Intent requires. | — |
+| `w.busy` stays true from send until acknowledgment or rollback, so user events and repairs cannot interleave with a pending patch. | Reuses the existing guard in `sendEvent`; no new queue. | — |
+| Fallback: a response that is a full document follows the existing full-update path. A rejected patch set is not retried and causes no extra request. Plain text leaves the document unchanged, as today. Patches in repair mode are unchanged from today. | Bounded fallback under the Intent, with no generation protocol change. | — |
+| Persistence is unchanged: `commitCache` is the only writer, `CACHE_V`, the disk format and the Swift bridge stay as they are. | Intent scope. | — |
+
+### Design Decision Records (DDR)
+
+| Decision | Rationale | Commit |
+|---|---|---|
+| Duplicate matches reject the set; the first match is never used. | Exact-one matching is the only deterministic rule. | — |
+| The shell-side check repeats the canonical check on the live DOM. A live-only target (for example runtime-created) is rejected in the canonical step first, so no stale source is saved. | Scenario 16: runtime-only targets are rejected safely. | — |
+| A late acknowledgment after remount, closure or a new request is ignored. | The request id and source check reject it. | — |
+| The window closed before acknowledgment: no commit; the closed window is not remounted. | Nothing visible depends on a closed window. | — |
+| The constant is `PATCH_ACK_MS = 3000`. | Bounded wait for a synchronous apply in the same frame. | — |
+
+### Verification
 |---|---|
 | 1 | A valid patch updates the canonical source. |
 | 2 | Multiple patches produce a deterministic result. |
@@ -94,4 +126,8 @@ persistence or add disk acknowledgments.
 ### Findings & Final Approval
 
 | Round | Severity | Goal | Owner | Finding or approval | Commit |
-|---|---|---|---|---|
+|---|---|---|---|---|---|
+| 1 | Info | Architecture & Specification | Architect | The current patch path commits the unchanged `w.doc` with the raw patch text in history (`shell.html`, the `done` handler: `save`/`commitCache` after `postMessage`). Reopening a patched app therefore loses the patch. This Change fixes it through the transaction in the ADR. | — |
+| 1 | — | Architecture & Specification | Architect | Open for Project Manager: selector scope. The model prompt says "CSS selector" (`SystemPrompt.swift` line 42), but the ADR accepts only `#identifier`. Option (a), recommended: keep the prompt and reject other selectors as a whole set. Option (b): change the prompt to `#id`, which changes the generation protocol text, excluded by the Intent. | — |
+| 1 | — | Architecture & Specification | Architect | Open for Project Manager and User: history grows by one full document per accepted patch. The existing repair and full-update paths already add full documents, so this is not new in kind. History compaction is out of scope. | — |
+| 1 | — | Architecture & Specification | Architect | Limit: a non-full canonical document becomes a full document on its first accepted patch (normalization), and the runtime shows the same tree. | — |---|
