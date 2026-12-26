@@ -47,11 +47,39 @@
 
 ### Impact
 
+Impact query: no start IDs, so no traversal. Command:
+`.venv/bin/python .jarvis/actors/skills/syspilot.impact-python/scripts/get_need_links.py <NEED_ID> --direction both --depth 2 --no-build`.
+The ontology holds 0 Need instances. The strict build (`-W --keep-going`) exits 0 and writes 0 per-ID Need files, so the script exits 3. No Need ID was reported. The artifacts below were identified directly from `VibeOS/shell.html`; they are not impact-tool evidence.
+
 | Artifact or Need | Disposition | Rationale | Commit |
 |---|---|---|---|
 | `VibeOS/shell.html` | In scope | Foreground writes currently bypass memory, and cache hits share mutable history. | `3b7611d` |
 | Swift cache bridge and store | Preserve interface | Use the established payload and disk format; no acknowledgment or atomic persistence change. | `3b7611d` |
 | Patch completion | Retain legacy persistence scope | Record patch history with the unchanged canonical document; do not persist the live patched DOM. | `3b7611d` |
+| `VibeOS/Host.swift` (`savecache`, `loadcache`, `delcache`, lines 203–208) | No change | Pass-through to `store`; the payload and the `v` field are unchanged. | — |
+| `VibeOS/Persistence.swift` (`saveCache` line 39, `deleteCache` line 44, `loadCacheJSON` line 47) | No change | Disk format and file location unchanged; `loadCacheJSON` returns the saved entries on restart. | — |
+| `VibeOSTests/PersistenceTests.swift` | No change | Existing XCTest cases cover the Swift store only; no shell JavaScript is run by XCTest. | — |
+| JavaScript regression tests for `shell.html` | Open, see Findings | No JavaScript test harness exists in the repo; the Oracle needs one. Decision for Project Manager. | — |
+
+### Architecture Decision Records (ADR)
+
+| Decision | Rationale | Commit |
+|---|---|---|
+| One function, `commitCache(app, doc, history)` in `shell.html`, is the only writer of the cache. It sets `state.cache[app]` and posts `savecache` with the same `doc`, `history` and `CACHE_V`. Every writer calls it: foreground create, prefetch completion, full update, repair. | Memory and disk are written from the same values in one place, so they cannot diverge. | — |
+| Commit and open each copy the history. The copy is a JSON round trip of the `[{role, content}]` array; it holds only strings, so the copy is exact. The cache keeps its own copy; each window keeps another. | Active history edits never change the cache. | — |
+| Patches: the commit uses `w.doc`, the last canonical document, and the history with the raw patch text, as today. The live DOM is never serialized. | Keeps the existing patch-history save and the Intent's limit. | — |
+| No change to `CACHE_V`, the disk schema, the `savecache`/`loadcache` payload, or the Swift bridge. No persistence acknowledgment. | Intent scope. An in-memory commit does not confirm disk persistence; the Swift side returns no result. | — |
+
+### Design Decision Records (DDR)
+
+| Decision | Rationale | Commit |
+|---|---|---|
+| Foreground create completion (`done`, `mode === "create"`, full document) calls `commitCache` instead of `save(w)` alone. | Today it writes disk but not memory, so the same session regenerates the app on reopen. | — |
+| Full update and repair completion call `commitCache`, which replaces the memory entry. | Today the disk gets the new document but memory keeps the old entry, so a reopen in the same session shows stale content. | — |
+| `preDone` stores a copy of `job.history` in the cache and gives the window its own copy. | Today both share one array, so edits to the open window change the cache. | — |
+| `start()` cache hit sets `w.history` to a copy of `hit.history`. | Same reason as above; the joined prefetch path (`preJobFor`) keeps its existing behavior. | — |
+| Truncated or failed responses (`trunc`, `fail`, `repairDone` with no usable document, `preDone` failure) call no commit. The window copy is the only history changed (the existing pop of the last user message). | The cache keeps the last valid snapshot. | — |
+| Prefetch join stays as is: `preJobFor` finds the job, so no second request. | Already the rule (`start()`); the Oracle checks it. | — |
 
 ### Verification
 
@@ -61,4 +89,6 @@
 ### Findings & Final Approval
 
 | Round | Severity | Goal | Owner | Finding or approval | Commit |
-|---|---|---|---|---|
+|---|---|---|---|---|---|
+| 1 | Info | Architecture & Specification | Architect | Gaps found in `shell.html`: foreground create and full update/repair write disk without updating memory; cache hits and prefetch completion share the history array with the open window. Specified in ADR and DDR. | — |
+| 1 | — | Architecture & Specification | Architect | Open for Project Manager: the Oracle asks for regression tests, but the repo has no JavaScript harness (`VibeOSTests` is XCTest only). Options: (a) a Node built-in test (`node --test`) that runs the `<script>` of `shell.html` against a small DOM stub, with no new npm dependency; (b) XCTest with a `WKWebView`. Architect's recommendation: (a). A new test harness is tooling, so Admin assesses it under Infrastructure Impact. | — |
