@@ -1,10 +1,10 @@
 # Change Contract: Application cache consistency
 
-**Status:** active<br>
+**Status:** closed (effective on integration of PR #18)<br>
 **Definitions:** `docs/VibeOS Contracts/change.md`. Read it first; this Contract applies.<br>
 **Contract owner:** Project Manager<br>
-**Current responsibility:** Project Manager<br>
-**Current blocker:** none<br>
+**Current responsibility:** Project Manager until integration<br>
+**Current blocker:** Required PR CI until integration<br>
 **Created:** 2026-12-26<br>
 **Assigned crew:** Crew1<br>
 **Branch:** `fix/application-cache-consistency`<br>
@@ -34,13 +34,14 @@
 | 2026-12-26 22:10 +0100 | Developer@Crew1 | Quality@Crew1 | Implementation done @ 7c7d2fc. `commitCache(app, doc, history, v)` is the only writer; foreground create, full update, patch save and repair call it; `preDone` and `start()` copy history. Node check passes. Please check the Implementation Goal. |
 | 2026-12-26 22:30 +0100 | Technical Writer@Crew1 | Quality@Crew1 | User Documentation done @ 98d2f68. README "Apps that stay" describes the latest complete version and that a failed or cut-off answer leaves it unchanged. CHANGELOG [Unreleased] Changed entry covers reopen behavior, the history copy, the no-reply limit (no disk-write confirmation) and the unchanged cache format. Strict docs build exit 0. Please check the User Documentation Goal; Acceptance Testing (Tester) follows. |
 | 2026-12-26 22:50 +0100 | Technical Writer@Crew1 | Quality@Crew1 | User Documentation done @ 9ffc71f (reopened by 43578aa). The cache entry moved from published `## [1.0.1]` into a new `## [Unreleased]` above it, with `### Changed`; the `[1.0.1]` section is identical to the published text (checked against `1d1453f`). README unchanged. Strict docs build exit 0. Branch note for Admin/PM: this branch does not contain `1d1453f`; syncing with main is their decision. Please check the User Documentation Goal. |
+| 2026-12-26 | Project Manager | — | Quality confirmed Infrastructure Impact; the Project Manager re-ran all 49 tests on the sanitized PR head `9976032`. Close on protected squash integration of PR #18 and release the reservations. |
 
 ## Resources
 
 | Resource | Held by | Status |
 |---|---|---|
-| `Crew1` | Project Manager | held |
-| `development` | Project Manager | not held |
+| `Crew1` | Project Manager | release after integration |
+| `development` | Project Manager | acquire for integration; release afterward |
 
 ## Intent
 
@@ -54,12 +55,12 @@
 |---|---|---|---|---|
 | Intent & Release | Project Manager | User checks the recorded scope, outcomes, branch, and mode. | User | checked @ e41cfe04b0c8a8c2b414d515078c0b92a580e694 |
 | Architecture & Specification | Architect | Impact analysis records each affected Need and artifact; the cache snapshot and failure boundaries are specified. | Quality | checked @ 6e8f34f |
-| Infrastructure Impact | Admin | Existing Swift protocol, test infrastructure, on-disk format, and CI impacts are assessed. | Quality | done @ 6673cc9 |
+| Infrastructure Impact | Admin | Existing Swift protocol, test infrastructure, on-disk format, and CI impacts are assessed. | Quality | checked @ 6673cc9 |
 | Implementation | Developer | One cache commit and independent snapshots cover the settled scope. | Quality | checked @ df1aa65 |
 | User Documentation | Technical Writer | The English changelog and affected documentation reflect cache behavior and persistence limitations. | Quality | checked @ efb60a3 |
 | Acceptance Testing | Tester | The eight requested scenarios and full test suite pass without live credentials. | Quality | checked @ dac6dc3 |
 | User Validation | Quality | Presents verified behavior from Crew1 and requests acceptance. | User | checked @ afea271 |
-| Integration & Closure | Project Manager | The PR `fix: ensure consistent application cache commits` records cause, implementation, test results, compatibility, and limits; the checked Change is integrated and locks released. | — | open |
+| Integration & Closure | Project Manager | The PR `fix: ensure consistent application cache commits` records cause, implementation, test results, compatibility, and limits; the checked Change is integrated and locks released. | — | done @ 9976032 (effective on integration and resource release) |
 
 ## Records
 
@@ -106,7 +107,7 @@ The ontology holds 0 Need instances. The strict build (`-W --keep-going`) exits 
 | Surface | Change or assessment | Rationale | Commit |
 |---|---|---|---|
 | `.github/workflows/ci.yml` | No change | The decided harness is an XCTest in `VibeOSTests`, which the existing `xcodebuild test -scheme VibeOS` step runs. No new step is needed. The Node fallback would need one added step (`node --test`), and would be a separate Admin change. | — |
-| `VibeOS.xcodeproj` (`project.pbxproj`) | No change | Test files in `VibeOSTests/` are picked up by synchronized groups (`PBXFileSystemSynchronizedRootGroup`, 2 groups in the project). No file must be registered by hand. | — |
+| `VibeOS.xcodeproj` (`project.pbxproj`) | No change | The synchronized `VibeOSTests` group picks up test files without manual registration. | — |
 | `VibeOS.xcodeproj/xcshareddata/xcschemes/VibeOS.xcscheme` | No change | `VibeOSTests` is a testable (`skipped = "NO"`), so new XCTest cases run in the existing `test` action. | — |
 | `VibeOSTests` unit-test target (no `TEST_HOST`, no `BUNDLE_LOADER`) | Constraint on the XCTest harness | The unit-test bundle is not hosted, so `Bundle.main` is the test runner. The shell is loaded in `VibeOS/Host.swift:144` through `Bundle.main.url(forResource: "shell", …)`, which returns nil there. The harness resolves `shell.html` through `#filePath`, not the bundle. | — |
 | `package.json` / npm | No change | None exists. The decided XCTest harness needs no npm manifest. | — |
@@ -131,6 +132,11 @@ publication commits for the main evidence are:
 `9ffc71f` → `efb60a3` (documentation), `917f62d` → `dac6dc3` (tests),
 `a4d287c` → `afea271` (User validation), and `97c285c` → `f685e13` (handoff).
 
+Integration: PR #18 targets `development` and requires the existing `test`
+check. The Project Manager recorded local statistics in the ignored
+`.syspilot/stats/application-cache-consistency-stat.md` file. The follow-up
+canonical patch Change starts only after merge and crew release.
+
 | Owner | Command, walkthrough, or review | Outcome | Commit |
 |---|---|---|---|
 | Developer | Node check (read-only): `shell.html` parses; `commitCache` extracted from the file. A valid commit writes `state.cache` and one `savecache` with the same values; a caller's later edit to its history does not reach the cache; wrong `v`, non-`isDoc` doc, bad role, empty app and app over 60 characters are refused with no write. `save(` no longer appears in `shell.html`. | Pass by code run; the Swift suite is not affected (no Swift file changed) | 7c7d2fc |
@@ -140,6 +146,7 @@ publication commits for the main evidence are:
 | Tester | Baseline comparison: the same nine tests against the parent of `7c7d2fc` (`cd28f81`, pre-change `shell.html`), in a temporary worktree (removed). | Six fail, as the Intent predicts: (1) reopen regenerates (`Notepad shows v1` times out); (2), (7), (8) update never reaches memory (`shows v2` times out); (3) repair (`Calculator shows v2` times out); (5) restart shows the old version. Outcomes (4) and (6) pass on the baseline, so they guard against regression only. | cd28f81 |
 | Tester | Full suite: `xcodebuild test -project VibeOS.xcodeproj -scheme VibeOS -destination 'platform=macOS'` at 917f62d. The branch does not contain `main` 1d1453f (not run). | `TEST SUCCEEDED`; `Executed 49 tests, with 0 failures`. | 917f62d |
 | Tester | Walkthrough by code reading (not run as a shell): the `commitCache` validation (`shell.html`, `commitCache`) is exercised by the scenarios only through valid input. Invalid input cases are not covered by the eight scenarios. | Not tested by the harness; the Developer's Node check (7c7d2fc) covers them. | 917f62d |
+| Project Manager | `xcodebuild test -project VibeOS.xcodeproj -scheme VibeOS -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO` on the sanitized publication tree. | 49 tests, zero failures, including the nine cache tests. | `9976032` |
 
 ### Findings & Final Approval
 
