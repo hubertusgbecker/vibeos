@@ -3,6 +3,11 @@
 All notable changes to this project are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Changed
+- Reopening an app shows its latest complete version, after generation, a full update, a repair or a background preparation. Edits in an open app no longer change the cached copy of its conversation, and a failed or cut-off answer leaves the cache unchanged. The cache is written to the Mac store without a reply from it, so the shell cannot confirm that a write reached the disk. The cache format is unchanged.
+
 ## [1.0.1] - 2026-12-26
 
 ### Changed
