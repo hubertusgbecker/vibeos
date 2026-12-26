@@ -5,6 +5,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- Stress harness for complex apps: `scripts/stress-complex-apps.sh <round>` (XCUITest, with screenshots) and `scripts/stress-direct.sh <round>` (starts the built app directly, no automation permission) make ten complex apps (for example automotive requirements management with traceability, a 3D game, a spreadsheet) in the real app and write a result table to `build/stress/`. The shell has a test hook `VIBEOS_STRESS` for it. See `docs/changes/complex-apps-stress.md`.
+
+### Changed
+- The three size limits for apps are gone: the prompt no longer says "under 180 lines", the shell asks for up to 32000 output tokens (was 3500), and the client cap is 64000 (was 8192). Apps are now much longer and more complete.
+- A click or an edit goes to the model only when the element has the attribute `data-ai` (and an id). Before, every element with an id sent an event, which cost one model request per click. Script can still call `vibe.event(text)`. Cached apps are made again (`CACHE_V` 13).
+- New windows open at 80% of the desktop width and 86% of its height (minimum 520 by 380 pixels).
+- Apps may use `alert`, `confirm` and `prompt`: the iframe sandbox now has `allow-modals`, and the host opens a native dialog (also for `prompt`, which had no handler). Before, `confirm` and `prompt` returned at once with "no" and "nothing", so delete confirmations and rename dialogs of generated apps did nothing.
+- An app that throws an uncaught error within 20 seconds after it starts goes back to the stronger model once or twice with the error text. The full document that comes back replaces the app.
+- An answer that is cut at the token limit is continued up to three times (for requests with a limit of 4000 tokens or more). A stream that ends without a stop reason counts as a failure and is tried again, and the shell drops the partial text of the failed try. Before, the text of two tries could end up in one app.
+- A new app that is not one of the common apps gets a short feature plan from the model first, and the plan goes into the request that makes the app. A request with a plan goes to the stronger model, because the default model used up its whole output budget without writing text when a plan was present. `VIBEOS_PLAN=0` turns the plan off.
+
 ## [1.0.0] - 2026-12-24
 
 ### Added

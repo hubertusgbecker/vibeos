@@ -10,6 +10,10 @@ import AppKit
 //   VIBEOS_AUTOOPEN        app name the shell opens at start (process tests)
 //   VIBEOS_PREFETCH        "0", "false" or "off" turns the background making of common apps off. Default: on.
 //   VIBEOS_PREFETCH_APPS   comma list that replaces the default app list. An empty value means no app.
+//   VIBEOS_PLAN            "0", "false" or "off" turns the planning step off. Default: on. A new app that is not in the prefetch list
+//                          gets a short feature plan from the model first, and the plan goes into the request that makes the app.
+//   VIBEOS_STRESS          "1" turns the stress hook on (complex-app tests): the shell does not send app events to the model,
+//                          and it reports one JSON result line per app to the file in VIBEOS_STRESS_FILE.
 //   VIBEOS_TRACE_FILE      path of a text file. The host adds one line per event:
 //                          "conc <n>", "push <js>", "savename <name>". Used by process tests only.
 final class Host: NSObject, WKScriptMessageHandler, WKUIDelegate {
@@ -18,11 +22,22 @@ final class Host: NSObject, WKScriptMessageHandler, WKUIDelegate {
     let webView: WKWebView
     let store = Persistence()
     var client: AnthropicClient?
+    var activity: NSObjectProtocol?   // keeps the app out of App Nap during stress runs
+    // In a stress run a dialog of an app is answered at once (OK, true, the default text), so it cannot block the run.
+    var stressMode: Bool { ["1", "true", "yes"].contains((DotEnv.merged()["VIBEOS_STRESS"] ?? "").lowercased()) }
 
     // Test hook: add one line to the trace file. Does nothing when the variable is not set.
     static func trace(_ line: String) {
         guard let path = ProcessInfo.processInfo.environment["VIBEOS_TRACE_FILE"], !path.isEmpty,
               let data = (line.replacingOccurrences(of: "\n", with: "\\n") + "\n").data(using: .utf8) else { return }
+        if let h = FileHandle(forWritingAtPath: path) { h.seekToEndOfFile(); h.write(data); h.closeFile() }
+        else { try? data.write(to: URL(fileURLWithPath: path)) }
+    }
+
+    // Test hook: add one result line to the file in VIBEOS_STRESS_FILE. Does nothing when the variable is not set.
+    static func stressOut(_ line: String) {
+        guard let path = ProcessInfo.processInfo.environment["VIBEOS_STRESS_FILE"], !path.isEmpty,
+              let data = (line.replacingOccurrences(of: "\n", with: " ") + "\n").data(using: .utf8) else { return }
         if let h = FileHandle(forWritingAtPath: path) { h.seekToEndOfFile(); h.write(data); h.closeFile() }
         else { try? data.write(to: URL(fileURLWithPath: path)) }
     }
@@ -44,7 +59,10 @@ final class Host: NSObject, WKScriptMessageHandler, WKUIDelegate {
             let names = raw.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
             listJS = " window.VIBE_PREFETCH_APPS = [" + names.map { Host.js($0) }.joined(separator: ",") + "];"
         }
-        let script = WKUserScript(source: "window.VIBE_PREFETCH = \(prefetch); window.VIBE_CONC = \(max(1, min(4, conc))); window.VIBE_AUTOOPEN = \(Host.js(auto)); window.VIBE_MODEL_COMPLEX = \(Host.js(complex));" + listJS,
+        let stress = ["1", "true", "yes"].contains((settings["VIBEOS_STRESS"] ?? "").lowercased())
+        let planSetting = (settings["VIBEOS_PLAN"] ?? "1").lowercased()
+        let plan = !(planSetting == "0" || planSetting == "false" || planSetting == "off")
+        let script = WKUserScript(source: "window.VIBE_PREFETCH = \(prefetch); window.VIBE_PLAN = \(plan); window.VIBE_STRESS = \(stress); window.VIBE_CONC = \(max(1, min(4, conc))); window.VIBE_AUTOOPEN = \(Host.js(auto)); window.VIBE_MODEL_COMPLEX = \(Host.js(complex));" + listJS,
                                   injectionTime: .atDocumentStart, forMainFrameOnly: true)
         config.userContentController.addUserScript(script)
         config.mediaTypesRequiringUserActionForPlayback = []
@@ -65,6 +83,12 @@ final class Host: NSObject, WKScriptMessageHandler, WKUIDelegate {
             c.model = m
         }
         client = c
+        // A stress run can start the app behind other windows. A hidden window makes macOS throttle the page and the app
+        // (App Nap), and a long answer then never arrives. So a stress run comes to the front and stays awake.
+        if ["1", "true", "yes"].contains((DotEnv.merged()["VIBEOS_STRESS"] ?? "").lowercased()) {
+            activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical], reason: "VibeOS stress run")
+            NSApp.activate(ignoringOtherApps: true)
+        }
         loadShell()
     }
 
@@ -151,8 +175,10 @@ final class Host: NSObject, WKScriptMessageHandler, WKUIDelegate {
         }
         guard !msgs.isEmpty, let client = client else { return }
         client.stream(system: SystemPrompt.text, messages: msgs,
-                      maxTokens: obj["max"] as? Int ?? 3500, modelOverride: obj["model"] as? String) { [weak self] chunk in
+                      maxTokens: obj["max"] as? Int ?? AnthropicClient.defaultMaxTokens, modelOverride: obj["model"] as? String) { [weak self] chunk in
             self?.push("window.vibeos.chunk(\(Self.js(id)),\(Self.js(chunk)))")
+        } onRestart: { [weak self] in
+            self?.push("window.vibeos.restart(\(Self.js(id)))")
         } onDone: { [weak self] _, truncated in
             self?.push("window.vibeos.done(\(Self.js(id)),\(truncated))")
         } onError: { [weak self] err in
@@ -165,6 +191,7 @@ final class Host: NSObject, WKScriptMessageHandler, WKUIDelegate {
         case "quit": NSApp.terminate(nil)
         case "resetkey": DispatchQueue.main.async { self.resetKey() }
         case "restart": break   // the shell reloads itself
+        case "stress": Host.stressOut(obj["json"] as? String ?? "")
         case "export":
             let name = obj["name"] as? String ?? "vibeos.txt"
             let content = obj["content"] as? String ?? ""
@@ -221,15 +248,29 @@ final class Host: NSObject, WKScriptMessageHandler, WKUIDelegate {
 
     func webView(_ w: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
                  initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
+        if stressMode { completionHandler(); return }
         let a = NSAlert(); a.messageText = "VibeOS"; a.informativeText = message; a.addButton(withTitle: "OK")
         a.runModal(); completionHandler()
     }
 
     func webView(_ w: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
                  initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
+        if stressMode { completionHandler(true); return }
         let a = NSAlert(); a.messageText = "VibeOS"; a.informativeText = message
         a.addButton(withTitle: "OK"); a.addButton(withTitle: "Cancel")
         completionHandler(a.runModal() == .alertFirstButtonReturn)
+    }
+
+    func webView(_ w: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?,
+                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (String?) -> Void) {
+        if stressMode { completionHandler(defaultText ?? ""); return }
+        let a = NSAlert(); a.messageText = "VibeOS"; a.informativeText = prompt
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
+        field.stringValue = defaultText ?? ""
+        a.accessoryView = field
+        a.addButton(withTitle: "OK"); a.addButton(withTitle: "Cancel")
+        a.window.initialFirstResponder = field
+        completionHandler(a.runModal() == .alertFirstButtonReturn ? field.stringValue : nil)
     }
 
     func webView(_ w: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin,

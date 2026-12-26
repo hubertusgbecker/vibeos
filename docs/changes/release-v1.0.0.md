@@ -13,7 +13,7 @@
 
 | Date-Time | From Actor | To Actor | Note |
 |---|---|---|---|
-| 2026-12-24 | User | Project Manager | Release authorized: "erzeuge mit daraus Version v1.0.0" and "anschließend bringe alles nach main". Release notes approved (User input: "release_notes=approve"). |
+| 2026-12-24 | User | Project Manager | Release authorized (translated from German): "create version v1.0.0 from it" and "then bring everything to main". Release notes approved (User input: "release_notes=approve"). |
 | 2026-12-24 | Project Manager | none | Published v1.0.0: tag on `main` `c40e465`, GitHub release. Closure recorded through this follow-up PR (User input: "closure_pr=followup_pr"). |
 
 ## Resources
@@ -35,7 +35,7 @@
 
 | Goal | Owner | Oracle | Checked by | Status |
 |---|---|---|---|---|
-| **Release start** | Project Manager | User checks the opened Contract at the recorded commit. | User | done (authorized in chat: "erzeuge mit daraus Version v1.0.0") |
+| **Release start** | Project Manager | User checks the opened Contract at the recorded commit. | User | done (authorized in chat, translated from German: "create version v1.0.0 from it") |
 | **Change inventory** | Admin | Included Changes have closure or a User decision plus recorded release-notes/Example Sync disposition in the crew worktree. | Quality | done @ 79ab5c8 |
 | **Version** | Admin | Tag, newest release-notes heading, and version metadata agree. | Quality | done @ 79ab5c8 |
 | **Archive** | Admin | Included Contracts are content-unchanged under `docs/changes/v{version}/` before P. | Quality | done @ 79ab5c8 |
