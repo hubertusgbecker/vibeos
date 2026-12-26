@@ -95,6 +95,29 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     while ((m = re.exec(s))) out.push({ select: m[1], html: m[2] });
     return out.length ? out : null;
   }
+  // One rule for the canonical document (an inert parse) and for the live iframe. Returns null when every patch applies, else the reason.
+  // Each select is "#identifier" and must match exactly one element when its turn comes, so a later patch can target an earlier one.
+  // Any error rejects the whole set. This function is injected into the iframe with toString(), so it uses no closure variables.
+  function applyPatchSet(root, patches) {
+    if (!Array.isArray(patches) || !patches.length) return "no patch";
+    for (var i = 0; i < patches.length; i++) {
+      var p = patches[i];
+      if (!p || typeof p.select !== "string" || typeof p.html !== "string") return "malformed patch " + (i + 1);
+      if (!/^#[A-Za-z][A-Za-z0-9_-]*$/.test(p.select)) return "unsupported selector " + p.select.slice(0, 80);
+      if (/<script[\s>]/i.test(p.html)) return "script in patch " + (i + 1);
+      var hits = root.querySelectorAll(p.select);
+      if (hits.length !== 1) return (hits.length ? "several elements match " : "no element matches ") + p.select.slice(0, 80);
+      hits[0].innerHTML = p.html;
+    }
+    return null;
+  }
+  // The candidate revision: the patch set on an inert parse of the committed document. No app script runs here.
+  function canonicalPatched(doc, patches) {
+    var d = new DOMParser().parseFromString(doc, "text/html");
+    var err = applyPatchSet(d, patches);
+    if (err) return { error: err };
+    return { doc: (d.doctype ? "<!DOCTYPE " + d.doctype.name + ">" : "") + d.documentElement.outerHTML };
+  }
   // An update may replace the app only with a full document. A code snippet must never do it.
   function isFullDoc(s) { return /^\s*(<!DOCTYPE|<html[\s>])/i.test(s); }
   function isDoc(s) { return /^\s*(<!DOCTYPE|<html[\s>]|<head[\s>]|<body[\s>]|<style[\s>]|<div[\s>]|<main[\s>]|<section[\s>])/i.test(s); }
@@ -499,6 +522,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
   var ENGINE = "<script>(" + vibeMusicEngine.toString() + ")();<\/script>";
 
   /* ---------- bridge script injected into every generated app ---------- */
+  var PATCH_APPLY = "<script>" + applyPatchSet.toString() + "<\/script>";
   var BRIDGE = "<script>(function(){" +
     "function send(t){parent.postMessage({vibe:'event',text:t},'*');}" +
     "function pm(o){parent.postMessage(o,'*');}" +
@@ -514,7 +538,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     "window.addEventListener('error',function(e){rep((e.message||'error')+' (line '+(e.lineno||'?')+')'+(e.error&&e.error.stack?' '+String(e.error.stack).split('\\n').slice(0,3).join(' | '):''));});" +
     "window.addEventListener('unhandledrejection',function(e){var r=e.reason;rep('unhandled rejection: '+(r&&r.stack?String(r.stack).split('\\n').slice(0,3).join(' | '):r));});" +
     "window.addEventListener('message',function(e){var d=e.data;if(!d)return;" +
-    "if(d.vibe==='patch'){d.patches.forEach(function(p){var n=document.querySelector(p.select);if(n)n.innerHTML=p.html;});}" +
+    "if(d.vibe==='patch'){var __pe=applyPatchSet(document,d.patches);pm({vibe:'patch-ack',rid:d.rid,ok:!__pe,error:__pe||''});}" +
     "if(d.vibe==='fs-sync'){window.__vibeFS=d.files||[];window.dispatchEvent(new CustomEvent('vibe-fs',{detail:window.__vibeFS}));}" +
     "if(d.vibe==='ai-result'){var q=aiq[d.reqId];if(q){delete aiq[d.reqId];d.error?q.rej(new Error(d.error)):q.res(d.text);}}});" +
     "window.vibe={event:function(a){send(String(a).slice(0,400));}," +
@@ -595,7 +619,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
   function withBridge(doc) {
     var snap = "<script>window.__vibeFS=" + JSON.stringify(state.fs).replace(/</g, "\\u003c") + ";<\/script>";
     // The bridge goes into the head, so vibe.* exists before the app's own scripts run.
-    var inj = snap + BRIDGE + ENGINE;
+    var inj = snap + PATCH_APPLY + BRIDGE + ENGINE;
     // The sandboxed iframe has no storage. A model often uses localStorage anyway, and the first call then throws.
     // This stand-in keeps the values in memory, so such an app still works while the window is open.
     var head = CSP + (window.VIBE_STRESS ? STRESS : "") + inj + "<script>try{localStorage.getItem('x')}catch(e){var __m={};Object.defineProperty(window,'localStorage',{configurable:true,value:{getItem:function(k){return Object.prototype.hasOwnProperty.call(__m,k)?__m[k]:null},setItem:function(k,v){__m[k]=String(v)},removeItem:function(k){delete __m[k]},clear:function(){__m={}},key:function(i){return Object.keys(__m)[i]||null},get length(){return Object.keys(__m).length}}})}<\/script>";
@@ -731,6 +755,39 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     w.buf = ""; w.mode = "update"; w.busy = true;
     post({ id: w.id, messages: w.history, max: MAX_APP_TOKENS, model: window.VIBE_MODEL_COMPLEX });
   }
+  // Patch transaction. w.busy stays true until the runtime acknowledges or the patch rolls back.
+  // Only an "ok" ack with the pending rid, from this window's current iframe, commits: w.doc, then history, then commitCache.
+  var PATCH_ACK_MS = 3000, patchSeq = 0;
+  function patchWindow(w, patches) {
+    var cand = canonicalPatched(w.doc, patches);
+    if (cand.error) { patchRollback(w, cand.error, false); return; }
+    if (!w.iframe || !w.iframe.contentWindow) { patchRollback(w, "no frame", false); return; }
+    var pend = { rid: "p" + (++patchSeq), iframe: w.iframe, doc: cand.doc, timer: null };
+    w.pending = pend; w.busy = true;
+    pend.timer = setTimeout(function () { if (w.pending === pend) patchRollback(w, "timeout", true); }, PATCH_ACK_MS);
+    w.iframe.contentWindow.postMessage({ vibe: "patch", rid: pend.rid, patches: patches }, "*");
+  }
+  function patchAck(w, d) {
+    var pend = w.pending;
+    if (!pend || d.rid !== pend.rid || w.iframe !== pend.iframe) return;
+    clearTimeout(pend.timer);
+    if (!d.ok) { patchRollback(w, d.error || "runtime error", true); return; }
+    w.pending = null;
+    w.doc = pend.doc;
+    w.history.push({ role: "assistant", content: pend.doc });
+    commitCache(w.app, w.doc, w.history, CACHE_V);
+    w.busy = false;
+  }
+  // Nothing is committed. The window keeps the previous revision; a runtime failure or timeout remounts it.
+  function patchRollback(w, reason, remount) {
+    var pend = w.pending; w.pending = null;
+    if (pend) clearTimeout(pend.timer);
+    console.error("VibeOS: patch not applied: " + String(reason).slice(0, 200));
+    if (state.wins[w.id] !== w) return;
+    if (lastIsUser(w)) w.history.pop();
+    w.busy = false; w.buf = "";
+    if (remount) mount(w, w.doc);
+  }
   // The only writer of the cache. Memory and disk get the same values. Invalid input writes neither, and the refusal is logged.
   // The cache keeps its own copy of the history; a window never shares that array.
   function copyHistory(h) { return Array.isArray(h) ? JSON.parse(JSON.stringify(h)) : []; }
@@ -777,6 +834,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     else if (d.vibe === "apperror") appError(w, d.text);
     else if (d.vibe === "stress") { w.lastStats = d.stats; if (!w.repairPending) stressReport(w, "ok", d.stats); }
     else if (d.vibe === "open") openApp(String(d.app).slice(0, 60));
+    else if (d.vibe === "patch-ack") patchAck(w, d);
     else if (d.vibe === "fs-write") {
       var path = String(d.path).slice(0, 200), f = state.fs.filter(function (x) { return x.path === path; })[0];
       if (f) { f.content = String(d.content).slice(0, 200000); f.modified = Date.now(); if (d.type) f.type = d.type; }
@@ -955,9 +1013,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
       }
       var patches = parsePatches(doc);
       if (patches) {
-        w.history.push({ role: "assistant", content: doc });
-        w.iframe.contentWindow.postMessage({ vibe: "patch", patches: patches }, "*");
-        commitCache(w.app, w.doc, w.history, CACHE_V);
+        patchWindow(w, patches);
       } else if (isFullDoc(doc)) {
         w.history.push({ role: "assistant", content: doc });
         mount(w, doc); commitCache(w.app, w.doc, w.history, CACHE_V);
