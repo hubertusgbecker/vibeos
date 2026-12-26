@@ -1,10 +1,10 @@
 # Release Contract: v1.0.1
 
-**Status:** proposed<br>
+**Status:** active<br>
 **Definitions:** `docs/VibeOS Contracts/release.md`. Read it first; this Contract applies.<br>
 **Contract owner:** Project Manager<br>
-**Current responsibility:** Project Manager<br>
-**Current blocker:** User check of Release start<br>
+**Current responsibility:** Admin@Crew1<br>
+**Current blocker:** none<br>
 **Created:** 2026-12-26<br>
 **Assigned crew:** Crew1<br>
 **Operation Mode:** user-guided<br>
@@ -14,6 +14,7 @@
 | Date-Time | From Actor | To Actor | Note |
 |---|---|---|---|
 | 2026-12-26 | User | Project Manager | Requested v1.0.1, a release PR, release notes, a tag, and repository-wide agent instructions. |
+| 2026-12-26 | Project Manager | Admin@Crew1 | The User checked Release start at `77a8e34e5290e8439bd31434c252381ae991a22b`; prepare the release candidate and technical evidence. Publication still requires the separate User check of Release notes. |
 
 ## Resources
 
@@ -34,7 +35,7 @@
 
 | Goal | Owner | Oracle | Checked by | Status |
 |---|---|---|---|---|
-| Release start | Project Manager | The User checks this opened Contract at its recorded commit. | User | open |
+| Release start | Project Manager | The User checks this opened Contract at its recorded commit. | User | checked @ 77a8e34e5290e8439bd31434c252381ae991a22b |
 | Change inventory | Admin | The release scope lists all included Changes, their disposition, and the user-facing notes items. | Quality | open |
 | Version | Admin | Both Xcode marketing versions, the latest changelog heading, and the tag form agree on 1.0.1. | Quality | open |
 | Archive | Admin | The two closed Change Contracts are moved unchanged into `docs/changes/v1.0.1/`. | Quality | open |
