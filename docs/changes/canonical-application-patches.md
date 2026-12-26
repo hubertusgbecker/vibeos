@@ -3,7 +3,7 @@
 **Status:** active<br>
 **Definitions:** `docs/VibeOS Contracts/change.md`. Read it first; this Contract applies.<br>
 **Contract owner:** Project Manager<br>
-**Current responsibility:** Tester@Crew1<br>
+**Current responsibility:** Quality@Crew1<br>
 **Current blocker:** none<br>
 **Created:** 2026-12-26<br>
 **Assigned crew:** Crew1<br>
@@ -14,6 +14,7 @@
 
 | Date-Time | From Actor | To Actor | Note |
 |---|---|---|---|
+| 2026-12-26 23:20 +0100 | Tester@Crew1 | Quality@Crew1 | Acceptance Testing done @ a81522c: `CanonicalPatchTests` covers scenarios 1 to 17; 17 of 17 pass. Full suite 66 of 66. Against the pre-change `5adb3df`, 15 of 17 fail; 8 and 17 are guards only. Finding round 2 lists the guard-only scenarios. |
 | 2026-12-26 | User | Project Manager | Requested a separate canonical patch Change after the cache consistency PR merged. Opened from `development` at `e51e0e1`, the merge of PR #18. |
 | 2026-12-26 | Project Manager | Architect@Crew1 | User approved the Contract at `417e69f` in autonomous mode and requested integration into `development`. Define the transaction and acceptance oracle before implementation. |
 | 2026-12-26 22:30 +0100 | Architect@Crew1 | Quality@Crew1 | Architecture & Specification done @ d6a1dc9. Impact via uv (exit 3, 0 Needs), transaction, runtime acknowledgment, `#id` selector scope and bounded fallback recorded. Open for Project Manager: selector scope and history growth (Findings round 1). Please check the Oracle. |
@@ -49,7 +50,7 @@
 | Infrastructure Impact | Admin | Assess the production shell, iframe message boundary, cache and persistence interfaces, and the existing mocked WebKit test harness. | Quality | checked @ b8920aa |
 | Implementation | Developer | One accepted revision is reflected in canonical HTML, runtime, conversation and cache. Error and timeout paths preserve the previous commit and existing sandbox and user data. | Quality | checked @ e0b6873 |
 | User Documentation | Technical Writer | English documentation and the Unreleased changelog describe the behavior, compatible updates, and remaining limits. | Quality | checked @ aebc654 |
-| Acceptance Testing | Tester | The 17 regression scenarios below and the full suite pass with deterministic model responses and no live API credentials. | Quality | open |
+| Acceptance Testing | Tester | The 17 regression scenarios below and the full suite pass with deterministic model responses and no live API credentials. | Quality | done @ a81522c |
 | User Validation | Quality | Present verified behavior from Crew1 and obtain User acceptance. | User | open |
 | Integration & Closure | Project Manager | Submit `fix: persist application patches in canonical HTML` against `development`. The PR describes root cause, transaction design, failure handling, security, tests and compatibility. Integrate after required checks and release the reservations. | — | open |
 
@@ -151,7 +152,13 @@ persistence or add disk acknowledgments.
 | Developer | `xcodebuild test ... -only-testing:VibeOSTests/ApplicationCacheTests` (existing WebKit harness, loads the production shell). | `TEST SUCCEEDED`; 9 of 9 passed | e0b6873 |
 | Developer | Not run: the 17 Acceptance scenarios and the full suite; they belong to Tester. The running app is not observed. Limit observed: a runtime failure can leave the partial patch visible for an instant before the remount. | — | — |
 
-### Findings & Final Approval
+| Tester | Commands: `xcodebuild test -project VibeOS.xcodeproj -scheme VibeOS -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO -only-testing:VibeOSTests/CanonicalPatchTests`. First run: 16 of 17 pass. The failing one, scenario 10, was a test-assertion error: the app's own boot script contains the word `runtime`. The assertion now checks the rendered element text `>runtime</div>`. Re-run: 17 of 17 pass. | 17 of 17 pass at a81522c | a81522c |
+| Tester | Scenario to test (`VibeOSTests/CanonicalPatchTests.swift`): 1 `testValidPatchUpdatesCanonicalSource`; 2 `testMultiplePatchesAreDeterministic`; 3 `testLaterPatchTargetsContentFromEarlierPatch`; 4 `testInvalidSelectorIsRejected`; 5 `testMissingTargetIsRejected`; 6 `testMalformedPatchDataIsRejected`; 7 `testFailureOfOnePatchRejectsWholeCollection`; 8 `testScriptsStylesAndUnrelatedContentStayIntact`; 9 `testScriptPayloadIsRejected`; 10 `testRuntimeCreatedElementIsNotPersisted`; 11 `testCommittedPatchSurvivesCloseAndReopen`; 12 `testCommittedPatchSurvivesRestart`; 13 `testCanonicalDocumentAndHistoryStayConsistent`; 14 `testRuntimeFailureLeavesPreviousCacheEntryValid`; 15 `testStaleAndMissingAcknowledgmentsCannotCommit`; 16 `testRuntimeOnlyTargetIsRejectedWithoutRequest`; 17 `testCompleteHTMLUpdateStillWorks`. | Mapping, one test per scenario | a81522c |
+| Tester | Baseline: the same tests against `5adb3df` (the commit before the transaction change `e0b6873`), temporary worktree, removed. | 15 of 17 fail. Failure signature: a rejected answer commits (saves 2, expected 1); the saved source keeps `old` (scenario 1); the history's last assistant entry is the raw `<vibe-patch>` text (13); reopen times out (11, 12). Scenarios 8 and 17 pass on the baseline. | 5adb3df |
+| Tester | Full suite: `xcodebuild test -project VibeOS.xcodeproj -scheme VibeOS -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO` at a81522c. | `TEST SUCCEEDED`; 66 of 66 (49 earlier plus 17 new). | a81522c |
+| Tester | Deterministic model and no credentials: the answers are scripted (`Outcome.raw`) or the deterministic document of `FakeModel`. The new files contain no reference to `AnthropicClient`, `VIBEOS_API_KEY`, `ANTHROPIC` or a network URL (`grep`). | Verified by grep; by construction, the tests use no live model. | a81522c |
+| Tester | Guard-only scenarios: 8 and 17 pass on the baseline, so they guard behavior that the change must keep. Scenario 9 is a guard only: "parsing does not execute scripts" is not observable from outside the shell; the test checks only that a `<script>` payload is rejected. Scenario 15 relies on WebKit delivering the capture listener before the shell's listener, to stop the patch message in the app frame. | Recorded as Finding round 2. | a81522c |
+
 
 | Round | Severity | Goal | Owner | Finding or approval | Commit |
 |---|---|---|---|---|---|
@@ -159,3 +166,4 @@ persistence or add disk acknowledgments.
 | 1 | — | Architecture & Specification | Architect | Open for Project Manager: selector scope. The model prompt says "CSS selector" (`SystemPrompt.swift` line 42), but the ADR accepts only `#identifier`. Option (a), recommended: keep the prompt and reject other selectors as a whole set. Option (b): change the prompt to `#id`, which changes the generation protocol text, excluded by the Intent. | — |
 | 1 | — | Architecture & Specification | Architect | Open for Project Manager and User: history grows by one full document per accepted patch. The existing repair and full-update paths already add full documents, so this is not new in kind. History compaction is out of scope. | — |
 | 1 | — | Architecture & Specification | Architect | Limit: a non-full canonical document becomes a full document on its first accepted patch (normalization), and the runtime shows the same tree. | — |
+| 2 | Info | Acceptance Testing | Tester | Guard-only scenarios at a81522c: 8 (scripts, styles, unrelated content stay intact) and 17 (complete HTML update) pass on the pre-change baseline, so they protect behavior the change must keep. 9 (script payload rejected) is a guard only, since "no execution during parsing" is not observable from outside the shell. 15 depends on WebKit running the capture-phase listener in the app frame first; if that order changes, the test fails rather than passes. Not tested: the partial patch visible for an instant before a runtime-failure remount (the Developer's recorded limit). | a81522c |
