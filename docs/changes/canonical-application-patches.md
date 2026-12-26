@@ -103,6 +103,8 @@ persistence or add disk acknowledgments.
 | The constant is `PATCH_ACK_MS = 3000`. | Bounded wait for a synchronous apply in the same frame. | — |
 
 ### Verification
+
+| # | Regression scenario |
 |---|---|
 | 1 | A valid patch updates the canonical source. |
 | 2 | Multiple patches produce a deterministic result. |
@@ -132,4 +134,4 @@ persistence or add disk acknowledgments.
 | 1 | Info | Architecture & Specification | Architect | The current patch path commits the unchanged `w.doc` with the raw patch text in history (`shell.html`, the `done` handler: `save`/`commitCache` after `postMessage`). Reopening a patched app therefore loses the patch. This Change fixes it through the transaction in the ADR. | — |
 | 1 | — | Architecture & Specification | Architect | Open for Project Manager: selector scope. The model prompt says "CSS selector" (`SystemPrompt.swift` line 42), but the ADR accepts only `#identifier`. Option (a), recommended: keep the prompt and reject other selectors as a whole set. Option (b): change the prompt to `#id`, which changes the generation protocol text, excluded by the Intent. | — |
 | 1 | — | Architecture & Specification | Architect | Open for Project Manager and User: history grows by one full document per accepted patch. The existing repair and full-update paths already add full documents, so this is not new in kind. History compaction is out of scope. | — |
-| 1 | — | — | Architecture & Specification | Architect | Limit: a non-full canonical document becomes a full document on its first accepted patch (normalization), and the runtime shows the same tree. | — |
+| 1 | — | Architecture & Specification | Architect | Limit: a non-full canonical document becomes a full document on its first accepted patch (normalization), and the runtime shows the same tree. | — |
