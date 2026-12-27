@@ -612,7 +612,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
       var key = function (n) {
         var name = n.getAttribute("name") || "", label = labels(n);
         var radio = n.type === "radio" || n.type === "checkbox" ? n.getAttribute("value") || "" : "";
-        if (!name && !label && sameKind[kind(n)] === 1) return "only|" + kind(n);
+        if (!name && !label && sameKind[kind(n)] === 1) return "only|" + kind(n) + "|" + (n.id || "") + "|" + radio;
         if (!name && !label) return null;
         return [kind(n), n.id || "", name, n.form ? n.form.id || n.form.name || "form" : "", radio, name ? "" : label].join("|");
       };
@@ -633,7 +633,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
       return now.all.map(function (n) {
         var s = state(n), k = now.key(n);
         if (s[0] === s[1]) return null;
-        var text = n.localName === "input" || n.localName === "textarea" || n.localName === "select" ? s[0] : n.innerText;
+        var text = n.localName === "input" || n.localName === "textarea" || n.localName === "select" ? s[0] : n.innerText + "\n\nHTML:\n" + n.innerHTML;
         return { key: k && now.one[k] ? k : null, name: labels(n) || n.getAttribute("name") || n.id || kind(n), text: text, value: s[0], was: s[1] };
       }).filter(Boolean);
     }
@@ -1066,10 +1066,16 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     if (!text) return;
     var d = new Date(), p2 = function (n) { return ("0" + n).slice(-2); };
     // A short name: the file is opened as "Viewer for <path>", and app names are cut at 60 characters.
-    var path = "/Desktop/Recovered " + p2(d.getHours()) + "." + p2(d.getMinutes()) + "." + p2(d.getSeconds()) + " " + (++patchSeq) + ".txt";
-    state.fs.push({ path: path, content: "Input from " + w.app + "\n\n" + text, type: "text", modified: Date.now() });
+    var base = "/Desktop/Recovered " + p2(d.getHours()) + "." + p2(d.getMinutes()) + "." + p2(d.getSeconds()) + " " + (++patchSeq);
+    // Several files when long: an app that saves a file keeps at most 200,000 characters.
+    var full = "Input from " + w.app + "\n\n" + text, names = [];
+    for (var at = 0; at < full.length; at += 190000) {
+      var path = base + (full.length > 190000 ? " part " + (names.length + 1) : "") + ".txt";
+      state.fs.push({ path: path, content: full.slice(at, at + 190000), type: "text", modified: Date.now() });
+      names.push(path.split("/").pop());
+    }
     fsPersist(); fsBroadcast();
-    notify(w.app, "Some input has no field in the new version. It is saved on the desktop: " + path.split("/").pop());
+    notify(w.app, "Some input has no field in the new version. It is saved on the desktop: " + names.join(", "));
   }
   function fsPersist() { post({ control: "savefs", user: "user", fs: state.fs }); renderIcons(); }
   function fsBroadcast(except) {
