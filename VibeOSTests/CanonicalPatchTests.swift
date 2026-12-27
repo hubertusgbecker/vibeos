@@ -335,22 +335,23 @@ final class CanonicalPatchTests: XCTestCase {
         XCTAssertFalse(zip(roles, roles.dropFirst()).contains { $0 == $1 }, roles.joined(separator: " "))
     }
 
-    // A full document that changes the app keeps what the user typed into fields it still has.
+    // A full document that changes the app keeps what the user typed, also in fields without id, and in several selections.
     func testTypedTextSurvivesAFullUpdate() async throws {
-        let doc = baseDoc.replacingOccurrences(of: ##"<div id="R7">old</div>"##, with: ##"<div id="R7"><textarea id="T"></textarea></div>"##)
+        let fields = ##"<textarea></textarea><select id="M" multiple><option>a</option><option>b</option><option>c</option></select>"##
+        let doc = baseDoc.replacingOccurrences(of: ##"<div id="R7">old</div>"##, with: ##"<div id="R7">\##(fields)</div>"##)
         let shell = makeShell()
-        try await start(shell, doc: withScript(doc, #"document.getElementById("T").value = "my note";"#))
-        try await edit(shell, "<!DOCTYPE html><html><body style=\"color:green\"><textarea id=\"T\"></textarea></body></html>")
+        try await start(shell, doc: withScript(doc, #"document.querySelector("textarea").value = "my note"; var o = document.getElementById("M").options; o[0].selected = o[2].selected = true;"#))
+        try await edit(shell, "<!DOCTYPE html><html><body style=\"color:green\">\(fields)<script>var seen; document.getElementById('M').addEventListener('change', function () { seen = 'changed'; parent.postMessage({ vibe: 'notify', title: 'seen', body: '' }, '*'); });</script></body></html>")
         try await shell.waitUntil("restored") {
-            (try? await shell.eval("(function(){ var w = \(shell.window("Notes")); return w.querySelector('iframe.app').srcdoc.indexOf('color:green') >= 0; })()")) as? Bool == true
+            (try? await shell.eval("document.getElementById('balloon').textContent")) as? String == "seen"
         }
-        try await settle()
-        let frames = try await shell.webView.callAsyncJavaScript("""
+        let restored = try await shell.webView.callAsyncJavaScript("""
         return await new Promise(function (res) { var w = \(shell.window("Notes")); var f = w.querySelector('iframe.app');
           function on(e) { if (e.data && e.data.vibe === 'fields') { window.removeEventListener('message', on); res(JSON.stringify(e.data.fields)); } }
           window.addEventListener('message', on); f.contentWindow.postMessage({ vibe: 'fields?', rid: 'test' }, '*'); });
         """, contentWorld: .page) as? String
-        XCTAssertTrue(frames?.contains("my note") == true, frames ?? "")
+        XCTAssertTrue(restored?.contains("my note") == true, restored ?? "")
+        XCTAssertTrue(restored?.contains(#"[\"a\",\"c\"]"#) == true, restored ?? "")
         XCTAssertFalse(savedDoc(shell)?.contains("my note") == true, "typed text is not part of the saved source")
     }
 

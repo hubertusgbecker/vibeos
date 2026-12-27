@@ -165,8 +165,8 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
   // does not count.
   function isComplete(s) {
     if (!/>\s*$/.test(s) || (isFullDoc(s) && !/<\/html>\s*$/i.test(s))) return false;
-    var rest = s.replace(/<\!--[\s\S]*?--\>|<(script|style|textarea|title)\b(?:"[^"]*"|'[^']*'|[^'">])*>[\s\S]*?<\/\1\s*>|<(?!(?:script|style|textarea)\b)[a-z][^\s\/>]*(?:\s+[^\s"'>\/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?)*\s*\/?>/gi, "");
-    return !/<(script|style|textarea)\b|<\!--/i.test(rest);
+    var rest = s.replace(/<\!--[\s\S]*?--\>|<(script|style|textarea|title)\b(?:"[^"]*"|'[^']*'|[^'">])*>[\s\S]*?<\/\1\s*>|<(?!(?:script|style|textarea|title)\b)[a-z][^\s\/>]*(?:\s+[^\s"'>\/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?)*\s*\/?>/gi, "");
+    return !/<(script|style|textarea|title)\b|<\!--/i.test(rest);
   }
   // The app in a create or repair answer: the document, without text after it.
   function readDoc(raw) {
@@ -592,36 +592,61 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
   }
   var ENGINE = "<script>(" + vibeMusicEngine.toString() + ")();<\/script>";
 
-  // What the user typed, for a new version of the page. Each entry keeps the source value (was): a field whose source
-  // changed in the new version keeps the new value. Passwords and files are not moved. Injected with toString().
-  function typedFields() {
-    var out = [];
-    Array.prototype.forEach.call(document.querySelectorAll("input[id],textarea[id],select[id],[contenteditable][id]"), function (n) {
-      if (n.type === "password" || n.type === "file") return;
-      if (n.localName === "select") {
-        var d = -1; Array.prototype.forEach.call(n.options, function (o, i) { if (d < 0 && o.defaultSelected) d = i; });
-        if (n.selectedIndex !== Math.max(0, d) && n.selectedIndex >= 0) out.push({ id: n.id, value: n.value });
-      } else if (n.localName === "textarea" || n.localName === "input") {
-        if (n.value !== n.defaultValue || n.checked !== n.defaultChecked) out.push({ id: n.id, value: n.value, checked: n.checked, was: n.defaultValue, wasChecked: n.defaultChecked });
-      } else if (n.__vibeSource !== undefined && n.innerHTML !== n.__vibeSource) out.push({ id: n.id, html: n.innerHTML, was: n.__vibeSource });
+  // Without an argument: what the user typed. With the result of that: writes it into a new version of the page. A field is
+  // found by id, else by its kind, name and place among fields of the same kind. It is written only when its source default
+  // is unchanged, so a new default wins. Passwords and files are never moved. Injected with toString().
+  function userFields(fields) {
+    var nodes = Array.prototype.filter.call(document.querySelectorAll("input,textarea,select,[contenteditable]"), function (n) {
+      return !/^(password|file|submit|button|reset|hidden|image)$/.test(n.type || "");
     });
-    return out;
-  }
-  function restoreFields(fields) {
-    (fields || []).forEach(function (f) {
-      var n = document.getElementById(f.id);
-      if (!n) return;
-      if (f.html !== undefined) { if (n.innerHTML !== f.was) return; n.__vibeSource = f.was; n.innerHTML = f.html; }
-      else if (n.localName === "select") { if (Array.prototype.some.call(n.options, function (o) { return o.value === f.value; })) n.value = f.value; else return; }
-      else if (n.defaultValue !== f.was || n.defaultChecked !== f.wasChecked) return;
-      else { n.value = f.value; n.checked = f.checked; }
-      n.dispatchEvent(new Event("input", { bubbles: true }));
+    var count = {}, keys = nodes.map(function (n) {
+      if (n.id) return "#" + n.id;
+      var k = n.localName + "|" + (n.type || "") + "|" + (n.name || ""); count[k] = (count[k] || 0) + 1; return k + "|" + count[k];
     });
+    var total = function (key) { return key.charAt(0) === "#" ? 0 : count[key.slice(0, key.lastIndexOf("|"))] || 0; };
+    var kind = function (n) { return n.localName + "|" + (n.type || ""); };
+    var chosen = function (n, prop) { return Array.prototype.filter.call(n.options, function (o) { return o[prop]; }).map(function (o) { return o.value; }); };
+    var defaults = function (n) { var d = chosen(n, "defaultSelected"); return !d.length && !n.multiple && n.size <= 1 && n.options.length ? [n.options[0].value] : d; };
+    var state = function (n) {   // [current value, source default]
+      if (n.localName === "select") return [JSON.stringify(chosen(n, "selected")), JSON.stringify(defaults(n))];
+      if (n.type === "checkbox" || n.type === "radio") return [String(n.checked), String(n.defaultChecked)];
+      if (n.localName === "input" || n.localName === "textarea") return [n.value, n.defaultValue];
+      return [n.innerHTML, n.__vibeSource !== undefined ? n.__vibeSource : n.innerHTML];
+    };
+    if (!fields) return nodes.map(function (n, i) {
+      var s = state(n);
+      return s[0] === s[1] ? null : { key: keys[i], kind: kind(n), value: s[0], was: s[1], total: total(keys[i]) };
+    }).filter(Boolean);
+    // Change handlers of the app run, so its own state matches the fields; the bridge sends no model event for them.
+    window.__vibeRestoring = true;
+    fields.forEach(function (f) {
+      try {
+        var i = keys.indexOf(f.key), n = nodes[i];
+        if (!n || kind(n) !== f.kind || total(f.key) !== f.total) return;
+        if (n.localName === "select") {
+          if (JSON.stringify(defaults(n)) !== f.was) return;
+          var pick = JSON.parse(f.value);
+          Array.prototype.forEach.call(n.options, function (o) { o.selected = pick.indexOf(o.value) >= 0; });
+        } else if (n.type === "checkbox" || n.type === "radio") {
+          if (String(n.defaultChecked) !== f.was) return;
+          n.checked = f.value === "true";
+        } else if (n.localName === "input" || n.localName === "textarea") {
+          if (n.defaultValue !== f.was) return;
+          n.value = f.value;
+        } else {
+          if (n.innerHTML !== f.was) return;
+          n.__vibeSource = f.was; n.innerHTML = f.value;
+        }
+        n.dispatchEvent(new Event("input", { bubbles: true }));
+        n.dispatchEvent(new Event("change", { bubbles: true }));
+      } catch (x) {}
+    });
+    window.__vibeRestoring = false;
   }
   /* ---------- bridge script injected into every generated app ---------- */
   var BRIDGE = "<script>(function(){" +
-    "var typed=" + typedFields.toString() + ";var restore=" + restoreFields.toString() + ";" +
-    "document.addEventListener('beforeinput',function(e){var h=e.target&&e.target.closest?e.target.closest('[contenteditable][id]'):null;if(h&&h.__vibeSource===undefined)h.__vibeSource=h.innerHTML;},true);" +
+    "var userFields=" + userFields.toString() + ";" +
+    "document.addEventListener('beforeinput',function(e){var h=e.target&&e.target.closest?e.target.closest('[contenteditable]'):null;if(h&&h.__vibeSource===undefined)h.__vibeSource=h.innerHTML;},true);" +
     "var applyPatchSet=" + applyPatchSet.toString() + ";var applyLivePatches=" + applyLivePatches.toString() + ";" +
     // Mark elements that the app gives its own handlers: a patch must not replace them.
     "var ael=EventTarget.prototype.addEventListener;EventTarget.prototype.addEventListener=function(){if(this instanceof Element)this.__vibeListens=true;return ael.apply(this,arguments);};" +
@@ -631,7 +656,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     "if(t&&t.id)send('user clicked element '+t.id);},true);" +
     "document.addEventListener('keydown',function(e){if(e.key!=='Enter')return;var t=e.target&&e.target.closest?e.target.closest('[data-vibe-enter]'):null;" +
     "if(t&&t.id)send('user pressed Enter in element '+t.id);},true);" +
-    "document.addEventListener('change',function(e){var t=e.target;if(!t||!t.id||t.value==null||!t.hasAttribute('data-ai'))return;" +
+    "document.addEventListener('change',function(e){var t=e.target;if(window.__vibeRestoring||!t||!t.id||t.value==null||!t.hasAttribute('data-ai'))return;" +
     "send('user typed \"'+String(t.value).slice(0,200)+'\" in element '+t.id);},true);" +
     "var aiq={},ain=0,ne=0;" +
     "function rep(m){if(ne++<5)pm({vibe:'apperror',text:String(m).slice(0,400)});}" +
@@ -641,8 +666,8 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     "window.addEventListener('message',function(e){var d=e.data;if(!d)return;" +
     "if(d.vibe==='patch'){var __r;try{__r=applyLivePatches(document,d.patches,applyPatchSet);}catch(x){__r={error:String(x&&x.message||x),dirty:true};}pm({vibe:'patch-ack',rid:d.rid,ok:!__r.error,error:__r.error||'',dirty:!!__r.dirty});}" +
     "if(d.vibe==='closed'){try{window.vibe.camera.stop();if(window.vibe.music)window.vibe.music.stop();}catch(x){}}" +
-    "if(d.vibe==='fields?')pm({vibe:'fields',rid:d.rid,fields:typed()});" +
-    "if(d.vibe==='restore')restore(d.fields);" +
+    "if(d.vibe==='fields?')pm({vibe:'fields',rid:d.rid,fields:userFields()});" +
+    "if(d.vibe==='restore')userFields(d.fields||[]);" +
     "if(d.vibe==='fs-sync'){window.__vibeFS=d.files||[];window.dispatchEvent(new CustomEvent('vibe-fs',{detail:window.__vibeFS}));}" +
     "if(d.vibe==='ai-result'){var q=aiq[d.reqId];if(q){delete aiq[d.reqId];d.error?q.rej(new Error(d.error)):q.res(d.text);}}});" +
     "window.vibe={event:function(a){send(String(a).slice(0,400));}," +
@@ -951,6 +976,8 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
   }
   function sendEvent(w, text) {
     if (window.VIBE_STRESS) { w.stressEvents = (w.stressEvents || 0) + 1; return; }   // stress hook: count, do not ask the model
+    // The page is being replaced: the event names an element of the old version.
+    if (w.swap) { notify(w.app, "The app changed. Please repeat your last action."); return; }
     if (w.busy) {
       if (w.queued.length < 5) w.queued.push(text);
       else notify(w.app, "The app is still working. This action was not sent.");
