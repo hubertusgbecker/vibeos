@@ -1069,9 +1069,11 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     var base = "/Desktop/Recovered " + p2(d.getHours()) + "." + p2(d.getMinutes()) + "." + p2(d.getSeconds()) + " " + (++patchSeq);
     // Several files when long: an app that saves a file keeps at most 200,000 characters.
     var full = "Input from " + w.app + "\n\n" + text, names = [];
-    for (var at = 0; at < full.length; at += 190000) {
+    for (var at = 0, end; at < full.length; at = end) {
+      end = at + 190000;
+      if (/[\uD800-\uDBFF]/.test(full.charAt(end - 1))) end--;   // never split a surrogate pair: the Mac rejects half of one
       var path = base + (full.length > 190000 ? " part " + (names.length + 1) : "") + ".txt";
-      state.fs.push({ path: path, content: full.slice(at, at + 190000), type: "text", modified: Date.now() });
+      state.fs.push({ path: path, content: full.slice(at, end), type: "text", modified: Date.now() });
       names.push(path.split("/").pop());
     }
     fsPersist(); fsBroadcast();
@@ -1161,11 +1163,13 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
       items.push({ key: "file:" + f.path, label: nm, glyph: "[]", open: function () { openApp("Viewer for " + f.path); } });
     });
     var pos = state.prefs.icons = state.prefs.icons || {};
+    // New icons fill a column from the top, then the next one, so none is below the visible desktop.
+    var rows = Math.max(1, Math.floor(($("desktop").clientHeight - 12) / 74));
     items.forEach(function (it, n) {
       var d = el("div", "dicon"); d.setAttribute("data-key", it.key);
       var g = el("div", "g"); if (it.svg) g.innerHTML = it.svg; else g.textContent = it.glyph;
       d.appendChild(g); d.appendChild(el("span", null, it.label));
-      var p = pos[it.key] || { x: 12, y: 12 + n * 74 };
+      var p = pos[it.key] || { x: 12 + Math.floor(n / rows) * 90, y: 12 + (n % rows) * 74 };
       d.style.left = p.x + "px"; d.style.top = p.y + "px";
       d.addEventListener("dblclick", it.open);
       d.addEventListener("mousedown", function (ev) {
