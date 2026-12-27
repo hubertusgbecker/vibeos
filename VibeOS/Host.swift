@@ -227,10 +227,10 @@ final class Host: NSObject, WKScriptMessageHandler, WKUIDelegate {
         case "loadfs":
             guard let u = obj["user"] as? String else { break }
             do { push("window.vibeos.fsLoaded(\(try store.loadFsJSON(user: u)))") }
-            catch { push("window.vibeos.loadFailed('fs')"); report([error]) }
+            catch { loadFailed("fs", error, empty: "window.vibeos.fsLoaded([])") }
         case "loadprefs":
             do { push("window.vibeos.prefsLoaded(\(try store.loadPrefsJSON()))") }
-            catch { push("window.vibeos.loadFailed('prefs')"); report([error]) }
+            catch { loadFailed("prefs", error, empty: "window.vibeos.prefsLoaded({})") }
         case "screenshot":
             let name = obj["name"] as? String ?? "VibeOS-screenshot.png"
             DispatchQueue.main.async {
@@ -250,6 +250,13 @@ final class Host: NSObject, WKScriptMessageHandler, WKUIDelegate {
             }
         default: break
         }
+    }
+
+    // A damaged file is kept as a copy, so VibeOS starts empty. An unreadable one blocks writes until it is read.
+    private func loadFailed(_ what: String, _ error: Error, empty: String) {
+        let damaged = (error as? PersistenceError)?.kind == .corrupted
+        push(damaged ? empty : "window.vibeos.loadFailed('\(what)')")
+        report([error])
     }
 
     // Storage problems that are not the answer to a save request.

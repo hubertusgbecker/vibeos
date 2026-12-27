@@ -82,7 +82,7 @@ final class PersistenceShellTests: XCTestCase {
     // User files that could not be read: a retry loads them first and keeps both the stored files and the new ones.
     func testRetryAfterAnUnreadableFileMergesInsteadOfReplacing() async throws {
         let plain = Persistence(env: ["VIBEOS_DATA_DIR": dataDir.path])
-        try plain.saveFs(user: "user", fs: [["path": "/Documents/stored.txt", "content": "old"]])
+        try plain.saveFs(user: "user", fs: [["path": "/Documents/stored.txt", "content": "old"], ["path": "/Documents/gone.txt", "content": "x"]])
         let fail = Switch()
         fail.failing = true
         var files = FileOperations()
@@ -101,11 +101,17 @@ final class PersistenceShellTests: XCTestCase {
           window.dispatchEvent(new MessageEvent('message', { data: { vibe: 'fs-write', path: '/Documents/new.txt', content: 'new' }, source: f.contentWindow })); })()
         """)
         try await s.waitUntil("failure shown") { (try? await self.unsavedShown(s)) == true }
+        _ = try await s.eval("""
+        (function(){ var f = \(s.window("Clock")).querySelector('iframe.app');
+          window.dispatchEvent(new MessageEvent('message', { data: { vibe: 'fs-delete', path: '/Documents/gone.txt' }, source: f.contentWindow })); })()
+        """)
         fail.failing = false
-        _ = try await s.eval("document.getElementById('unsaved').click()")
+        _ = try await s.eval("document.getElementById('unsaved').click(); document.getElementById('unsaved').click()")
         try await s.waitUntil("saved") { (try? await self.unsavedShown(s)) == false }
+        try await settle()
         let stored = try plain.loadFsJSON(user: "user")
         XCTAssertTrue(stored.contains("stored.txt") && stored.contains("new.txt"), stored)
+        XCTAssertFalse(stored.contains("gone.txt"), "a file deleted meanwhile stays deleted")
     }
 
     func testDamagedStoredFilesAreReportedNotOverwritten() async throws {

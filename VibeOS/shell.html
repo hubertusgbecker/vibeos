@@ -1058,7 +1058,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
   }
   /* ---------- disk state: memory holds the newest version; only the acknowledgment of its newest request marks it saved ---------- */
   state.disk = {}; state.rid = 0;
-  state.loadFailed = {}; state.merge = {};   // user files or settings that could not be read, and pending merges
+  state.loadFailed = {}; state.merge = {}; state.removed = {};   // user files or settings not read, pending merges, deletes
   var SAVE_ANSWER_MS = 10000;
   function persist(key, msg) {
     var s = state.disk[key] = state.disk[key] || { rev: 0 };
@@ -1089,8 +1089,9 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
   // and merged with the changes, so stored data is not replaced unseen.
   function retrySaves() {
     unsaved().forEach(function (k) {
-      if (state.loadFailed[k]) { state.merge[k] = true; post({ control: k === "fs" ? "loadfs" : "loadprefs", user: "user" }); }
-      else persist(k, state.disk[k].msg);
+      if (!state.loadFailed[k]) { persist(k, state.disk[k].msg); return; }
+      if (state.merge[k]) return;   // one reload at a time
+      state.merge[k] = true; post({ control: k === "fs" ? "loadfs" : "loadprefs", user: "user" });
     });
   }
   function filesLoaded(a) {
@@ -1098,7 +1099,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     if (state.merge.fs) {
       delete state.merge.fs; delete state.loadFailed.fs;
       var mine = {}; state.fs.forEach(function (f) { mine[f.path] = true; });
-      state.fs = state.fs.concat(disk.filter(function (f) { return !mine[f.path]; }));
+      state.fs = state.fs.concat(disk.filter(function (f) { return !mine[f.path] && !state.removed[f.path]; }));
       fsPersist(); fsBroadcast(); return;
     }
     state.fs = disk; renderIcons();
@@ -1174,7 +1175,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
       else state.fs.push({ path: path, content: String(d.content).slice(0, 200000), type: d.type || "text", modified: Date.now() });
       fsPersist(); fsBroadcast(w);
     }
-    else if (d.vibe === "fs-delete") { state.fs = state.fs.filter(function (x) { return x.path !== d.path; }); fsPersist(); fsBroadcast(w); }
+    else if (d.vibe === "fs-delete") { state.removed[d.path] = true; state.fs = state.fs.filter(function (x) { return x.path !== d.path; }); fsPersist(); fsBroadcast(w); }
     else if (d.vibe === "notify") notify(String(d.title).slice(0, 80), String(d.body).slice(0, 200));
     else if (d.vibe === "export") {
       var xf = state.fs.filter(function (x) { return x.path === d.path; })[0];

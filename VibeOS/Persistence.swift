@@ -94,7 +94,9 @@ struct Persistence {
 
     private static func isCacheEntry(_ o: Any) -> Bool {
         guard let e = o as? [String: Any], let doc = e["doc"] as? String, let history = e["history"] as? [Any] else { return false }
-        return doc.drop(while: \.isWhitespace).first == "<" && e["v"] is NSNumber && history.allSatisfy {
+        let text = doc.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let complete = !(text.hasPrefix("<!doctype") || text.hasPrefix("<html")) || text.hasSuffix("</html>")
+        return text.hasPrefix("<") && complete && e["v"] is NSNumber && history.allSatisfy {
             let m = $0 as? [String: Any]
             return ["user", "assistant"].contains(m?["role"] as? String) && m?["content"] is String
         }
@@ -224,7 +226,8 @@ struct Persistence {
             guard let s = String(data: data, encoding: .utf8) else { throw PersistenceError(kind: .corrupted, operation: operation) }
             return s
         } catch var e as PersistenceError where e.kind == .corrupted {
-            if let copy = try? copyAside(url, operation) { e.note = "a copy is kept as \(copy.lastPathComponent)" }
+            do { e.note = "a copy is kept as \(try copyAside(url, operation).lastPathComponent)" }
+            catch { e.note = "no copy could be made; the file is not replaced until one can" }
             throw e
         }
     }
