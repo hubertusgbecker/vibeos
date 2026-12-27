@@ -10,7 +10,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - When a change replaces the whole app, what you typed stays. Input without a matching field is saved as a "Recovered" text file on the desktop.
 - A finished app is saved even when you closed its window while it was being made. A restart can no longer put an old answer into a new window. Events you trigger while the model works wait their turn.
 - Desktop icons fill columns and scroll, so new files stay visible.
-- Reopening an app shows its latest complete version, after generation, a full update, a repair or a background preparation. Edits in an open app no longer change the cached copy of its conversation, and a failed or cut-off answer leaves the cache unchanged. The cache is written to the Mac store without a reply from it, so the shell cannot confirm that a write reached the disk. The cache format is unchanged.
+- Reopening an app shows its latest complete version, after generation, a full update, a repair or a background preparation. Edits in an open app no longer change the cached copy of its conversation, and a failed or cut-off answer leaves the cache unchanged. The cache format is unchanged.
+- Apps, your files and your settings are written atomically, and the Mac answers every save. A failed save shows "Not saved - Retry" in the taskbar; the retry writes the same data without asking the model. VibeOS asks before you quit, restart or reset the key with unsaved changes. Damaged files are kept as a copy and reported, never silently replaced, and files that cannot be read are not overwritten. Atomic writes do not protect against every power loss.
 
 ## [1.0.1] - 2026-12-26
 
