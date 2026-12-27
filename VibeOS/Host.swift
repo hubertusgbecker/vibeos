@@ -21,6 +21,7 @@ final class Host: NSObject, WKScriptMessageHandler, WKUIDelegate {
 
     let webView: WKWebView
     let store = Persistence()
+    var unsavedCount = 0   // saves that failed, as the shell counts them
     var client: AnthropicClient?
     var activity: NSObjectProtocol?   // keeps the app out of App Nap during stress runs
     // In a stress run a dialog of an app is answered at once (OK, true, the default text), so it cannot block the run.
@@ -146,9 +147,21 @@ final class Host: NSObject, WKScriptMessageHandler, WKUIDelegate {
         }
     }
 
-    func restart() { loadShell() }
+    func restart() { if confirmDiscard() { loadShell() } }
+
+    // Asks before something that loses changes which are not on disk.
+    func confirmDiscard(_ action: String = "Restart") -> Bool {
+        guard unsavedCount > 0 else { return true }
+        let a = NSAlert()
+        a.messageText = "VibeOS"
+        a.informativeText = "Some changes are not saved and will be lost. \(action) anyway?"
+        a.addButton(withTitle: "Cancel")
+        a.addButton(withTitle: action)
+        return a.runModal() == .alertSecondButtonReturn
+    }
 
     func resetKey() {
+        guard confirmDiscard("Reset the key") else { return }
         defaults.removeObject(forKey: "vibeos.apiKey")
         if let key = resolveAPIKey() {
             let c = AnthropicClient(apiKey: key)
@@ -191,28 +204,33 @@ final class Host: NSObject, WKScriptMessageHandler, WKUIDelegate {
         case "quit": NSApp.terminate(nil)
         case "resetkey": DispatchQueue.main.async { self.resetKey() }
         case "restart": break   // the shell reloads itself
+        case "unsaved": unsavedCount = obj["count"] as? Int ?? 0
         case "stress": Host.stressOut(obj["json"] as? String ?? "")
         case "export":
             let name = obj["name"] as? String ?? "vibeos.txt"
             let content = obj["content"] as? String ?? ""
             DispatchQueue.main.async {
                 if let url = self.askSaveURL(title: "Save a file", name: name) {
-                    try? content.write(to: url, atomically: true, encoding: .utf8)
+                    do { try content.write(to: url, atomically: true, encoding: .utf8) }
+                    catch { self.report([PersistenceError(kind: .write, operation: "export file", underlying: error)]) }
                 }
             }
-        case "loadcache": push("window.vibeos.cacheLoaded(\(store.loadCacheJSON()))")
-        case "savecache":
-            if let app = obj["app"] as? String {
-                store.saveCache(app: app, doc: obj["doc"] ?? "", history: obj["history"] ?? [], v: obj["v"] ?? 1)
+        case "loadcache":
+            unsavedCount = 0   // a new page starts with nothing unsaved
+            let loaded = store.loadCache()
+            push("window.vibeos.cacheLoaded(\(loaded.json))")
+            report((store.startError.map { [$0] } ?? []) + loaded.issues)
+        case "savecache", "delcache", "savefs", "delfs", "saveprefs":
+            if let ack = store.perform(control, obj), let data = try? JSONSerialization.data(withJSONObject: ack) {
+                push("window.vibeos.persisted(\(String(decoding: data, as: UTF8.self)))")
             }
-        case "delcache": if let app = obj["app"] as? String { store.deleteCache(app: app) }
-        case "savefs":
-            if let u = obj["user"] as? String, let fs = obj["fs"] { store.saveFs(user: u, fs: fs) }
         case "loadfs":
-            if let u = obj["user"] as? String { push("window.vibeos.fsLoaded(\(store.loadFsJSON(user: u)))") }
-        case "delfs": if let u = obj["user"] as? String { store.deleteFs(user: u) }
-        case "saveprefs": if let p = obj["prefs"] { store.savePrefs(p) }
-        case "loadprefs": push("window.vibeos.prefsLoaded(\(store.loadPrefsJSON()))")
+            guard let u = obj["user"] as? String else { break }
+            do { push("window.vibeos.fsLoaded(\(try store.loadFsJSON(user: u)))") }
+            catch { loadFailed("fs", error, empty: "window.vibeos.fsLoaded([])") }
+        case "loadprefs":
+            do { push("window.vibeos.prefsLoaded(\(try store.loadPrefsJSON()))") }
+            catch { loadFailed("prefs", error, empty: "window.vibeos.prefsLoaded({})") }
         case "screenshot":
             let name = obj["name"] as? String ?? "VibeOS-screenshot.png"
             DispatchQueue.main.async {
@@ -223,8 +241,8 @@ final class Host: NSObject, WKScriptMessageHandler, WKUIDelegate {
                         self.push("window.vibeos.shotDone(false)"); return
                     }
                     if let url = self.askSaveURL(title: "Save Screenshot", name: name) {
-                        try? png.write(to: url)
-                        self.push("window.vibeos.shotDone(true)")
+                        do { try png.write(to: url, options: .atomic); self.push("window.vibeos.shotDone(true)") }
+                        catch { self.push("window.vibeos.shotDone(false)"); self.report([PersistenceError(kind: .write, operation: "save screenshot", underlying: error)]) }
                     } else {
                         self.push("window.vibeos.shotDone(false)")
                     }
@@ -232,6 +250,21 @@ final class Host: NSObject, WKScriptMessageHandler, WKUIDelegate {
             }
         default: break
         }
+    }
+
+    // A damaged file is kept as a copy, so VibeOS starts empty. An unreadable one blocks writes until it is read.
+    private func loadFailed(_ what: String, _ error: Error, empty: String) {
+        let damaged = (error as? PersistenceError)?.kind == .corrupted
+        push(damaged ? empty : "window.vibeos.loadFailed('\(what)')")
+        report([error])
+    }
+
+    // Storage problems that are not the answer to a save request.
+    func report(_ errors: [Error]) {
+        guard !errors.isEmpty else { return }
+        let texts = errors.map { String(describing: $0) }
+        texts.forEach { NSLog("VibeOS: %@", $0) }
+        push("window.vibeos.storageIssue([\(texts.map { Host.js($0) }.joined(separator: ","))])")
     }
 
     static func js(_ s: String) -> String {
