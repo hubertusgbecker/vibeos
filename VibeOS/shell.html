@@ -128,7 +128,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
         if (tag === "select") {
           var opts = Array.prototype.slice.call(n.options), first = -1;
           opts.forEach(function (o, i) { if (first < 0 && o.defaultSelected) first = i; });
-          if (n.multiple ? opts.some(function (o) { return o.selected !== o.defaultSelected; }) : n.selectedIndex !== Math.max(0, first)) return "the user changed a field in";
+          if (n.multiple ? opts.some(function (o) { return o.selected !== o.defaultSelected; }) : n.selectedIndex !== (first >= 0 ? first : n.size > 1 ? -1 : 0)) return "the user changed a field in";
         }
       }
       return null;
@@ -161,11 +161,12 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
   function isFullDoc(s) { return /^\s*(<!DOCTYPE|<html[\s>])/i.test(s); }
   function isDoc(s) { return /^\s*(<!DOCTYPE|<html[\s>]|<head[\s>]|<body[\s>]|<style[\s>]|<div[\s>]|<main[\s>]|<section[\s>])/i.test(s); }
   // An answer that stops in the middle is not an app: an open script, style or comment, or a document without its end tag.
+  // Complete comments, raw text elements and tags (with their attribute values) are removed first, so tag-like text in them
+  // does not count.
   function isComplete(s) {
-    var low = s.toLowerCase();
-    var open = function (tag, close, after) { var i = low.lastIndexOf(tag); return i > after && low.indexOf(close, i) < 0; };
-    if (isFullDoc(s) && !/<\/html>\s*$/i.test(s)) return false;
-    return !open("<script", "</script", -1) && !open("<style", "</style", -1) && !open("<!--", "-->", low.lastIndexOf("</script"));
+    if (!/>\s*$/.test(s) || (isFullDoc(s) && !/<\/html>\s*$/i.test(s))) return false;
+    var rest = s.replace(/<\!--[\s\S]*?--\>|<(script|style|textarea|title)\b(?:"[^"]*"|'[^']*'|[^'">])*>[\s\S]*?<\/\1\s*>|<(?!(?:script|style|textarea)\b)[a-z][^\s\/>]*(?:\s+[^\s"'>\/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?)*\s*\/?>/gi, "");
+    return !/<(script|style|textarea)\b|<\!--/i.test(rest);
   }
   // The app in a create or repair answer: the document, without text after it.
   function readDoc(raw) {
@@ -591,8 +592,36 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
   }
   var ENGINE = "<script>(" + vibeMusicEngine.toString() + ")();<\/script>";
 
+  // What the user typed, for a new version of the page. Each entry keeps the source value (was): a field whose source
+  // changed in the new version keeps the new value. Passwords and files are not moved. Injected with toString().
+  function typedFields() {
+    var out = [];
+    Array.prototype.forEach.call(document.querySelectorAll("input[id],textarea[id],select[id],[contenteditable][id]"), function (n) {
+      if (n.type === "password" || n.type === "file") return;
+      if (n.localName === "select") {
+        var d = -1; Array.prototype.forEach.call(n.options, function (o, i) { if (d < 0 && o.defaultSelected) d = i; });
+        if (n.selectedIndex !== Math.max(0, d) && n.selectedIndex >= 0) out.push({ id: n.id, value: n.value });
+      } else if (n.localName === "textarea" || n.localName === "input") {
+        if (n.value !== n.defaultValue || n.checked !== n.defaultChecked) out.push({ id: n.id, value: n.value, checked: n.checked, was: n.defaultValue, wasChecked: n.defaultChecked });
+      } else if (n.__vibeSource !== undefined && n.innerHTML !== n.__vibeSource) out.push({ id: n.id, html: n.innerHTML, was: n.__vibeSource });
+    });
+    return out;
+  }
+  function restoreFields(fields) {
+    (fields || []).forEach(function (f) {
+      var n = document.getElementById(f.id);
+      if (!n) return;
+      if (f.html !== undefined) { if (n.innerHTML !== f.was) return; n.__vibeSource = f.was; n.innerHTML = f.html; }
+      else if (n.localName === "select") { if (Array.prototype.some.call(n.options, function (o) { return o.value === f.value; })) n.value = f.value; else return; }
+      else if (n.defaultValue !== f.was || n.defaultChecked !== f.wasChecked) return;
+      else { n.value = f.value; n.checked = f.checked; }
+      n.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  }
   /* ---------- bridge script injected into every generated app ---------- */
   var BRIDGE = "<script>(function(){" +
+    "var typed=" + typedFields.toString() + ";var restore=" + restoreFields.toString() + ";" +
+    "document.addEventListener('beforeinput',function(e){var h=e.target&&e.target.closest?e.target.closest('[contenteditable][id]'):null;if(h&&h.__vibeSource===undefined)h.__vibeSource=h.innerHTML;},true);" +
     "var applyPatchSet=" + applyPatchSet.toString() + ";var applyLivePatches=" + applyLivePatches.toString() + ";" +
     // Mark elements that the app gives its own handlers: a patch must not replace them.
     "var ael=EventTarget.prototype.addEventListener;EventTarget.prototype.addEventListener=function(){if(this instanceof Element)this.__vibeListens=true;return ael.apply(this,arguments);};" +
@@ -612,6 +641,8 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     "window.addEventListener('message',function(e){var d=e.data;if(!d)return;" +
     "if(d.vibe==='patch'){var __r;try{__r=applyLivePatches(document,d.patches,applyPatchSet);}catch(x){__r={error:String(x&&x.message||x),dirty:true};}pm({vibe:'patch-ack',rid:d.rid,ok:!__r.error,error:__r.error||'',dirty:!!__r.dirty});}" +
     "if(d.vibe==='closed'){try{window.vibe.camera.stop();if(window.vibe.music)window.vibe.music.stop();}catch(x){}}" +
+    "if(d.vibe==='fields?')pm({vibe:'fields',rid:d.rid,fields:typed()});" +
+    "if(d.vibe==='restore')restore(d.fields);" +
     "if(d.vibe==='fs-sync'){window.__vibeFS=d.files||[];window.dispatchEvent(new CustomEvent('vibe-fs',{detail:window.__vibeFS}));}" +
     "if(d.vibe==='ai-result'){var q=aiq[d.reqId];if(q){delete aiq[d.reqId];d.error?q.rej(new Error(d.error)):q.res(d.text);}}});" +
     "window.vibe={event:function(a){send(String(a).slice(0,400));}," +
@@ -771,23 +802,41 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     state.wins[id] = w; focusWin(w);
     return w;
   }
-  function mount(w, doc) {
+  function mount(w, doc, fields) {
     var f = document.createElement("iframe");
     f.className = "app"; f.setAttribute("sandbox", "allow-scripts allow-modals"); f.setAttribute("allow", "camera *; microphone *");
     f.srcdoc = withBridge(doc);
     // An app that reloads itself would show the source it was mounted with. Mount the committed version again.
     var loads = 0, source = doc;
-    f.addEventListener("load", function () { if (++loads > 1 && w.iframe === f && w.doc !== source) mount(w, w.doc); });
-    // A new document starts with no old errors. Waiting user events stay: the model gets the newest document.
-    clearRepair(w);
+    f.addEventListener("load", function () {
+      if (++loads === 1) { if (fields && fields.length) f.contentWindow.postMessage({ vibe: "restore", fields: fields }, "*"); return; }
+      if (w.iframe === f && w.doc !== source) remount(w, w.doc);
+    });
+    // A new document starts with no old errors.
+    clearRepair(w); w.swap = null;
     w.pv = null; w.body.innerHTML = ""; w.body.appendChild(f); w.iframe = f; w.doc = doc; w.mountedAt = Date.now();
+  }
+  // Another document replaces the page. What the user typed stays in the fields that the new document still has.
+  var FIELDS_MS = 500;
+  function remount(w, doc) {
+    var f = w.iframe;
+    w.doc = doc;
+    if (!f || !f.contentWindow) { mount(w, doc); return; }
+    var swap = w.swap = { rid: "f" + (++patchSeq) };
+    swap.done = function (fields) {
+      if (w.swap !== swap || state.wins[w.id] !== w) return;
+      clearTimeout(swap.timer);
+      mount(w, w.doc, Array.isArray(fields) ? fields : []);
+    };
+    swap.timer = setTimeout(function () { swap.done([]); }, FIELDS_MS);
+    f.contentWindow.postMessage({ vibe: "fields?", rid: swap.rid }, "*");
   }
   function clearRepair(w) { clearTimeout(w.repairTimer); w.repairTimer = null; w.errBuf = []; w.repairPending = false; }
 
   /* ---------- repair: an app that throws right after it starts goes back to the model ---------- */
   var REPAIR_WINDOW_MS = 20000, REPAIR_MAX = 2;
   function appError(w, text) {
-    if (!w.mountedAt || Date.now() - w.mountedAt > REPAIR_WINDOW_MS || (w.repairs || 0) >= REPAIR_MAX || w.busy) return;
+    if (!w.mountedAt || Date.now() - w.mountedAt > REPAIR_WINDOW_MS || (w.repairs || 0) >= REPAIR_MAX) return;
     w.errBuf = w.errBuf || [];
     if (w.errBuf.length < 5) w.errBuf.push(String(text).slice(0, 400));
     if (w.repairTimer) return;
@@ -804,19 +853,24 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     w.buf = ""; w.mode = "repair"; w.busy = true;
     post({ id: w.id, messages: w.history, max: MAX_APP_TOKENS, model: window.VIBE_MODEL_COMPLEX });
   }
-  // A new version of the app: history and cache first, then the window. A closed window shows nothing.
+  // A new version of the app, if it is a complete document: history and cache, then the window. A closed window shows nothing.
   function accept(w, doc) {
+    if (!isDoc(doc) || !isComplete(doc)) return false;
+    var shown = !!w.doc;
     w.history.push({ role: "assistant", content: doc });
     w.history = compactHistory(w.history);
-    if (w.closed) w.doc = doc; else mount(w, doc);
     commitCache(w.app, doc, w.history, CACHE_V);
+    if (w.closed) { w.doc = doc; return true; }
+    // A waiting event names an element of the old version.
+    if (shown && w.queued.length) { w.queued = []; notify(w.app, "The app changed. Please repeat your last action."); }
+    if (shown) remount(w, doc); else mount(w, doc);
+    return true;
   }
-  // Only the newest document is needed to continue. Older versions would fill the model context after a few changes.
-  var HISTORY_MAX = 41;
+  // Only the newest documents are needed to continue: the current one and the one before it, so "as before" works.
+  var HISTORY_MAX = 41, OLD_VERSION = "(an earlier version of the app)";
   function compactHistory(h) {
-    var last = -1, i;
-    for (i = h.length - 1; i >= 0; i--) if (h[i].role === "assistant") { last = i; break; }
-    var out = h.map(function (m, j) { return m.role === "assistant" && j !== last ? { role: "assistant", content: "(an earlier version of the app)" } : m; });
+    var docs = 0, out = h.slice(), i;
+    for (i = out.length - 1; i >= 0; i--) if (out[i].role === "assistant" && out[i].content !== OLD_VERSION && ++docs > 2) out[i] = { role: "assistant", content: OLD_VERSION };
     if (out.length <= HISTORY_MAX) return out;
     // Keep the first request and a tail that starts with an answer, so the roles still alternate.
     var from = out.length - HISTORY_MAX + 1;
@@ -825,7 +879,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
   }
   function repairDone(w, doc, trunc) {
     w.repairPending = false; w.mode = "update";
-    if (!trunc && isFullDoc(doc) && isComplete(doc)) { accept(w, doc); return; }
+    if (!trunc && isFullDoc(doc) && accept(w, doc)) return;
     if (lastIsUser(w)) w.history.pop();
     if (w.lastStats) stressReport(w, "ok", w.lastStats);   // the repair gave nothing usable: report what the first run measured
   }
@@ -845,10 +899,10 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     if (trunc) { changeFailed(w); return; }
     var r = readUpdate(raw);
     if (w.mode === "fallback") {
-      if (r.doc) accept(w, r.doc); else changeFailed(w);
+      if (!r.doc || !accept(w, r.doc)) changeFailed(w);
       return;
     }
-    if (r.doc) accept(w, r.doc);
+    if (r.doc) { if (!accept(w, r.doc)) changeFailed(w); }
     else if (r.patches) patchWindow(w, r.patches, raw);
     else if (r.error) askFullDoc(w, raw, r.error);
     else if (lastIsUser(w)) w.history.pop();   // a plain sentence: nothing to change
@@ -925,7 +979,6 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     if (!d.ok) { patchRollback(w, d.error || "runtime error", !!d.dirty); return; }
     w.pending = null;
     w.doc = pend.doc;
-    clearRepair(w);
     w.history.push({ role: "assistant", content: pend.doc });
     w.history = compactHistory(w.history);
     commitCache(w.app, w.doc, w.history, CACHE_V);
@@ -934,12 +987,12 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
   }
   // Nothing is committed. A page that may be half patched is mounted again from the previous revision.
   // The model gets one chance to send the whole app.
-  function patchRollback(w, reason, remount) {
+  function patchRollback(w, reason, redraw) {
     var pend = w.pending; w.pending = null;
     if (pend) clearTimeout(pend.timer);
     console.error("VibeOS: patch not applied: " + String(reason).slice(0, 200));
     if (state.wins[w.id] !== w) return;
-    if (remount) mount(w, w.doc);
+    if (redraw) remount(w, w.doc);
     askFullDoc(w, pend ? pend.raw : "", reason);
   }
   // The only writer of the cache. Memory and disk get the same values. Invalid input writes neither, and the refusal is logged.
@@ -989,6 +1042,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     else if (d.vibe === "stress") { w.lastStats = d.stats; if (!w.repairPending) stressReport(w, "ok", d.stats); }
     else if (d.vibe === "open") openApp(String(d.app).slice(0, 60));
     else if (d.vibe === "patch-ack") patchAck(w, d);
+    else if (d.vibe === "fields" && w.swap && d.rid === w.swap.rid) w.swap.done(d.fields);
     else if (d.vibe === "fs-write") {
       var path = String(d.path).slice(0, 200), f = state.fs.filter(function (x) { return x.path === path; })[0];
       if (f) { f.content = String(d.content).slice(0, 200000); f.modified = Date.now(); if (d.type) f.type = d.type; }

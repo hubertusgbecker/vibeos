@@ -290,7 +290,7 @@ final class CanonicalPatchTests: XCTestCase {
         let history = savedHistory(shell).compactMap { $0["content"] as? String }
         XCTAssertFalse(history.joined().contains("vibe-patch"))
         XCTAssertEqual(history.count, 4)
-        XCTAssertEqual(history.filter { $0.hasPrefix("<!DOCTYPE") }.count, 1, "only the newest document stays in the history")
+        XCTAssertEqual(history.filter { $0.hasPrefix("<!DOCTYPE") }.count, 2, "only the current and the previous document stay in the history")
     }
 
     // A patch must not destroy what the app added at run time: handlers, later renders, or user input.
@@ -333,6 +333,25 @@ final class CanonicalPatchTests: XCTestCase {
         XCTAssertLessThanOrEqual(roles.count, 41)
         XCTAssertEqual(roles.first, "user")
         XCTAssertFalse(zip(roles, roles.dropFirst()).contains { $0 == $1 }, roles.joined(separator: " "))
+    }
+
+    // A full document that changes the app keeps what the user typed into fields it still has.
+    func testTypedTextSurvivesAFullUpdate() async throws {
+        let doc = baseDoc.replacingOccurrences(of: ##"<div id="R7">old</div>"##, with: ##"<div id="R7"><textarea id="T"></textarea></div>"##)
+        let shell = makeShell()
+        try await start(shell, doc: withScript(doc, #"document.getElementById("T").value = "my note";"#))
+        try await edit(shell, "<!DOCTYPE html><html><body style=\"color:green\"><textarea id=\"T\"></textarea></body></html>")
+        try await shell.waitUntil("restored") {
+            (try? await shell.eval("(function(){ var w = \(shell.window("Notes")); return w.querySelector('iframe.app').srcdoc.indexOf('color:green') >= 0; })()")) as? Bool == true
+        }
+        try await settle()
+        let frames = try await shell.webView.callAsyncJavaScript("""
+        return await new Promise(function (res) { var w = \(shell.window("Notes")); var f = w.querySelector('iframe.app');
+          function on(e) { if (e.data && e.data.vibe === 'fields') { window.removeEventListener('message', on); res(JSON.stringify(e.data.fields)); } }
+          window.addEventListener('message', on); f.contentWindow.postMessage({ vibe: 'fields?', rid: 'test' }, '*'); });
+        """, contentWorld: .page) as? String
+        XCTAssertTrue(frames?.contains("my note") == true, frames ?? "")
+        XCTAssertFalse(savedDoc(shell)?.contains("my note") == true, "typed text is not part of the saved source")
     }
 
     // 17. Complete HTML updates still work.
