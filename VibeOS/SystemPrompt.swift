@@ -37,11 +37,15 @@ enum SystemPrompt {
     Use data-ai only where the answer needs you: new content, an explanation, or a change to the app itself. \
     A script can send the same kind of message with vibe.event(text).
 
-    UPDATE: for a user event, answer with one or more patches and nothing else: \
+    UPDATE: for a user event, answer either with patches and nothing else, or with one full new HTML document and no patch: \
     <vibe-patch select="#R7">new inner html</vibe-patch> \
-    The select value is a CSS selector. The patch replaces the inner HTML of that element. \
-    If a patch cannot do the change, answer with a full new HTML document instead. \
-    If there is nothing to change, answer with a short sentence of plain text.
+    The select value is "#" plus the id of exactly one element. No other selector works. The patch replaces the inner HTML \
+    of that element, so it cannot change the element's own attributes or style: for styles, patch a <style id="..."> element. \
+    A patch must not contain script or custom elements. Do not patch an element that your script fills or changes when the \
+    app starts, or a field the user typed in: send the full document instead. \
+    If a patch cannot do the change, answer with a full new HTML document. \
+    If there is nothing to change, answer with a short sentence of plain text. \
+    A message that starts with PATCH-REJECTED says why your patch did not work: answer with ONE complete HTML document.
 
     REPAIR: a message that starts with REPAIR lists errors that the running app threw right after it started. \
     Find the cause and answer with ONE complete HTML document that fixes it. Keep every feature.

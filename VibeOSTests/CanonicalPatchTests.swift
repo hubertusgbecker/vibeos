@@ -72,21 +72,30 @@ final class CanonicalPatchTests: XCTestCase {
         let n = shell.model.count("Notes", kind: "update") + 1
         shell.model.outcomes.append(.raw(answer))
         try await shell.sendFromApp("Notes", vibe: "event", key: "text", text: "change")
-        try await shell.waitUntil("update answered") { shell.model.count("Notes", kind: "update") == n }
+        try await shell.waitUntil("update answered") { shell.model.count("Notes", kind: "update") >= n }
         try await settle()
     }
 
-    // Each answer must be rejected: nothing committed, no extra request, and the window still shows the previous revision.
+    // Each answer must be rejected: one bounded fallback request for the whole document, which answers with plain text,
+    // then nothing is committed and the window still shows the previous revision.
     private func rejected(_ answers: [String], doc: String = baseDoc) async throws {
         let shell = makeShell()
         try await start(shell, doc: doc)
         let before = try XCTUnwrap(savedDoc(shell))
         let saves = shell.saves.count, history = savedHistory(shell).count, requests = shell.model.requests.count
-        for answer in answers { try await edit(shell, answer) }
+        for answer in answers {
+            shell.model.outcomes = []
+            let n = shell.model.count("Notes", kind: "update") + 2
+            shell.model.outcomes = [.raw(answer), .raw("I cannot do that.")]
+            try await shell.sendFromApp("Notes", vibe: "event", key: "text", text: "change")
+            try await shell.waitUntil("fallback answered") { shell.model.count("Notes", kind: "update") >= n }
+            try await settle()
+            XCTAssertTrue(shell.model.requests.last?.messages.last?.hasPrefix("PATCH-REJECTED:") == true, "the fallback names the reason")
+        }
         XCTAssertEqual(savedDoc(shell), before, "a rejected answer must not change the canonical source")
         XCTAssertEqual(shell.saves.count, saves, "a rejected answer must not commit")
         XCTAssertEqual(savedHistory(shell).count, history, "a rejected answer must not change the history")
-        XCTAssertEqual(shell.model.requests.count, requests + answers.count, "a rejected answer causes no extra request")
+        XCTAssertEqual(shell.model.requests.count, requests + 2 * answers.count, "exactly one fallback request per rejection")
     }
 
     // Sends an acknowledgment from the app frame, as the runtime would.
@@ -222,18 +231,14 @@ final class CanonicalPatchTests: XCTestCase {
     }
 
     // 14. A runtime patch failure leaves the previous cache entry valid. The app removes #R8 at boot, so the
-    // canonical source accepts the patch but the live frame does not: the runtime answers with an error.
+    // canonical source accepts the patch but the live frame does not.
     func testRuntimeFailureLeavesPreviousCacheEntryValid() async throws {
-        let doc = withScript(baseDoc, #"document.getElementById("R8").remove();"#)
-        let shell = makeShell()
-        try await start(shell, doc: doc)
-        let before = try XCTUnwrap(savedDoc(shell))
-        let saves = shell.saves.count, history = savedHistory(shell).count
-        try await edit(shell, ##"<vibe-patch select="#R8"><b>k</b></vibe-patch>"##)
-        try await settle(0.5)
-        XCTAssertEqual(savedDoc(shell), before)
-        XCTAssertEqual(shell.saves.count, saves, "no commit after a runtime failure")
-        XCTAssertEqual(savedHistory(shell).count, history)
+        try await rejected([##"<vibe-patch select="#R8"><b>k</b></vibe-patch>"##], doc: withScript(baseDoc, #"document.getElementById("R8").remove();"#))
+    }
+
+    // A patch to content that the app writes at start would be overwritten on reopen, so it is rejected.
+    func testPatchOfContentTheAppRendersAtStartIsRejected() async throws {
+        try await rejected([##"<vibe-patch select="#R7"><b>k</b></vibe-patch>"##], doc: withScript(baseDoc, #"document.getElementById("R7").textContent = "rendered";"#))
     }
 
     // 15. Stale and missing acknowledgments cannot commit a patch. The app drops the patch message, so the runtime
@@ -245,9 +250,9 @@ final class CanonicalPatchTests: XCTestCase {
         let before = try XCTUnwrap(savedDoc(shell))
         let saves = shell.saves.count
         let n = shell.model.count("Notes", kind: "update") + 1
-        shell.model.outcomes.append(.raw(##"<vibe-patch select="#R7"><b>new</b></vibe-patch>"##))
+        shell.model.outcomes = [.raw(##"<vibe-patch select="#R7"><b>new</b></vibe-patch>"##), .raw("I cannot do that.")]
         try await shell.sendFromApp("Notes", vibe: "event", key: "text", text: "change")
-        try await shell.waitUntil("update answered") { shell.model.count("Notes", kind: "update") == n }
+        try await shell.waitUntil("update answered") { shell.model.count("Notes", kind: "update") >= n }
         try await settle(0.3)
         try await injectAck(shell, rid: "stale", ok: true)
         try await settle(0.5)
@@ -259,10 +264,33 @@ final class CanonicalPatchTests: XCTestCase {
         XCTAssertFalse(shown.isEmpty, "the timeout remounts the previous revision")
     }
 
-    // 16. A runtime-only target is rejected safely, with no extra request (the fallback is bounded).
-    func testRuntimeOnlyTargetIsRejectedWithoutRequest() async throws {
+    // 16. A runtime-only target is rejected safely, with one bounded fallback.
+    func testRuntimeOnlyTargetIsRejectedWithBoundedFallback() async throws {
         let doc = withScript(baseDoc, #"document.body.appendChild(Object.assign(document.createElement('div'),{id:'RT'}));"#)
         try await rejected([##"<vibe-patch select="#RT"><b>z</b></vibe-patch>"##], doc: doc)
+    }
+
+    // The whole document wins over a patch in the same answer (seen with a real model).
+    func testFullDocumentAfterAPatchWins() async throws {
+        let shell = makeShell()
+        try await start(shell, doc: baseDoc)
+        try await edit(shell, ##"<vibe-patch select="#R7"></vibe-patch>"## + "\nA patch cannot change styles.\n```html\n<!DOCTYPE html><html><body><p id=\"R7\">green</p></body></html>\n```")
+        let doc = try XCTUnwrap(savedDoc(shell))
+        XCTAssertEqual(doc, "<!DOCTYPE html><html><body><p id=\"R7\">green</p></body></html>")
+        XCTAssertEqual(shell.model.count("Notes", kind: "update"), 1)
+    }
+
+    // A rejected patch leads to the whole document; the rejected patch text is not saved.
+    func testRejectedPatchFallsBackToFullDocument() async throws {
+        let shell = makeShell()
+        try await start(shell, doc: baseDoc)
+        shell.model.outcomes = [.raw(##"<vibe-patch select=".k"><b>z</b></vibe-patch>"##), .raw("<!DOCTYPE html><html><body><div id=\"R7\">full</div></body></html>")]
+        try await shell.sendFromApp("Notes", vibe: "event", key: "text", text: "change")
+        try await shell.waitUntil("fallback committed") { self.savedDoc(shell)?.contains("full") == true }
+        let history = savedHistory(shell).compactMap { $0["content"] as? String }
+        XCTAssertFalse(history.joined().contains("vibe-patch"))
+        XCTAssertEqual(history.count, 4)
+        XCTAssertEqual(history.filter { $0.hasPrefix("<!DOCTYPE") }.count, 1, "only the newest document stays in the history")
     }
 
     // 17. Complete HTML updates still work.

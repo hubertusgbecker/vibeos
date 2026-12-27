@@ -67,6 +67,8 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
   // Output limit for making or changing an app. A complex app can be many thousands of tokens long.
   var MAX_APP_TOKENS = 32000;
   var state = { wins: {}, seq: 0, fs: [], prefs: {}, ai: {}, aiSeq: 0, cache: {}, cacheReady: false, queue: [], z: 10 };
+  // Request ids are unique per page load. After a restart, the host can still deliver answers of the old page.
+  var SID = Math.random().toString(36).slice(2, 8);
 
   function post(m) { try { window.webkit.messageHandlers.bridge.postMessage(JSON.stringify(m)); } catch (e) {} }
   function $(id) { return document.getElementById(id); }
@@ -90,11 +92,6 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     if (i > 0) s = s.slice(i);
     return s;
   }
-  function parsePatches(s) {
-    var out = [], re = /<vibe-patch\s+select="([^"]*)"\s*>([\s\S]*?)<\/vibe-patch>/g, m;
-    while ((m = re.exec(s))) out.push({ select: m[1], html: m[2] });
-    return out.length ? out : null;
-  }
   // One rule for the canonical document (an inert parse) and for the live iframe. Returns null when every patch applies, else the reason.
   // Each select is "#identifier" and must match exactly one element when its turn comes, so a later patch can target an earlier one.
   // Any error rejects the whole set. This function is injected into the iframe with toString(), so it uses no closure variables.
@@ -105,22 +102,73 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
       if (!p || typeof p.select !== "string" || typeof p.html !== "string") return "malformed patch " + (i + 1);
       if (!/^#[A-Za-z][A-Za-z0-9_-]*$/.test(p.select)) return "unsupported selector " + p.select.slice(0, 80);
       if (/<script[\s>]/i.test(p.html)) return "script in patch " + (i + 1);
+      if (/<[a-z][a-z0-9._]*-[a-z0-9._-]*[\s\/>]/i.test(p.html)) return "custom element in patch " + (i + 1);
       var hits = root.querySelectorAll(p.select);
       if (hits.length !== 1) return (hits.length ? "several elements match " : "no element matches ") + p.select.slice(0, 80);
+      if (hits[0].localName === "script") return "script target " + p.select.slice(0, 80);
       hits[0].innerHTML = p.html;
     }
     return null;
   }
+  // The iframe side of a patch transaction. It changes the live page only when the change will look the same after a reopen.
+  // boot is an inert copy of the page as it was right after start; the parent sends what each target held in the source (was).
+  // Also injected with toString().
+  function applyLivePatches(live, boot, patches, apply) {
+    var inert = function (node) { var d = document.implementation.createHTMLDocument(""); d.replaceChild(d.importNode(node, true), d.documentElement); return d; };
+    var dry = inert(live.documentElement), next = inert(boot.documentElement);
+    for (var i = 0; i < patches.length; i++) {
+      var p = patches[i], err = apply(dry, [p]);
+      if (err) return { error: err };
+      var target = live.querySelector(p.select);
+      if (target && (target.localName === "textarea" || target.localName === "input" || target.localName === "select") &&
+          target.value !== undefined && target.defaultValue !== undefined && target.value !== target.defaultValue) return { error: "the user changed " + p.select };
+      var started = next.querySelector(p.select);
+      if (p.was != null && (!started || started.innerHTML !== p.was)) return { error: "the app fills " + p.select + " itself" };
+      if (apply(next, [p])) return { error: "start state differs at " + p.select };
+    }
+    var applied = apply(live, patches);
+    return applied ? { error: applied } : { boot: next };
+  }
   // The candidate revision: the patch set on an inert parse of the committed document. No app script runs here.
   function canonicalPatched(doc, patches) {
-    var d = new DOMParser().parseFromString(doc, "text/html");
-    var err = applyPatchSet(d, patches);
-    if (err) return { error: err };
-    return { doc: (d.doctype ? "<!DOCTYPE " + d.doctype.name + ">" : "") + d.documentElement.outerHTML };
+    var d = new DOMParser().parseFromString(doc, "text/html"), sent = [];
+    for (var i = 0; i < patches.length; i++) {
+      var p = patches[i], was = null;
+      if (p && /^#[A-Za-z][A-Za-z0-9_-]*$/.test(p.select)) { var t = d.querySelector(p.select); if (t) was = t.innerHTML; }
+      var err = applyPatchSet(d, [p]);
+      if (err) return { error: err };
+      sent.push({ select: p.select, html: p.html, was: was });
+    }
+    var dt = /^\s*<!doctype[^>]*>/i.exec(doc);
+    return { doc: (dt ? dt[0].trim() : "") + d.documentElement.outerHTML, patches: sent };
   }
   // An update may replace the app only with a full document. A code snippet must never do it.
   function isFullDoc(s) { return /^\s*(<!DOCTYPE|<html[\s>])/i.test(s); }
   function isDoc(s) { return /^\s*(<!DOCTYPE|<html[\s>]|<head[\s>]|<body[\s>]|<style[\s>]|<div[\s>]|<main[\s>]|<section[\s>])/i.test(s); }
+  // A full document that stops in the middle is not an app.
+  function isComplete(s) { return !isFullDoc(s) || /<\/html>\s*$/i.test(s); }
+  // The app in a create or repair answer: the document, without text after it.
+  function readDoc(raw) {
+    var doc = stripDoc(raw), end = doc.toLowerCase().lastIndexOf("</html>");
+    return isFullDoc(doc) && end >= 0 ? doc.slice(0, end + 7) : doc;
+  }
+  // An update answer is patches, a full document, or plain text. A full document outside the patches wins: a model can send a
+  // patch, say that it cannot make the change, and then send the whole app. A broken patch set is rejected as a whole.
+  function readUpdate(raw) {
+    var patches = [], nested = false;
+    var rest = String(raw || "").replace(/<vibe-patch\s+select\s*=\s*(?:"([^"]*)"|'([^']*)')\s*>([\s\S]*?)<\/vibe-patch\s*>/gi, function (m, a, b, html) {
+      if (/<vibe-patch[\s>]/i.test(html)) nested = true;
+      patches.push({ select: a !== undefined ? a : b, html: html });
+      return "\n";
+    });
+    var start = rest.search(/<!DOCTYPE\s+html|<html[\s>]/i);
+    if (start >= 0) {
+      var end = rest.toLowerCase().lastIndexOf("</html>");
+      return end > start ? { doc: rest.slice(start, end + 7) } : { error: "incomplete document" };
+    }
+    if (nested || /<\/?vibe-patch/i.test(rest)) return { error: "broken patch" };
+    return patches.length ? { patches: patches } : {};
+  }
 
   /* ---------- streaming preview: a second iframe with sandbox="" (no scripts at all) ---------- */
   function previewHtml(buf) {
@@ -522,8 +570,10 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
   var ENGINE = "<script>(" + vibeMusicEngine.toString() + ")();<\/script>";
 
   /* ---------- bridge script injected into every generated app ---------- */
-  var PATCH_APPLY = "<script>" + applyPatchSet.toString() + "<\/script>";
   var BRIDGE = "<script>(function(){" +
+    "var applyPatchSet=" + applyPatchSet.toString() + ";var applyLivePatches=" + applyLivePatches.toString() + ";" +
+    "var boot=null;function snap(){if(!boot){boot=document.implementation.createHTMLDocument('');boot.replaceChild(boot.importNode(document.documentElement,true),boot.documentElement);}return boot;}" +
+    "window.addEventListener('load',function(){setTimeout(snap,0);});" +
     "function send(t){parent.postMessage({vibe:'event',text:t},'*');}" +
     "function pm(o){parent.postMessage(o,'*');}" +
     "document.addEventListener('click',function(e){var t=e.target&&e.target.closest?e.target.closest('[data-ai]'):null;" +
@@ -538,7 +588,8 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     "window.addEventListener('error',function(e){rep((e.message||'error')+' (line '+(e.lineno||'?')+')'+(e.error&&e.error.stack?' '+String(e.error.stack).split('\\n').slice(0,3).join(' | '):''));});" +
     "window.addEventListener('unhandledrejection',function(e){var r=e.reason;rep('unhandled rejection: '+(r&&r.stack?String(r.stack).split('\\n').slice(0,3).join(' | '):r));});" +
     "window.addEventListener('message',function(e){var d=e.data;if(!d)return;" +
-    "if(d.vibe==='patch'){var __pe=applyPatchSet(document,d.patches);pm({vibe:'patch-ack',rid:d.rid,ok:!__pe,error:__pe||''});}" +
+    "if(d.vibe==='patch'){var __r;try{__r=applyLivePatches(document,snap(),d.patches,applyPatchSet);}catch(x){__r={error:String(x&&x.message||x)};}if(__r.boot)boot=__r.boot;pm({vibe:'patch-ack',rid:d.rid,ok:!__r.error,error:__r.error||''});}" +
+    "if(d.vibe==='closed'){try{window.vibe.camera.stop();if(window.vibe.music)window.vibe.music.stop();}catch(x){}}" +
     "if(d.vibe==='fs-sync'){window.__vibeFS=d.files||[];window.dispatchEvent(new CustomEvent('vibe-fs',{detail:window.__vibeFS}));}" +
     "if(d.vibe==='ai-result'){var q=aiq[d.reqId];if(q){delete aiq[d.reqId];d.error?q.rej(new Error(d.error)):q.res(d.text);}}});" +
     "window.vibe={event:function(a){send(String(a).slice(0,400));}," +
@@ -619,7 +670,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
   function withBridge(doc) {
     var snap = "<script>window.__vibeFS=" + JSON.stringify(state.fs).replace(/</g, "\\u003c") + ";<\/script>";
     // The bridge goes into the head, so vibe.* exists before the app's own scripts run.
-    var inj = snap + PATCH_APPLY + BRIDGE + ENGINE;
+    var inj = snap + BRIDGE + ENGINE;
     // The sandboxed iframe has no storage. A model often uses localStorage anyway, and the first call then throws.
     // This stand-in keeps the values in memory, so such an app still works while the window is open.
     var head = CSP + (window.VIBE_STRESS ? STRESS : "") + inj + "<script>try{localStorage.getItem('x')}catch(e){var __m={};Object.defineProperty(window,'localStorage',{configurable:true,value:{getItem:function(k){return Object.prototype.hasOwnProperty.call(__m,k)?__m[k]:null},setItem:function(k,v){__m[k]=String(v)},removeItem:function(k){delete __m[k]},clear:function(){__m={}},key:function(i){return Object.keys(__m)[i]||null},get length(){return Object.keys(__m).length}}})}<\/script>";
@@ -634,10 +685,28 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     Object.keys(state.wins).forEach(function (k) { state.wins[k].el.classList.remove("active"); state.wins[k].task.classList.remove("active"); });
     w.el.classList.add("active"); w.task.classList.add("active"); w.el.style.zIndex = ++state.z; w.el.classList.remove("min");
   }
-  function closeWin(w) { w.el.remove(); w.task.remove(); delete state.wins[w.id]; }
+  function destroyWin(w) { clearTimeout(w.repairTimer); w.el.remove(); w.task.remove(); delete state.wins[w.id]; }
+  // A window that is closed while the model works is only hidden: the answer is still saved, and opening the app shows it again.
+  function closeWin(w) {
+    var job = preJobFor(w.app);
+    if (job && job.win === w) job.win = null;
+    var qi = state.queue.indexOf(w);
+    if (qi >= 0) state.queue.splice(qi, 1);
+    if (!w.busy || job || qi >= 0 || w.el.classList.contains("failed")) { destroyWin(w); return; }
+    w.closed = true; w.queued = [];
+    w.el.style.display = "none"; w.task.style.display = "none"; w.el.classList.remove("active"); w.task.classList.remove("active");
+    if (w.iframe && w.iframe.contentWindow) w.iframe.contentWindow.postMessage({ vibe: "closed" }, "*");
+  }
+  // Ends the work of a window: a closed one goes away, an open one takes the next waiting user event.
+  function idle(w) {
+    if (state.wins[w.id] !== w || w.busy) return;
+    if (w.closed) { destroyWin(w); return; }
+    var next = (w.queued || []).shift();
+    if (next !== undefined && w.iframe) sendEvent(w, next);
+  }
   function createWin(name) {
-    var id = "w" + (++state.seq), n = Object.keys(state.wins).length;
-    var w = { id: id, app: name, history: [], buf: "", busy: false, mode: "create" };
+    var id = "w" + (++state.seq) + "-" + SID, n = Object.keys(state.wins).length;
+    var w = { id: id, app: name, history: [], buf: "", busy: false, mode: "create", queued: [] };
     w.el = el("div", "win raised"); w.el.id = "win-" + id;
     // A new window is large, because complex apps need room. The user can still resize or maximize it.
     var dsk = $("desktop"), ww = Math.max(520, Math.round(dsk.clientWidth * 0.8)), wh = Math.max(380, Math.round(dsk.clientHeight * 0.86));
@@ -682,6 +751,11 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     var f = document.createElement("iframe");
     f.className = "app"; f.setAttribute("sandbox", "allow-scripts allow-modals"); f.setAttribute("allow", "camera *; microphone *");
     f.srcdoc = withBridge(doc);
+    // An app that reloads itself would show the source it was mounted with. Mount the committed version again.
+    var loads = 0, source = doc;
+    f.addEventListener("load", function () { if (++loads > 1 && w.iframe === f && w.doc !== source) mount(w, w.doc); });
+    // A new document starts with no old errors and no old user events: they belong to the previous version.
+    clearTimeout(w.repairTimer); w.repairTimer = null; w.errBuf = []; w.repairPending = false; w.queued = [];
     w.pv = null; w.body.innerHTML = ""; w.body.appendChild(f); w.iframe = f; w.doc = doc; w.mountedAt = Date.now();
   }
 
@@ -697,18 +771,57 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
   }
   function startRepair(w) {
     var errs = w.errBuf || []; w.errBuf = [];
-    if (!errs.length || w.busy || !state.wins[w.id]) { w.repairPending = false; return; }
+    if (!errs.length || w.busy || w.closed || !state.wins[w.id]) { w.repairPending = false; return; }
     w.repairs = (w.repairs || 0) + 1;
     w.history.push({ role: "user", content: "REPAIR: the app threw these errors in the browser right after it started:\n" + errs.join("\n") +
       "\nFind the cause and fix it. Keep every feature. Answer with ONE complete HTML document." });
     w.buf = ""; w.mode = "repair"; w.busy = true;
     post({ id: w.id, messages: w.history, max: MAX_APP_TOKENS, model: window.VIBE_MODEL_COMPLEX });
   }
+  // A new version of the app: history and cache first, then the window. A closed window shows nothing.
+  function accept(w, doc) {
+    w.history.push({ role: "assistant", content: doc });
+    w.history = compactHistory(w.history);
+    if (w.closed) w.doc = doc; else mount(w, doc);
+    commitCache(w.app, doc, w.history, CACHE_V);
+  }
+  // Only the newest document is needed to continue. Older versions would fill the model context after a few changes.
+  var HISTORY_MAX = 41;
+  function compactHistory(h) {
+    var last = -1, i;
+    for (i = h.length - 1; i >= 0; i--) if (h[i].role === "assistant") { last = i; break; }
+    var out = h.map(function (m, j) { return m.role === "assistant" && j !== last ? { role: "assistant", content: "(an earlier version of the app)" } : m; });
+    return out.length > HISTORY_MAX ? [out[0]].concat(out.slice(out.length - HISTORY_MAX + 1)) : out;
+  }
   function repairDone(w, doc, trunc) {
     w.repairPending = false; w.mode = "update";
-    if (!trunc && isFullDoc(doc)) { w.history.push({ role: "assistant", content: doc }); mount(w, doc); commitCache(w.app, w.doc, w.history, CACHE_V); return; }
+    if (!trunc && isFullDoc(doc) && isComplete(doc)) { accept(w, doc); return; }
     if (lastIsUser(w)) w.history.pop();
     if (w.lastStats) stressReport(w, "ok", w.lastStats);   // the repair gave nothing usable: report what the first run measured
+  }
+  // An event that changes nothing, because the answer was unusable. The user learns that.
+  function changeFailed(w) {
+    if (lastIsUser(w)) w.history.pop();
+    notify(w.app, "The change could not be applied. The app keeps its last version.");
+  }
+  // A rejected patch set gets one more request, for the whole document. The rejected answer is not saved.
+  function askFullDoc(w, raw, reason) {
+    w.mode = "fallback"; w.busy = true; w.buf = "";
+    post({ id: w.id, max: MAX_APP_TOKENS, model: window.VIBE_MODEL_COMPLEX, messages: w.history.concat([
+      { role: "assistant", content: raw },
+      { role: "user", content: "PATCH-REJECTED: " + String(reason).slice(0, 200) + ". Answer with ONE complete HTML document that makes the change. Keep every feature." }]) });
+  }
+  function updateDone(w, raw, trunc) {
+    if (trunc) { changeFailed(w); return; }
+    var r = readUpdate(raw);
+    if (w.mode === "fallback") {
+      if (r.doc) accept(w, r.doc); else changeFailed(w);
+      return;
+    }
+    if (r.doc) accept(w, r.doc);
+    else if (r.patches) patchWindow(w, r.patches, raw);
+    else if (r.error) askFullDoc(w, raw, r.error);
+    else if (lastIsUser(w)) w.history.pop();   // a plain sentence: nothing to change
   }
 
   /* ---------- open an app: one window, one session ---------- */
@@ -744,13 +857,17 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     name = String(name || "").trim().slice(0, 60);
     if (!name) return;
     var ids = Object.keys(state.wins);
-    for (var i = 0; i < ids.length; i++) if (state.wins[ids[i]].app === name) { focusWin(state.wins[ids[i]]); return; }
+    for (var i = 0; i < ids.length; i++) if (state.wins[ids[i]].app === name) {
+      var open = state.wins[ids[i]];
+      if (open.closed) { open.closed = false; open.el.style.display = ""; open.task.style.display = ""; }
+      focusWin(open); return;
+    }
     var w = createWin(name);
     if (!state.cacheReady) state.queue.push(w); else start(w);
   }
   function sendEvent(w, text) {
     if (window.VIBE_STRESS) { w.stressEvents = (w.stressEvents || 0) + 1; return; }   // stress hook: count, do not ask the model
-    if (w.busy) return;
+    if (w.busy) { if (w.queued.length < 5) w.queued.push(text); return; }
     w.history.push({ role: "user", content: text });
     w.buf = ""; w.mode = "update"; w.busy = true;
     post({ id: w.id, messages: w.history, max: MAX_APP_TOKENS, model: window.VIBE_MODEL_COMPLEX });
@@ -758,35 +875,37 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
   // Patch transaction. w.busy stays true until the runtime acknowledges or the patch rolls back.
   // Only an "ok" ack with the pending rid, from this window's current iframe, commits: w.doc, then history, then commitCache.
   var PATCH_ACK_MS = 3000, patchSeq = 0;
-  function patchWindow(w, patches) {
+  function patchWindow(w, patches, raw) {
     var cand = canonicalPatched(w.doc, patches);
-    if (cand.error) { patchRollback(w, cand.error, false); return; }
-    if (!w.iframe || !w.iframe.contentWindow) { patchRollback(w, "no frame", false); return; }
-    var pend = { rid: "p" + (++patchSeq), iframe: w.iframe, doc: cand.doc, timer: null };
+    if (cand.error) { askFullDoc(w, raw, cand.error); return; }
+    if (!w.iframe || !w.iframe.contentWindow) { askFullDoc(w, raw, "no frame"); return; }
+    var pend = { rid: "p" + (++patchSeq), iframe: w.iframe, doc: cand.doc, raw: raw, timer: null };
     w.pending = pend; w.busy = true;
-    pend.timer = setTimeout(function () { if (w.pending === pend) patchRollback(w, "timeout", true); }, PATCH_ACK_MS);
-    w.iframe.contentWindow.postMessage({ vibe: "patch", rid: pend.rid, patches: patches }, "*");
+    pend.timer = setTimeout(function () { if (w.pending === pend) patchRollback(w, "timeout"); }, PATCH_ACK_MS);
+    w.iframe.contentWindow.postMessage({ vibe: "patch", rid: pend.rid, patches: cand.patches }, "*");
   }
   function patchAck(w, d) {
     var pend = w.pending;
     if (!pend || d.rid !== pend.rid || w.iframe !== pend.iframe) return;
     clearTimeout(pend.timer);
-    if (!d.ok) { patchRollback(w, d.error || "runtime error", true); return; }
+    if (!d.ok) { patchRollback(w, d.error || "runtime error"); return; }
     w.pending = null;
     w.doc = pend.doc;
     w.history.push({ role: "assistant", content: pend.doc });
+    w.history = compactHistory(w.history);
     commitCache(w.app, w.doc, w.history, CACHE_V);
     w.busy = false;
+    idle(w);
   }
-  // Nothing is committed. The window keeps the previous revision; a runtime failure or timeout remounts it.
-  function patchRollback(w, reason, remount) {
+  // Nothing is committed. The live page is unchanged, except after a timeout, which remounts the previous revision.
+  // The model gets one chance to send the whole app.
+  function patchRollback(w, reason) {
     var pend = w.pending; w.pending = null;
     if (pend) clearTimeout(pend.timer);
     console.error("VibeOS: patch not applied: " + String(reason).slice(0, 200));
     if (state.wins[w.id] !== w) return;
-    if (lastIsUser(w)) w.history.pop();
-    w.busy = false; w.buf = "";
-    if (remount) mount(w, w.doc);
+    if (reason === "timeout") mount(w, w.doc);
+    askFullDoc(w, pend ? pend.raw : "", reason);
   }
   // The only writer of the cache. Memory and disk get the same values. Invalid input writes neither, and the refusal is logged.
   // The cache keeps its own copy of the history; a window never shares that array.
@@ -795,7 +914,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     return Array.isArray(h) && h.every(function (m) { return !!m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string"; });
   }
   function commitCache(app, doc, history, v) {
-    if (!(typeof app === "string" && app.length > 0 && app.length <= 60 && isDoc(doc) && validHistory(history) && v === CACHE_V)) {
+    if (!(typeof app === "string" && app.length > 0 && app.length <= 60 && isDoc(doc) && isComplete(doc) && validHistory(history) && v === CACHE_V)) {
       console.error("VibeOS: cache commit refused for " + String(app).slice(0, 60)); return false;
     }
     var h = copyHistory(history);
@@ -852,7 +971,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
       if (!list.some(function (a) { return a.name === nm; })) { list.push({ name: nm, icon: String(d.icon || "*").slice(0, 8) }); savePrefs(); renderIcons(); }
     }
     else if (d.vibe === "ai") {
-      var id = "a" + (++state.aiSeq);
+      var id = "a" + (++state.aiSeq) + "-" + SID;
       state.ai[id] = { win: w, reqId: d.reqId, buf: "" };
       post({ id: id, messages: [{ role: "user", content: JSON.stringify({ task: "ai", app: w.app, prompt: String(d.prompt).slice(0, 4000) }) }], max: 1000 });
     }
@@ -952,19 +1071,24 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
   function prefetchPump() {
     var conc = Math.max(1, Math.min(4, Number(window.VIBE_CONC) || 2));
     while (state.preRunning < conc && state.preQueue.length) {
-      var n = state.preQueue.shift(), id = "p" + (++state.preSeq);
+      var n = state.preQueue.shift(), id = "p" + (++state.preSeq) + "-" + SID;
       var job = { id: id, app: n, history: [{ role: "user", content: JSON.stringify({ task: "create-app", app: n }) }], buf: "", win: null };
       state.pre[id] = job; state.preRunning++;
       post({ id: id, messages: job.history, max: MAX_APP_TOKENS });
     }
   }
+  function createFailed(w, text, stressStatus, extra) {
+    stressReport(w, stressStatus, extra);
+    if (w.closed) { notify(w.app, text.replace(" Close the window and try again.", " Open it again to retry.")); destroyWin(w); return; }
+    w.el.classList.add("failed"); w.status.textContent = text;
+  }
   function preEnd(job) { delete state.pre[job.id]; state.preRunning--; }
   function preWin(job) { return job.win && state.wins[job.win.id] ? job.win : null; }
   function preDone(job, trunc) {
-    var doc = stripDoc(job.buf); job.buf = ""; preEnd(job);
+    var doc = readDoc(job.buf); job.buf = ""; preEnd(job);
     var w = preWin(job);
     if (w) { w.busy = false; w.buf = ""; dropPreview(w); }
-    if (trunc || !isDoc(doc)) {
+    if (trunc || !isDoc(doc) || !isComplete(doc)) {
       if (w) { w.el.classList.add("failed"); w.status.textContent = trunc ? "The app was too big. Close the window and try again." : "The model did not send an app."; }
       prefetchPump(); return;
     }
@@ -998,26 +1122,15 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
       var w = state.wins[id]; if (!w) return;
       if (w.mode === "plan") { var plan = trunc ? "" : w.buf; w.buf = ""; planDone(w, plan); return; }
       w.busy = false; dropPreview(w);
-      var doc = stripDoc(w.buf); w.buf = "";
-      if (w.mode === "repair") { repairDone(w, doc, trunc); return; }
+      var raw = w.buf; w.buf = "";
+      if (w.mode === "update" || w.mode === "fallback") { updateDone(w, raw, trunc); idle(w); return; }
+      var doc = readDoc(raw);
+      if (w.mode === "repair") { repairDone(w, doc, trunc); idle(w); return; }
       if (w.mode === "create") { w.genSecs = Math.round((Date.now() - (w.t0 || Date.now())) / 100) / 10; w.genChars = doc.length; w.genLines = doc.split("\n").length; }
-      if (trunc) {
-        if (w.mode === "update") { if (lastIsUser(w)) w.history.pop(); return; }
-        w.el.classList.add("failed"); w.status.textContent = "The app was too big. Close the window and try again."; stressReport(w, "truncated"); return;
-      }
-      if (w.mode === "create") {
-        if (!isDoc(doc)) { w.el.classList.add("failed"); w.status.textContent = "The model did not send an app."; stressReport(w, "no-app"); return; }
-        w.history.push({ role: "assistant", content: doc });
-        mount(w, doc); commitCache(w.app, w.doc, w.history, CACHE_V);
-        return;
-      }
-      var patches = parsePatches(doc);
-      if (patches) {
-        patchWindow(w, patches);
-      } else if (isFullDoc(doc)) {
-        w.history.push({ role: "assistant", content: doc });
-        mount(w, doc); commitCache(w.app, w.doc, w.history, CACHE_V);
-      } else if (lastIsUser(w)) w.history.pop();
+      if (trunc) { createFailed(w, "The app was too big. Close the window and try again.", "truncated"); return; }
+      if (!isDoc(doc) || !isComplete(doc)) { createFailed(w, "The model did not send an app.", "no-app"); return; }
+      accept(w, doc);
+      idle(w);
     },
     fail: function (id, msg) {
       var a = state.ai[id];
@@ -1026,10 +1139,9 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
       var w = state.wins[id]; if (!w) return;
       if (w.mode === "plan") { w.buf = ""; planDone(w, ""); return; }   // no plan: make the app without one
       w.busy = false; w.buf = ""; dropPreview(w);
-      if (w.mode === "repair") { repairDone(w, "", true); return; }
-      if (w.mode === "update") { if (lastIsUser(w)) w.history.pop(); return; }
-      w.el.classList.add("failed"); w.status.textContent = "Failed: " + String(msg || "unknown error").slice(0, 500);
-      stressReport(w, "failed", { error: String(msg || "unknown error").slice(0, 200) });
+      if (w.mode === "repair") { repairDone(w, "", true); idle(w); return; }
+      if (w.mode === "update" || w.mode === "fallback") { changeFailed(w); idle(w); return; }
+      createFailed(w, "Failed: " + String(msg || "unknown error").slice(0, 500), "failed", { error: String(msg || "unknown error").slice(0, 200) });
     },
     cacheLoaded: function (obj) {
       state.cache = obj || {}; state.cacheReady = true;
