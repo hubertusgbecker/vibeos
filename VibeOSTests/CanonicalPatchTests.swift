@@ -327,7 +327,11 @@ final class CanonicalPatchTests: XCTestCase {
         for i in 1...22 {
             shell.model.outcomes = [.raw("<!DOCTYPE html><html><body><p>\(i)</p></body></html>")]
             try await shell.sendFromApp("Notes", vibe: "event", key: "text", text: "change \(i)")
-            try await shell.waitUntil("change \(i)") { self.savedDoc(shell)?.contains("<p>\(i)</p>") == true }
+            // Wait for the new page, not only the save: an event sent while the page is replaced is refused.
+            try await shell.waitUntil("change \(i)") {
+                let shown = (try? await self.mounted(shell)) ?? ""
+                return self.savedDoc(shell)?.contains("<p>\(i)</p>") == true && shown.contains("<p>\(i)</p>")
+            }
         }
         let roles = savedHistory(shell).compactMap { $0["role"] as? String }
         XCTAssertLessThanOrEqual(roles.count, 41)
