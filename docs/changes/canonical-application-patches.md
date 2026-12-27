@@ -3,7 +3,7 @@
 **Status:** active<br>
 **Definitions:** `docs/VibeOS Contracts/change.md`. Read it first; this Contract applies.<br>
 **Contract owner:** Project Manager<br>
-**Current responsibility:** Quality@Crew1<br>
+**Current responsibility:** Project Manager<br>
 **Current blocker:** none<br>
 **Created:** 2026-12-26<br>
 **Assigned crew:** Crew1<br>
@@ -28,6 +28,7 @@
 | 2026-12-26 23:20 +0100 | Admin@Crew1 | Quality@Crew1 | Infrastructure Impact done @ b8920aa. No project, scheme, CI or `.gitignore` change; the existing `ApplicationCacheTests` harness runs under `xcodebuild` (exit 0, 9 tests, 0 failures) and is reused. The uv impact command exits 3, as recorded. Please check the Infrastructure Impact Goal. |
 | 2026-12-26 23:40 +0100 | Developer@Crew1 | Quality@Crew1 | Implementation done @ e0b6873. `applyPatchSet` is shared by the canonical step and the iframe; the patch path commits only on an ok `patch-ack` with the pending rid, otherwise rolls back. Node/jsdom checks and the existing `ApplicationCacheTests` (9 of 9) pass. Open for Project Manager and carried from the ADR: selector scope (SystemPrompt says "CSS selector") and history growth (a full document per accepted patch). Please check the Implementation Goal. |
 | 2026-12-26 23:55 +0100 | Technical Writer@Crew1 | Quality@Crew1 | User Documentation done @ aebc654. README "Small updates" describes the `#identifier` rule (exactly one match), kept patches across close, reopen and restart, and that rejected, partial, stale or unconfirmed patches change nothing. Limits named: the model's "CSS selector" wording and history growth. CHANGELOG entry is under `## [Unreleased]`; the published 1.0.1 section is untouched. Strict docs build exit 0. Please check the User Documentation Goal. |
+| 2026-12-27 10:20 +0100 | Quality@Crew1 | Project Manager | User Validation checked @ 35b7262, on the User's instruction relayed by Project Manager ("Test with a real model and take the API key from the .env file. If the test is green, merge."). It rests on Project Manager's automated real-model run, not on the User driving the app. SHA map for the removed trailers recorded in Records. Integration & Closure is yours; Project Manager pushes and merges. |
 
 ## Resources
 
@@ -52,7 +53,7 @@
 | Implementation | Developer | One accepted revision is reflected in canonical HTML, runtime, conversation and cache. Error and timeout paths preserve the previous commit and existing sandbox and user data. | Quality | checked @ e0b6873 |
 | User Documentation | Technical Writer | English documentation and the Unreleased changelog describe the behavior, compatible updates, and remaining limits. | Quality | checked @ aebc654 |
 | Acceptance Testing | Tester | The 17 regression scenarios below and the full suite pass with deterministic model responses and no live API credentials. | Quality | checked @ a81522c |
-| User Validation | Quality | Present verified behavior from Crew1 and obtain User acceptance. | User | open |
+| User Validation | Quality | Present verified behavior from Crew1 and obtain User acceptance. | User | checked @ 35b7262 |
 | Integration & Closure | Project Manager | Submit `fix: persist application patches in canonical HTML` against `development`. The PR describes root cause, transaction design, failure handling, security, tests and compatibility. Integrate after required checks and release the reservations. | — | open |
 
 ## Records
@@ -170,3 +171,24 @@ persistence or add disk acknowledgments.
 | 2 | Info | Acceptance Testing | Tester | Guard-only scenarios at a81522c: 8 (scripts, styles, unrelated content stay intact) and 17 (complete HTML update) pass on the pre-change baseline, so they protect behavior the change must keep. 9 (script payload rejected) is a guard only, since "no execution during parsing" is not observable from outside the shell. 15 depends on WebKit running the capture-phase listener in the app frame first; if that order changes, the test fails rather than passes. Not tested: the partial patch visible for an instant before a runtime-failure remount (the Developer's recorded limit). | a81522c |
 | 3 | Info | User Validation | Quality | Decision recorded by Tester for Quality, from the User's run at f9af01e: the green Notepad was not saved because the window was closed while the create answer was still generating. The done handler returns at its window guard, so nothing is committed or logged. The guard is in the pre-change baseline `5adb3df`, so it predates this Change; commitCache does not refuse a normal create. (1) User Validation of canonical patches stays open until the User repeats the steps with the window kept open. (2) The closed-during-generation commit is a separate Change, to be decided by PM and Architect: commit by job id independent of the window, or keep the rule. | f9af01e |
 | 4 | Info | User Validation | Quality | Reproduced baseline behavior (Quality, 27 Dec 2026): in the production shell, driven in a WKWebView through the Run dialog with a fake model, a create whose window is closed while the answer is still generating commits nothing; with the window kept open the same create commits and the cache file is written. The gate is the done handler's window check (`if (!w) return`). It predates this Change (baseline `5adb3df`). The reproduction is recorded as the expected failure `testCloseWhileGeneratingLosesTheFinishedApp` in `VibeOSTests/AppRemoteTests.swift`, merged to development as PR #19 (`7d3e87c`). Project Manager decision: this behavior stays out of the canonical patch and atomic persistence Changes; no separate implementation is authorized, and a change to it needs explicit product intent. User Validation stays open: the User repeats the steps with the window kept open until generation and patch complete, then verifies reopen and restart. | 7d3e87c |
+| 5 | Info | User Validation | Quality | Checked per the User's instruction as relayed by Project Manager ("Test with a real model and take the API key from the .env file. If the test is green, merge."). Evidence is Project Manager's automated run on the branch merged with development `7d3e87c`: a scratch XCTest, not committed, with the production `shell.html`, the real `AnthropicClient` using the `.env` settings, and real `Persistence` in a temporary directory; 1 test, 0 failures. A Notepad was created; the change was answered with a `vibe-patch` on `#R4`, acknowledged and committed; the saved document changed; reopen and restart mounted the same document with 0 new requests. Full suite on the merged head: 72 of 72. This check rests on that automated run. The packaged app window was not driven, and the User did not run the four steps by hand. The closed-during-generation behavior stays out of scope (rounds 3 and 4). | 35b7262 |
+
+
+### History rewrite and SHA map
+
+Before the first push, Project Manager removed Copilot co-author trailers from the unpublished history of this branch (`AGENTS.md`: never add them). Trees, authors, dates and subjects are unchanged; for `e0b6873`, `a81522c` and `5e2901e` the old and the new tree are identical (checked with `git diff`). Commit references above that name an old SHA map to the new one:
+
+| Old | New | Subject |
+|---|---|---|
+| `d6a1dc9` | `660c3b8` | Architecture and specification Records |
+| `5c0e419` | `d92907e` | Architecture check |
+| `b8920aa` | `7c2ab33` | Infrastructure Impact Records |
+| `5adb3df` | `b6b7578` | Infrastructure check (the pre-change baseline named in Verification and Findings) |
+| `e0b6873` | `e995e31` | Implementation (`VibeOS/shell.html`) |
+| `8bf55fc` | `2c52884` | Implementation check |
+| `aebc654` | `7e2f402` | User documentation |
+| `6ea1802` | `924db56` | User Documentation check |
+| `a81522c` | `cde49ce` | Regression tests |
+| `f9af01e` | `d8a7c89` | Acceptance Testing check |
+| `5e2901e` | `1565e69` | Findings round 4 |
+| `0c62c97` | `35b7262` | Merge of `development` (`7d3e87c`) |
