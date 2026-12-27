@@ -143,10 +143,12 @@ final class AppRemoteTests: XCTestCase {
 
     // A stream that ends inside the document is not an app.
     func testIncompleteDocumentIsNotSaved() async throws {
-        let r = try await makeRemote()
-        r.model.outcomes = [.raw("<!DOCTYPE html><html><body><script>function broken(")]
-        try await r.run("Clock")
-        try await r.waitUntil("failure shown") { if case .failed? = try? await r.state(of: "Clock") { return true }; return false }
-        XCTAssertEqual(r.cachedApps(), [])
+        for (i, answer) in ["<!DOCTYPE html><html><body><script>function broken(", "<div><script>function broken("].enumerated() {
+            let r = try await makeRemote()
+            r.model.outcomes = [.raw(answer)]
+            try await r.run("Clock\(i)")
+            try await r.waitUntil("failure shown") { if case .failed? = try? await r.state(of: "Clock\(i)") { return true }; return false }
+            XCTAssertEqual(r.cachedApps(), [])
+        }
     }
 }

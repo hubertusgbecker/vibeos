@@ -293,6 +293,48 @@ final class CanonicalPatchTests: XCTestCase {
         XCTAssertEqual(history.filter { $0.hasPrefix("<!DOCTYPE") }.count, 1, "only the newest document stays in the history")
     }
 
+    // A patch must not destroy what the app added at run time: handlers, later renders, or user input.
+    func testPatchOverScriptHandlersIsRejected() async throws {
+        let doc = withScript(baseDoc.replacingOccurrences(of: ##"<div id="R7">old</div>"##, with: ##"<div id="R7"><button id="B">b</button></div>"##),
+                             #"document.getElementById("B").addEventListener("click", function () {});"#)
+        try await rejected([##"<vibe-patch select="#R7"><button id="B">c</button></vibe-patch>"##], doc: doc)
+    }
+
+    func testPatchOverDelayedRenderIsRejected() async throws {
+        try await rejected([##"<vibe-patch select="#R7"><b>k</b></vibe-patch>"##],
+                           doc: withScript(baseDoc, #"setTimeout(function () { document.getElementById("R7").textContent = "late"; }, 200);"#))
+    }
+
+    func testPatchOverTypedInputIsRejected() async throws {
+        let doc = withScript(baseDoc.replacingOccurrences(of: ##"<div id="R7">old</div>"##, with: ##"<div id="R7"><input id="I"></div>"##),
+                             #"document.getElementById("I").value = "typed";"#)
+        try await rejected([##"<vibe-patch select="#R7">new</vibe-patch>"##], doc: doc)
+    }
+
+    // A full document keeps patch-like text in its scripts unchanged.
+    func testPatchTextInsideAFullDocumentIsKept() async throws {
+        let shell = makeShell()
+        try await start(shell, doc: baseDoc)
+        let full = ##"<!DOCTYPE html><html><body><script>var x = '<vibe-patch select="#R7">y</vibe-patch>';</script></body></html>"##
+        try await edit(shell, full)
+        XCTAssertEqual(savedDoc(shell), full)
+    }
+
+    // Many changes keep the history short, with alternating roles and one document.
+    func testHistoryStaysBoundedAndAlternates() async throws {
+        let shell = makeShell()
+        try await start(shell, doc: baseDoc)
+        for i in 1...22 {
+            shell.model.outcomes = [.raw("<!DOCTYPE html><html><body><p>\(i)</p></body></html>")]
+            try await shell.sendFromApp("Notes", vibe: "event", key: "text", text: "change \(i)")
+            try await shell.waitUntil("change \(i)") { self.savedDoc(shell)?.contains("<p>\(i)</p>") == true }
+        }
+        let roles = savedHistory(shell).compactMap { $0["role"] as? String }
+        XCTAssertLessThanOrEqual(roles.count, 41)
+        XCTAssertEqual(roles.first, "user")
+        XCTAssertFalse(zip(roles, roles.dropFirst()).contains { $0 == $1 }, roles.joined(separator: " "))
+    }
+
     // 17. Complete HTML updates still work.
     func testCompleteHTMLUpdateStillWorks() async throws {
         let shell = makeShell()

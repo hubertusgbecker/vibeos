@@ -105,29 +105,44 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
       if (/<[a-z][a-z0-9._]*-[a-z0-9._-]*[\s\/>]/i.test(p.html)) return "custom element in patch " + (i + 1);
       var hits = root.querySelectorAll(p.select);
       if (hits.length !== 1) return (hits.length ? "several elements match " : "no element matches ") + p.select.slice(0, 80);
-      if (hits[0].localName === "script") return "script target " + p.select.slice(0, 80);
+      if (/^(script|input|img|br|hr|meta|link|source|area|embed|track|wbr|col|base)$/.test(hits[0].localName)) return "a patch cannot change " + p.select.slice(0, 80);
       hits[0].innerHTML = p.html;
     }
     return null;
   }
-  // The iframe side of a patch transaction. It changes the live page only when the change will look the same after a reopen.
-  // boot is an inert copy of the page as it was right after start; the parent sends what each target held in the source (was).
+  // The iframe side of a patch transaction. It changes the live page only when the change will look the same after a reopen:
+  // the target must still hold exactly its source (was), without script-added handlers, custom elements or user input.
   // Also injected with toString().
-  function applyLivePatches(live, boot, patches, apply) {
-    var inert = function (node) { var d = document.implementation.createHTMLDocument(""); d.replaceChild(d.importNode(node, true), d.documentElement); return d; };
-    var dry = inert(live.documentElement), next = inert(boot.documentElement);
+  function applyLivePatches(live, patches, apply) {
+    var dry = document.implementation.createHTMLDocument("");
+    dry.replaceChild(dry.importNode(live.documentElement, true), dry.documentElement);
+    var events = ["onclick", "ondblclick", "oninput", "onchange", "onkeydown", "onkeyup", "onmousedown", "onmouseup", "onpointerdown", "onsubmit"];
+    var runtimeState = function (target) {
+      var nodes = [target].concat(Array.prototype.slice.call(target.querySelectorAll("*")));
+      for (var k = 0; k < nodes.length; k++) {
+        var n = nodes[k], tag = n.localName;
+        if (tag.indexOf("-") > 0) return "a custom element is inside";
+        if (n !== target && (n.__vibeListens || events.some(function (e) { return typeof n[e] === "function" && !n.hasAttribute(e); }))) return "the app added handlers inside";
+        if (tag === "input" && (n.value !== n.defaultValue || n.checked !== n.defaultChecked)) return "the user changed a field in";
+        if (tag === "textarea" && n.value !== n.defaultValue) return "the user changed a field in";
+        if (tag === "select") {
+          var opts = Array.prototype.slice.call(n.options), first = -1;
+          opts.forEach(function (o, i) { if (first < 0 && o.defaultSelected) first = i; });
+          if (n.multiple ? opts.some(function (o) { return o.selected !== o.defaultSelected; }) : n.selectedIndex !== Math.max(0, first)) return "the user changed a field in";
+        }
+      }
+      return null;
+    };
     for (var i = 0; i < patches.length; i++) {
-      var p = patches[i], err = apply(dry, [p]);
+      var p = patches[i], copy = /^#[A-Za-z][A-Za-z0-9_-]*$/.test(p.select) ? dry.querySelector(p.select) : null;
+      if (copy && p.was != null && copy.innerHTML !== p.was) return { error: "the app changed " + p.select + " itself" };
+      var err = apply(dry, [p]);
       if (err) return { error: err };
-      var target = live.querySelector(p.select);
-      if (target && (target.localName === "textarea" || target.localName === "input" || target.localName === "select") &&
-          target.value !== undefined && target.defaultValue !== undefined && target.value !== target.defaultValue) return { error: "the user changed " + p.select };
-      var started = next.querySelector(p.select);
-      if (p.was != null && (!started || started.innerHTML !== p.was)) return { error: "the app fills " + p.select + " itself" };
-      if (apply(next, [p])) return { error: "start state differs at " + p.select };
+      var target = live.querySelector(p.select), why = target && runtimeState(target);
+      if (why) return { error: why + " " + p.select };
     }
     var applied = apply(live, patches);
-    return applied ? { error: applied } : { boot: next };
+    return applied ? { error: applied, dirty: true } : {};
   }
   // The candidate revision: the patch set on an inert parse of the committed document. No app script runs here.
   function canonicalPatched(doc, patches) {
@@ -145,29 +160,36 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
   // An update may replace the app only with a full document. A code snippet must never do it.
   function isFullDoc(s) { return /^\s*(<!DOCTYPE|<html[\s>])/i.test(s); }
   function isDoc(s) { return /^\s*(<!DOCTYPE|<html[\s>]|<head[\s>]|<body[\s>]|<style[\s>]|<div[\s>]|<main[\s>]|<section[\s>])/i.test(s); }
-  // A full document that stops in the middle is not an app.
-  function isComplete(s) { return !isFullDoc(s) || /<\/html>\s*$/i.test(s); }
+  // An answer that stops in the middle is not an app: an open script, style or comment, or a document without its end tag.
+  function isComplete(s) {
+    var low = s.toLowerCase();
+    var open = function (tag, close, after) { var i = low.lastIndexOf(tag); return i > after && low.indexOf(close, i) < 0; };
+    if (isFullDoc(s) && !/<\/html>\s*$/i.test(s)) return false;
+    return !open("<script", "</script", -1) && !open("<style", "</style", -1) && !open("<!--", "-->", low.lastIndexOf("</script"));
+  }
   // The app in a create or repair answer: the document, without text after it.
   function readDoc(raw) {
     var doc = stripDoc(raw), end = doc.toLowerCase().lastIndexOf("</html>");
     return isFullDoc(doc) && end >= 0 ? doc.slice(0, end + 7) : doc;
   }
   // An update answer is patches, a full document, or plain text. A full document outside the patches wins: a model can send a
-  // patch, say that it cannot make the change, and then send the whole app. A broken patch set is rejected as a whole.
+  // patch, say that it cannot make the change, and then send the whole app. The document is taken unchanged, even when its
+  // scripts contain patch-like text. A broken patch set is rejected as a whole.
   function readUpdate(raw) {
-    var patches = [], nested = false;
-    var rest = String(raw || "").replace(/<vibe-patch\s+select\s*=\s*(?:"([^"]*)"|'([^']*)')\s*>([\s\S]*?)<\/vibe-patch\s*>/gi, function (m, a, b, html) {
-      if (/<vibe-patch[\s>]/i.test(html)) nested = true;
-      patches.push({ select: a !== undefined ? a : b, html: html });
-      return "\n";
-    });
-    var start = rest.search(/<!DOCTYPE\s+html|<html[\s>]/i);
+    var s = String(raw || ""), blocks = [], m;
+    var re = /<vibe-patch\s+select\s*=\s*(?:"([^"]*)"|'([^']*)')\s*>([\s\S]*?)<\/vibe-patch\s*>/gi;
+    while ((m = re.exec(s))) blocks.push({ from: m.index, to: re.lastIndex, select: m[1] !== undefined ? m[1] : m[2], html: m[3] });
+    var dre = /<!DOCTYPE\s+html|<html[\s>]/gi, start = -1;
+    while (start < 0 && (m = dre.exec(s))) if (!blocks.some(function (b) { return m.index >= b.from && m.index < b.to; })) start = m.index;
     if (start >= 0) {
-      var end = rest.toLowerCase().lastIndexOf("</html>");
-      return end > start ? { doc: rest.slice(start, end + 7) } : { error: "incomplete document" };
+      var end = s.toLowerCase().lastIndexOf("</html>");
+      return end > start ? { doc: s.slice(start, end + 7) } : { error: "incomplete document" };
     }
-    if (nested || /<\/?vibe-patch/i.test(rest)) return { error: "broken patch" };
-    return patches.length ? { patches: patches } : {};
+    var rest = "", at = 0;
+    blocks.forEach(function (b) { rest += s.slice(at, b.from) + "\n"; at = b.to; });
+    rest += s.slice(at);
+    if (blocks.some(function (b) { return /<vibe-patch[\s>]/i.test(b.html); }) || /<\/?vibe-patch/i.test(rest)) return { error: "broken patch" };
+    return blocks.length ? { patches: blocks.map(function (b) { return { select: b.select, html: b.html }; }) } : {};
   }
 
   /* ---------- streaming preview: a second iframe with sandbox="" (no scripts at all) ---------- */
@@ -572,8 +594,8 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
   /* ---------- bridge script injected into every generated app ---------- */
   var BRIDGE = "<script>(function(){" +
     "var applyPatchSet=" + applyPatchSet.toString() + ";var applyLivePatches=" + applyLivePatches.toString() + ";" +
-    "var boot=null;function snap(){if(!boot){boot=document.implementation.createHTMLDocument('');boot.replaceChild(boot.importNode(document.documentElement,true),boot.documentElement);}return boot;}" +
-    "window.addEventListener('load',function(){setTimeout(snap,0);});" +
+    // Mark elements that the app gives its own handlers: a patch must not replace them.
+    "var ael=EventTarget.prototype.addEventListener;EventTarget.prototype.addEventListener=function(){if(this instanceof Element)this.__vibeListens=true;return ael.apply(this,arguments);};" +
     "function send(t){parent.postMessage({vibe:'event',text:t},'*');}" +
     "function pm(o){parent.postMessage(o,'*');}" +
     "document.addEventListener('click',function(e){var t=e.target&&e.target.closest?e.target.closest('[data-ai]'):null;" +
@@ -588,7 +610,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     "window.addEventListener('error',function(e){rep((e.message||'error')+' (line '+(e.lineno||'?')+')'+(e.error&&e.error.stack?' '+String(e.error.stack).split('\\n').slice(0,3).join(' | '):''));});" +
     "window.addEventListener('unhandledrejection',function(e){var r=e.reason;rep('unhandled rejection: '+(r&&r.stack?String(r.stack).split('\\n').slice(0,3).join(' | '):r));});" +
     "window.addEventListener('message',function(e){var d=e.data;if(!d)return;" +
-    "if(d.vibe==='patch'){var __r;try{__r=applyLivePatches(document,snap(),d.patches,applyPatchSet);}catch(x){__r={error:String(x&&x.message||x)};}if(__r.boot)boot=__r.boot;pm({vibe:'patch-ack',rid:d.rid,ok:!__r.error,error:__r.error||''});}" +
+    "if(d.vibe==='patch'){var __r;try{__r=applyLivePatches(document,d.patches,applyPatchSet);}catch(x){__r={error:String(x&&x.message||x),dirty:true};}pm({vibe:'patch-ack',rid:d.rid,ok:!__r.error,error:__r.error||'',dirty:!!__r.dirty});}" +
     "if(d.vibe==='closed'){try{window.vibe.camera.stop();if(window.vibe.music)window.vibe.music.stop();}catch(x){}}" +
     "if(d.vibe==='fs-sync'){window.__vibeFS=d.files||[];window.dispatchEvent(new CustomEvent('vibe-fs',{detail:window.__vibeFS}));}" +
     "if(d.vibe==='ai-result'){var q=aiq[d.reqId];if(q){delete aiq[d.reqId];d.error?q.rej(new Error(d.error)):q.res(d.text);}}});" +
@@ -687,11 +709,13 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
   }
   function destroyWin(w) { clearTimeout(w.repairTimer); w.el.remove(); w.task.remove(); delete state.wins[w.id]; }
   // A window that is closed while the model works is only hidden: the answer is still saved, and opening the app shows it again.
+  // A patch that waits for its acknowledgment at that moment is dropped. Other messages of a hidden app are ignored.
   function closeWin(w) {
     var job = preJobFor(w.app);
     if (job && job.win === w) job.win = null;
     var qi = state.queue.indexOf(w);
     if (qi >= 0) state.queue.splice(qi, 1);
+    if (w.pending) { clearTimeout(w.pending.timer); w.pending = null; if (lastIsUser(w)) w.history.pop(); w.busy = false; }
     if (!w.busy || job || qi >= 0 || w.el.classList.contains("failed")) { destroyWin(w); return; }
     w.closed = true; w.queued = [];
     w.el.style.display = "none"; w.task.style.display = "none"; w.el.classList.remove("active"); w.task.classList.remove("active");
@@ -754,10 +778,11 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     // An app that reloads itself would show the source it was mounted with. Mount the committed version again.
     var loads = 0, source = doc;
     f.addEventListener("load", function () { if (++loads > 1 && w.iframe === f && w.doc !== source) mount(w, w.doc); });
-    // A new document starts with no old errors and no old user events: they belong to the previous version.
-    clearTimeout(w.repairTimer); w.repairTimer = null; w.errBuf = []; w.repairPending = false; w.queued = [];
+    // A new document starts with no old errors. Waiting user events stay: the model gets the newest document.
+    clearRepair(w);
     w.pv = null; w.body.innerHTML = ""; w.body.appendChild(f); w.iframe = f; w.doc = doc; w.mountedAt = Date.now();
   }
+  function clearRepair(w) { clearTimeout(w.repairTimer); w.repairTimer = null; w.errBuf = []; w.repairPending = false; }
 
   /* ---------- repair: an app that throws right after it starts goes back to the model ---------- */
   var REPAIR_WINDOW_MS = 20000, REPAIR_MAX = 2;
@@ -770,8 +795,9 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     w.repairTimer = setTimeout(function () { w.repairTimer = null; startRepair(w); }, 1500);
   }
   function startRepair(w) {
+    if (w.busy) { w.repairTimer = setTimeout(function () { w.repairTimer = null; startRepair(w); }, 1500); return; }
     var errs = w.errBuf || []; w.errBuf = [];
-    if (!errs.length || w.busy || w.closed || !state.wins[w.id]) { w.repairPending = false; return; }
+    if (!errs.length || w.closed || !state.wins[w.id]) { w.repairPending = false; return; }
     w.repairs = (w.repairs || 0) + 1;
     w.history.push({ role: "user", content: "REPAIR: the app threw these errors in the browser right after it started:\n" + errs.join("\n") +
       "\nFind the cause and fix it. Keep every feature. Answer with ONE complete HTML document." });
@@ -791,7 +817,11 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     var last = -1, i;
     for (i = h.length - 1; i >= 0; i--) if (h[i].role === "assistant") { last = i; break; }
     var out = h.map(function (m, j) { return m.role === "assistant" && j !== last ? { role: "assistant", content: "(an earlier version of the app)" } : m; });
-    return out.length > HISTORY_MAX ? [out[0]].concat(out.slice(out.length - HISTORY_MAX + 1)) : out;
+    if (out.length <= HISTORY_MAX) return out;
+    // Keep the first request and a tail that starts with an answer, so the roles still alternate.
+    var from = out.length - HISTORY_MAX + 1;
+    while (from < out.length && out[from].role !== "assistant") from++;
+    return [out[0]].concat(out.slice(from));
   }
   function repairDone(w, doc, trunc) {
     w.repairPending = false; w.mode = "update";
@@ -808,7 +838,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
   function askFullDoc(w, raw, reason) {
     w.mode = "fallback"; w.busy = true; w.buf = "";
     post({ id: w.id, max: MAX_APP_TOKENS, model: window.VIBE_MODEL_COMPLEX, messages: w.history.concat([
-      { role: "assistant", content: raw },
+      { role: "assistant", content: raw || "(no answer)" },
       { role: "user", content: "PATCH-REJECTED: " + String(reason).slice(0, 200) + ". Answer with ONE complete HTML document that makes the change. Keep every feature." }]) });
   }
   function updateDone(w, raw, trunc) {
@@ -867,7 +897,11 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
   }
   function sendEvent(w, text) {
     if (window.VIBE_STRESS) { w.stressEvents = (w.stressEvents || 0) + 1; return; }   // stress hook: count, do not ask the model
-    if (w.busy) { if (w.queued.length < 5) w.queued.push(text); return; }
+    if (w.busy) {
+      if (w.queued.length < 5) w.queued.push(text);
+      else notify(w.app, "The app is still working. This action was not sent.");
+      return;
+    }
     w.history.push({ role: "user", content: text });
     w.buf = ""; w.mode = "update"; w.busy = true;
     post({ id: w.id, messages: w.history, max: MAX_APP_TOKENS, model: window.VIBE_MODEL_COMPLEX });
@@ -881,30 +915,31 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     if (!w.iframe || !w.iframe.contentWindow) { askFullDoc(w, raw, "no frame"); return; }
     var pend = { rid: "p" + (++patchSeq), iframe: w.iframe, doc: cand.doc, raw: raw, timer: null };
     w.pending = pend; w.busy = true;
-    pend.timer = setTimeout(function () { if (w.pending === pend) patchRollback(w, "timeout"); }, PATCH_ACK_MS);
+    pend.timer = setTimeout(function () { if (w.pending === pend) patchRollback(w, "timeout", true); }, PATCH_ACK_MS);
     w.iframe.contentWindow.postMessage({ vibe: "patch", rid: pend.rid, patches: cand.patches }, "*");
   }
   function patchAck(w, d) {
     var pend = w.pending;
     if (!pend || d.rid !== pend.rid || w.iframe !== pend.iframe) return;
     clearTimeout(pend.timer);
-    if (!d.ok) { patchRollback(w, d.error || "runtime error"); return; }
+    if (!d.ok) { patchRollback(w, d.error || "runtime error", !!d.dirty); return; }
     w.pending = null;
     w.doc = pend.doc;
+    clearRepair(w);
     w.history.push({ role: "assistant", content: pend.doc });
     w.history = compactHistory(w.history);
     commitCache(w.app, w.doc, w.history, CACHE_V);
     w.busy = false;
     idle(w);
   }
-  // Nothing is committed. The live page is unchanged, except after a timeout, which remounts the previous revision.
+  // Nothing is committed. A page that may be half patched is mounted again from the previous revision.
   // The model gets one chance to send the whole app.
-  function patchRollback(w, reason) {
+  function patchRollback(w, reason, remount) {
     var pend = w.pending; w.pending = null;
     if (pend) clearTimeout(pend.timer);
     console.error("VibeOS: patch not applied: " + String(reason).slice(0, 200));
     if (state.wins[w.id] !== w) return;
-    if (reason === "timeout") mount(w, w.doc);
+    if (remount) mount(w, w.doc);
     askFullDoc(w, pend ? pend.raw : "", reason);
   }
   // The only writer of the cache. Memory and disk get the same values. Invalid input writes neither, and the refusal is logged.
@@ -948,9 +983,9 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     var d = e.data; if (!d || !d.vibe) return;
     var w = null, ids = Object.keys(state.wins);
     for (var i = 0; i < ids.length; i++) { var c = state.wins[ids[i]]; if (c.iframe && c.iframe.contentWindow === e.source) { w = c; break; } }
-    if (!w) return;
+    if (!w || (w.closed && d.vibe !== "patch-ack")) return;
     if (d.vibe === "event") sendEvent(w, String(d.text).slice(0, 400));
-    else if (d.vibe === "apperror") appError(w, d.text);
+    else if (d.vibe === "apperror") { if (w.pending) patchRollback(w, "the app threw an error", true); else appError(w, d.text); }
     else if (d.vibe === "stress") { w.lastStats = d.stats; if (!w.repairPending) stressReport(w, "ok", d.stats); }
     else if (d.vibe === "open") openApp(String(d.app).slice(0, 60));
     else if (d.vibe === "patch-ack") patchAck(w, d);
