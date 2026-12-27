@@ -118,6 +118,7 @@ final class PersistenceTests: XCTestCase {
         let loaded = p.loadCache()
         XCTAssertEqual(Set(json(loaded.json).keys), ["Good"])
         XCTAssertEqual(loaded.issues.map(\.kind), [.corrupted, .corrupted])
+        XCTAssertNotNil(loaded.issues.first(where: { $0.underlying != nil }), "the parser error is kept")
         XCTAssertEqual(contents(p.cacheFile("Bad")), "not json")
     }
 
@@ -125,22 +126,31 @@ final class PersistenceTests: XCTestCase {
     func testDamagedUserFilesAndPrefsAreNeverOverwritten() throws {
         try FileManager.default.createDirectory(at: p.baseDir, withIntermediateDirectories: true)
         try "{broken".write(to: p.fsFile("u"), atomically: true, encoding: .utf8)
-        try "\"text\"".write(to: p.prefsFile, atomically: true, encoding: .utf8)
+        try #"{"installed":42}"#.write(to: p.prefsFile, atomically: true, encoding: .utf8)
         XCTAssertEqual(kind { _ = try self.p.loadFsJSON(user: "u") }, .corrupted)
         XCTAssertEqual(kind { _ = try self.p.loadPrefsJSON() }, .corrupted)
+        // Injected failure: the replacement fails after the copy. The original stays in place.
+        XCTAssertEqual(kind { try self.store { $0.write = { _, _ in throw Injected() } }.saveFs(user: "u", fs: []) }, .write)
+        XCTAssertEqual(contents(p.fsFile("u")), "{broken")
         try p.saveFs(user: "u", fs: [])
         try p.savePrefs(["a": 1])
-        XCTAssertEqual(Set(damagedCopies(p.baseDir).compactMap { contents($0) }), ["{broken", "\"text\""])
+        XCTAssertEqual(damagedCopies(p.baseDir).compactMap { contents($0) }.sorted(), [#"{"installed":42}"#, "{broken"].sorted())
         XCTAssertEqual(try p.loadFsJSON(user: "u"), "[]")
     }
 
-    // Injected failure: an unreadable file is reported and never replaced.
+    // Injected failure: an unreadable file is reported and never replaced, also when it can be read again later.
     func testUnreadableFileIsNotOverwritten() throws {
         try p.saveFs(user: "u", fs: [["path": "/keep"]])
-        let s = store { $0.read = { _ in throw CocoaError(.fileReadNoPermission) } }
+        var readable = false
+        let s = store { f in
+            let read = f.read
+            f.read = { if !readable { throw CocoaError(.fileReadNoPermission) }; return try read($0) }
+        }
         XCTAssertEqual(kind { _ = try s.loadFsJSON(user: "u") }, .read)
-        XCTAssertEqual(kind { try s.saveFs(user: "u", fs: []) }, .read)
-        XCTAssertTrue(try p.loadFsJSON(user: "u").contains("keep"))
+        readable = true
+        XCTAssertEqual(kind { try s.saveFs(user: "u", fs: []) }, .read, "the shell never saw these files")
+        XCTAssertTrue(try s.loadFsJSON(user: "u").contains("keep"))
+        try s.saveFs(user: "u", fs: [])
     }
 
     // Real filesystem: scenario 12. Injected failure: scenario 13.

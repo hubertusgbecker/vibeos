@@ -21,4 +21,14 @@ import AppKit
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard Host.shared.unsavedCount > 0 else { return .terminateNow }
+        let a = NSAlert()
+        a.messageText = "VibeOS"
+        a.informativeText = "Some changes are not saved and will be lost. Quit anyway?"
+        a.addButton(withTitle: "Cancel")
+        a.addButton(withTitle: "Quit")
+        return a.runModal() == .alertSecondButtonReturn ? .terminateNow : .terminateCancel
+    }
 }

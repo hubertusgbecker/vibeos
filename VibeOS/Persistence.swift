@@ -5,7 +5,8 @@ import Foundation
 // <name> is the base64 of the key, with "/" as "_" and "+" as "-".
 // The data dir is Application Support/VibeOS, or VIBEOS_DATA_DIR when it is set (test hook).
 // Every write is atomic: the new file replaces the old one only when it is complete. This does not guarantee
-// durability on a power loss. A damaged file is never overwritten: it is renamed to <file>.damaged-<time> first.
+// durability on a power loss. A damaged file is copied to <file>.damaged-<time> before it is replaced. A file that
+// could not be read is not written until it is read again.
 
 // What failed, and why. The text names the operation and the system error code, never file contents or names.
 struct PersistenceError: Error, CustomStringConvertible {
@@ -36,8 +37,13 @@ struct FileOperations {
     var write: (Data, URL) throws -> Void = { try $0.write(to: $1, options: .atomic) }
     var read: (URL) throws -> Data = { try Data(contentsOf: $0) }
     var remove: (URL) throws -> Void = { try FileManager.default.removeItem(at: $0) }
-    var move: (URL, URL) throws -> Void = { try FileManager.default.moveItem(at: $0, to: $1) }
+    var copy: (URL, URL) throws -> Void = { try FileManager.default.copyItem(at: $0, to: $1) }
     var list: (URL) throws -> [URL] = { try FileManager.default.contentsOfDirectory(at: $0, includingPropertiesForKeys: nil) }
+}
+
+// Files whose content could not be read. Writing them would replace data that was never shown.
+final class UnreadFiles {
+    var paths: Set<String> = []
 }
 
 struct Persistence {
@@ -45,6 +51,7 @@ struct Persistence {
     var baseDir: URL { cacheDir.deletingLastPathComponent() }
     var prefsFile: URL { baseDir.appendingPathComponent("prefs.json") }
     let files: FileOperations
+    private let unread = UnreadFiles()
     // Set when the storage folder cannot be made at start. Each write tries again.
     let startError: PersistenceError?
 
@@ -81,24 +88,41 @@ struct Persistence {
     func cacheFile(_ app: String) -> URL { cacheDir.appendingPathComponent(Self.safeName(app) + ".json") }
     func fsFile(_ user: String) -> URL { baseDir.appendingPathComponent("fs_" + Self.safeName(user) + ".json") }
 
-    // MARK: - Valid stored shapes
+    // MARK: - Valid stored shapes: the fields that the shell uses
 
     private static func isCacheEntry(_ o: Any) -> Bool {
-        guard let e = o as? [String: Any] else { return false }
-        return e["doc"] is String && e["history"] is [Any] && e["v"] is NSNumber
+        guard let e = o as? [String: Any], let history = e["history"] as? [Any] else { return false }
+        return e["doc"] is String && e["v"] is NSNumber && history.allSatisfy {
+            let m = $0 as? [String: Any]
+            return m?["role"] is String && m?["content"] is String
+        }
     }
-    private static func isFiles(_ o: Any) -> Bool { (o as? [Any])?.allSatisfy { ($0 as? [String: Any])?["path"] is String } ?? false }
-    private static func isPrefs(_ o: Any) -> Bool { o is [String: Any] }
+    private static func isFiles(_ o: Any) -> Bool {
+        (o as? [Any])?.allSatisfy {
+            guard let f = $0 as? [String: Any], f["path"] is String else { return false }
+            return f["content"] == nil || f["content"] is String
+        } ?? false
+    }
+    private static func isPrefs(_ o: Any) -> Bool {
+        guard let p = o as? [String: Any] else { return false }
+        if let installed = p["installed"], !((installed as? [Any])?.allSatisfy { ($0 as? [String: Any])?["name"] is String } ?? false) { return false }
+        return p["icons"] == nil || p["icons"] is [String: Any]
+    }
 
     // nil when the file does not exist. Throws .read or .corrupted otherwise.
     private func readValid(_ url: URL, _ valid: (Any) -> Bool, _ operation: String) throws -> Data? {
         let data: Data
         do { data = try files.read(url) }
-        catch let e as CocoaError where e.code == .fileReadNoSuchFile { return nil }
-        catch { throw PersistenceError(kind: .read, operation: operation, underlying: error) }
-        guard let obj = try? JSONSerialization.jsonObject(with: data), valid(obj) else {
-            throw PersistenceError(kind: .corrupted, operation: operation)
+        catch let e as CocoaError where e.code == .fileReadNoSuchFile { unread.paths.remove(url.path); return nil }
+        catch {
+            unread.paths.insert(url.path)
+            throw PersistenceError(kind: .read, operation: operation, underlying: error)
         }
+        unread.paths.remove(url.path)
+        let object: Any
+        do { object = try JSONSerialization.jsonObject(with: data) }
+        catch { throw PersistenceError(kind: .corrupted, operation: operation, underlying: error) }
+        guard valid(object) else { throw PersistenceError(kind: .corrupted, operation: operation) }
         return data
     }
 
@@ -112,17 +136,21 @@ struct Persistence {
         catch { throw PersistenceError(kind: .serialization, operation: operation, underlying: error) }
         do { try files.createDirectory(url.deletingLastPathComponent()) }
         catch { throw PersistenceError(kind: .directory, operation: operation, underlying: error) }
+        if unread.paths.contains(url.path) { throw PersistenceError(kind: .read, operation: operation) }
         try keepDamaged(url, valid: valid, operation)
         do { try files.write(data, url) }
         catch { throw PersistenceError(kind: .write, operation: operation, underlying: error) }
     }
 
-    // A damaged file is kept under another name. An unreadable one stops the write.
+    // A damaged file is copied first, so the original stays until the new file replaces it. An unreadable one stops
+    // the write. The copy is named after the file's change time, so a retry does not add more copies.
     private func keepDamaged(_ url: URL, valid: (Any) -> Bool, _ operation: String) throws {
         do { _ = try readValid(url, valid, operation) }
         catch let e as PersistenceError where e.kind == .corrupted {
-            let copy = url.appendingPathExtension("damaged-\(Int(Date().timeIntervalSince1970))-\(UUID().uuidString.prefix(4))")
-            do { try files.move(url, copy) }
+            let changed = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? Date()
+            let copy = url.appendingPathExtension("damaged-\(Int(changed.timeIntervalSince1970 * 1000))")
+            do { try files.copy(url, copy) }
+            catch let e as CocoaError where e.code == .fileWriteFileExists {}
             catch { throw PersistenceError(kind: .write, operation: operation, underlying: error) }
         }
     }

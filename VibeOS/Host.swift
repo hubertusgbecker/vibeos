@@ -21,6 +21,7 @@ final class Host: NSObject, WKScriptMessageHandler, WKUIDelegate {
 
     let webView: WKWebView
     let store = Persistence()
+    var unsavedCount = 0   // saves that failed, as the shell counts them
     var client: AnthropicClient?
     var activity: NSObjectProtocol?   // keeps the app out of App Nap during stress runs
     // In a stress run a dialog of an app is answered at once (OK, true, the default text), so it cannot block the run.
@@ -191,6 +192,7 @@ final class Host: NSObject, WKScriptMessageHandler, WKUIDelegate {
         case "quit": NSApp.terminate(nil)
         case "resetkey": DispatchQueue.main.async { self.resetKey() }
         case "restart": break   // the shell reloads itself
+        case "unsaved": unsavedCount = obj["count"] as? Int ?? 0
         case "stress": Host.stressOut(obj["json"] as? String ?? "")
         case "export":
             let name = obj["name"] as? String ?? "vibeos.txt"
@@ -202,6 +204,7 @@ final class Host: NSObject, WKScriptMessageHandler, WKUIDelegate {
                 }
             }
         case "loadcache":
+            unsavedCount = 0   // a new page starts with nothing unsaved
             let loaded = store.loadCache()
             push("window.vibeos.cacheLoaded(\(loaded.json))")
             report((store.startError.map { [$0] } ?? []) + loaded.issues)
