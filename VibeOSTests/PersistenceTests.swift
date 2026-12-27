@@ -79,12 +79,12 @@ final class PersistenceTests: XCTestCase {
 
     // Injected failure: scenarios 6 and 8. A failed replacement keeps the valid data.
     func testFailedWriteIsReportedAndKeepsTheOldFile() throws {
-        try p.saveCache(app: "A", doc: "old", history: [], v: 12)
+        try p.saveCache(app: "A", doc: "<p>old</p>", history: [], v: 12)
         try p.saveFs(user: "u", fs: [["path": "/a"]])
         try p.savePrefs(["a": 1])
         let old = [contents(p.cacheFile("A")), contents(p.fsFile("u")), contents(p.prefsFile)]
         let broken = store { $0.write = { _, _ in throw Injected() } }
-        XCTAssertEqual(kind { try broken.saveCache(app: "A", doc: "new", history: [], v: 12) }, .write)
+        XCTAssertEqual(kind { try broken.saveCache(app: "A", doc: "<p>new</p>", history: [], v: 12) }, .write)
         XCTAssertEqual(kind { try broken.saveFs(user: "u", fs: [["path": "/b"]]) }, .write)
         XCTAssertEqual(kind { try broken.savePrefs(["a": 2]) }, .write)
         XCTAssertEqual([contents(p.cacheFile("A")), contents(p.fsFile("u")), contents(p.prefsFile)], old)
@@ -97,7 +97,7 @@ final class PersistenceTests: XCTestCase {
         try Data().write(to: file)
         let s = Persistence(env: ["VIBEOS_DATA_DIR": file.path])
         XCTAssertEqual(s.startError?.kind, .directory)
-        XCTAssertEqual(kind { try s.saveCache(app: "A", doc: "x", history: [], v: 12) }, .directory)
+        XCTAssertEqual(kind { try s.saveCache(app: "A", doc: "<p>x</p>", history: [], v: 12) }, .directory)
         XCTAssertNil(p.startError)
     }
 
@@ -112,7 +112,7 @@ final class PersistenceTests: XCTestCase {
 
     // Real filesystem: scenario 10. Invalid JSON and a wrong shape are skipped, reported and kept.
     func testDamagedCacheFilesAreSkippedReportedAndKept() throws {
-        try p.saveCache(app: "Good", doc: "ok", history: [], v: 12)
+        try p.saveCache(app: "Good", doc: "<p>ok</p>", history: [], v: 12)
         try "not json".write(to: p.cacheFile("Bad"), atomically: true, encoding: .utf8)
         try "[1]".write(to: p.cacheFile("Shape"), atomically: true, encoding: .utf8)
         let loaded = p.loadCache()
@@ -157,7 +157,7 @@ final class PersistenceTests: XCTestCase {
     func testDeleteIgnoresMissingFilesAndReportsOtherFailures() throws {
         try p.deleteCache(app: "Missing")
         try p.deleteFs(user: "Missing")
-        try p.saveCache(app: "A", doc: "x", history: [], v: 12)
+        try p.saveCache(app: "A", doc: "<p>x</p>", history: [], v: 12)
         let s = store { $0.remove = { _ in throw CocoaError(.fileWriteNoPermission) } }
         XCTAssertEqual(kind { try s.deleteCache(app: "A") }, .delete)
         try p.deleteCache(app: "A")
@@ -193,8 +193,20 @@ final class PersistenceTests: XCTestCase {
     }
 
     func testAppNameWithSlashAndPlusRoundTrips() throws {
-        try p.saveCache(app: "???>>>", doc: "z", history: [], v: 12)
+        try p.saveCache(app: "???>>>", doc: "<p>z</p>", history: [], v: 12)
         XCTAssertNotNil(json(p.loadCacheJSON())["???>>>"])
+    }
+
+    // Injected failure: the app cache cannot be listed. A stored app that was never loaded is copied before a new one replaces it.
+    func testAppsThatCouldNotBeListedAreKeptBeforeReplacing() throws {
+        try p.saveCache(app: "A", doc: "<p>stored</p>", history: [["role": "user", "content": "x"]], v: 13)
+        let s = store { $0.list = { _ in throw CocoaError(.fileReadNoPermission) } }
+        XCTAssertEqual(s.loadCache().issues.map(\.kind), [.read])
+        try s.saveCache(app: "A", doc: "<p>new</p>", history: [], v: 13)
+        try s.saveCache(app: "B", doc: "<p>new</p>", history: [], v: 13)
+        XCTAssertEqual(damagedCopies(p.cacheDir).compactMap { contents($0)?.contains("stored") }, [true])
+        XCTAssertEqual(kind { try self.p.saveCache(app: "C", doc: "not a document", history: [], v: 13) }, .serialization)
+        XCTAssertEqual(kind { try self.p.saveCache(app: "C", doc: "<p></p>", history: [["role": "system", "content": "x"]], v: 13) }, .serialization)
     }
 
     // Real filesystem: scenario 19.

@@ -14,6 +14,7 @@ struct PersistenceError: Error, CustomStringConvertible {
     let kind: Kind
     let operation: String
     var underlying: Error? = nil
+    var note: String? = nil
 
     var description: String {
         let what: String
@@ -26,8 +27,9 @@ struct PersistenceError: Error, CustomStringConvertible {
         case .delete: what = "the file cannot be deleted"
         case .request: what = "the request is incomplete"
         }
-        guard let e = underlying as NSError? else { return "\(operation): \(what)" }
-        return "\(operation): \(what) (\(e.domain) \(e.code))"
+        let copy = note.map { "; " + $0 } ?? ""
+        guard let e = underlying as NSError? else { return "\(operation): \(what)\(copy)" }
+        return "\(operation): \(what) (\(e.domain) \(e.code))\(copy)"
     }
 }
 
@@ -91,10 +93,10 @@ struct Persistence {
     // MARK: - Valid stored shapes: the fields that the shell uses
 
     private static func isCacheEntry(_ o: Any) -> Bool {
-        guard let e = o as? [String: Any], let history = e["history"] as? [Any] else { return false }
-        return e["doc"] is String && e["v"] is NSNumber && history.allSatisfy {
+        guard let e = o as? [String: Any], let doc = e["doc"] as? String, let history = e["history"] as? [Any] else { return false }
+        return doc.drop(while: \.isWhitespace).first == "<" && e["v"] is NSNumber && history.allSatisfy {
             let m = $0 as? [String: Any]
-            return m?["role"] is String && m?["content"] is String
+            return ["user", "assistant"].contains(m?["role"] as? String) && m?["content"] is String
         }
     }
     private static func isFiles(_ o: Any) -> Bool {
@@ -136,23 +138,40 @@ struct Persistence {
         catch { throw PersistenceError(kind: .serialization, operation: operation, underlying: error) }
         do { try files.createDirectory(url.deletingLastPathComponent()) }
         catch { throw PersistenceError(kind: .directory, operation: operation, underlying: error) }
-        if unread.paths.contains(url.path) { throw PersistenceError(kind: .read, operation: operation) }
+        try keepUnseen(url, operation)
         try keepDamaged(url, valid: valid, operation)
         do { try files.write(data, url) }
         catch { throw PersistenceError(kind: .write, operation: operation, underlying: error) }
     }
 
-    // A damaged file is copied first, so the original stays until the new file replaces it. An unreadable one stops
-    // the write. The copy is named after the file's change time, so a retry does not add more copies.
+    // A file that was never loaded. User files and preferences wait until the shell loads them and merges its changes.
+    // An app cache entry is replaced once it can be read again, after a copy of it is kept.
+    private func keepUnseen(_ url: URL, _ operation: String) throws {
+        let isCache = url.deletingLastPathComponent().standardizedFileURL.path == cacheDir.standardizedFileURL.path
+        guard unread.paths.contains(url.path) || (isCache && unread.paths.contains(cacheDir.path)) else { return }
+        if !isCache { throw PersistenceError(kind: .read, operation: operation) }
+        do { _ = try files.read(url) }
+        catch let e as CocoaError where e.code == .fileReadNoSuchFile { return }
+        catch { throw PersistenceError(kind: .read, operation: operation, underlying: error) }
+        try copyAside(url, operation)
+        unread.paths.remove(url.path)
+    }
+
+    // A copy named after the file's change time, so a retry does not add more copies.
+    @discardableResult
+    private func copyAside(_ url: URL, _ operation: String) throws -> URL {
+        let changed = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? Date()
+        let copy = url.appendingPathExtension("damaged-\(Int(changed.timeIntervalSince1970 * 1000))")
+        do { try files.copy(url, copy) }
+        catch let e as CocoaError where e.code == .fileWriteFileExists {}
+        catch { throw PersistenceError(kind: .write, operation: operation, underlying: error) }
+        return copy
+    }
+
+    // A damaged file is copied first, so the original stays until the new file replaces it. An unreadable one stops the write.
     private func keepDamaged(_ url: URL, valid: (Any) -> Bool, _ operation: String) throws {
         do { _ = try readValid(url, valid, operation) }
-        catch let e as PersistenceError where e.kind == .corrupted {
-            let changed = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? Date()
-            let copy = url.appendingPathExtension("damaged-\(Int(changed.timeIntervalSince1970 * 1000))")
-            do { try files.copy(url, copy) }
-            catch let e as CocoaError where e.code == .fileWriteFileExists {}
-            catch { throw PersistenceError(kind: .write, operation: operation, underlying: error) }
-        }
+        catch let e as PersistenceError where e.kind == .corrupted { try copyAside(url, operation) }
     }
 
     func saveCache(app: String, doc: Any, history: Any, v: Any) throws {
@@ -178,7 +197,9 @@ struct Persistence {
         var map: [String: Any] = [:]
         var issues: [PersistenceError] = []
         do {
-            for f in try files.list(cacheDir) where f.pathExtension == "json" {
+            let found = try files.list(cacheDir)
+            unread.paths.remove(cacheDir.path)
+            for f in found where f.pathExtension == "json" {
                 guard let app = Self.unsafeName(f.deletingPathExtension().lastPathComponent) else { continue }
                 do {
                     if let data = try readValid(f, Self.isCacheEntry, "load app cache") { map[app] = try JSONSerialization.jsonObject(with: data) }
@@ -186,17 +207,26 @@ struct Persistence {
                 catch { issues.append(PersistenceError(kind: .read, operation: "load app cache", underlying: error)) }
             }
         } catch let e as CocoaError where e.code == .fileReadNoSuchFile {
-        } catch { issues.append(PersistenceError(kind: .read, operation: "load app cache", underlying: error)) }
+        } catch {
+            unread.paths.insert(cacheDir.path)
+            issues.append(PersistenceError(kind: .read, operation: "load app cache", underlying: error))
+        }
         if let data = try? JSONSerialization.data(withJSONObject: map), let s = String(data: data, encoding: .utf8) { return (s, issues) }
         return ("{}", issues + [PersistenceError(kind: .serialization, operation: "load app cache")])
     }
 
     func loadCacheJSON() -> String { loadCache().json }
 
+    // A damaged user file or preference file is copied as soon as it is found, and the message names the copy.
     private func loadText(_ url: URL, valid: (Any) -> Bool, empty: String, _ operation: String) throws -> String {
-        guard let data = try readValid(url, valid, operation) else { return empty }
-        guard let s = String(data: data, encoding: .utf8) else { throw PersistenceError(kind: .corrupted, operation: operation) }
-        return s
+        do {
+            guard let data = try readValid(url, valid, operation) else { return empty }
+            guard let s = String(data: data, encoding: .utf8) else { throw PersistenceError(kind: .corrupted, operation: operation) }
+            return s
+        } catch var e as PersistenceError where e.kind == .corrupted {
+            if let copy = try? copyAside(url, operation) { e.note = "a copy is kept as \(copy.lastPathComponent)" }
+            throw e
+        }
     }
     func loadFsJSON(user: String) throws -> String { try loadText(fsFile(user), valid: Self.isFiles, empty: "[]", "load user files") }
     func loadPrefsJSON() throws -> String { try loadText(prefsFile, valid: Self.isPrefs, empty: "{}", "load preferences") }

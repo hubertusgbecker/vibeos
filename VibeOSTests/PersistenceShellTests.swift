@@ -79,6 +79,35 @@ final class PersistenceShellTests: XCTestCase {
         XCTAssertTrue(shown, "revision 2 is not on disk")
     }
 
+    // User files that could not be read: a retry loads them first and keeps both the stored files and the new ones.
+    func testRetryAfterAnUnreadableFileMergesInsteadOfReplacing() async throws {
+        let plain = Persistence(env: ["VIBEOS_DATA_DIR": dataDir.path])
+        try plain.saveFs(user: "user", fs: [["path": "/Documents/stored.txt", "content": "old"]])
+        let fail = Switch()
+        fail.failing = true
+        var files = FileOperations()
+        let read = files.read
+        files.read = { if fail.failing { throw CocoaError(.fileReadNoPermission) }; return try read($0) }
+        let s = CacheShell(dataDir: dataDir, prefetchApps: nil, files: files)
+        shells.append(s)
+        try await s.load()
+        _ = try await s.eval("window.VIBE_PLAN = false")
+        _ = try await s.eval("window.webkit.messageHandlers.bridge.postMessage(JSON.stringify({control:'loadfs', user:'user'})); 0")
+        try await settle()
+        try await run(s, "Clock")
+        try await s.waitUntil("app shown") { (try? await s.mountedVersion("Clock")) == 1 }
+        _ = try await s.eval("""
+        (function(){ var f = \(s.window("Clock")).querySelector('iframe.app');
+          window.dispatchEvent(new MessageEvent('message', { data: { vibe: 'fs-write', path: '/Documents/new.txt', content: 'new' }, source: f.contentWindow })); })()
+        """)
+        try await s.waitUntil("failure shown") { (try? await self.unsavedShown(s)) == true }
+        fail.failing = false
+        _ = try await s.eval("document.getElementById('unsaved').click()")
+        try await s.waitUntil("saved") { (try? await self.unsavedShown(s)) == false }
+        let stored = try plain.loadFsJSON(user: "user")
+        XCTAssertTrue(stored.contains("stored.txt") && stored.contains("new.txt"), stored)
+    }
+
     func testDamagedStoredFilesAreReportedNotOverwritten() async throws {
         let store = Persistence(env: ["VIBEOS_DATA_DIR": dataDir.path])
         try "{broken".write(to: store.fsFile("user"), atomically: true, encoding: .utf8)

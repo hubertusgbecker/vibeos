@@ -147,9 +147,11 @@ final class CacheShell: NSObject, WKScriptMessageHandler {
             if name == "savecache", let app = obj["app"] as? String { saves.append(app) }
             if let ack = store.perform(name, obj) { acks.append(ack); if !holdAcks { acknowledge(ack) } }
         case "loadfs":
-            let loaded = try? store.loadFsJSON(user: obj["user"] as? String ?? "user")
-            push("window.vibeos.fsLoaded(\(loaded ?? "[]"))")
-        case "loadprefs": push("window.vibeos.prefsLoaded(\((try? store.loadPrefsJSON()) ?? "{}"))")
+            do { push("window.vibeos.fsLoaded(\(try store.loadFsJSON(user: obj["user"] as? String ?? "user")))") }
+            catch { push("window.vibeos.loadFailed('fs')") }
+        case "loadprefs":
+            do { push("window.vibeos.prefsLoaded(\(try store.loadPrefsJSON()))") }
+            catch { push("window.vibeos.loadFailed('prefs')") }
         default: break   // restart, export, screenshot, stress: outside the cache
         }
     }

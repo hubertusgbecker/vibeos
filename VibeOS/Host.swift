@@ -147,9 +147,21 @@ final class Host: NSObject, WKScriptMessageHandler, WKUIDelegate {
         }
     }
 
-    func restart() { loadShell() }
+    func restart() { if confirmDiscard() { loadShell() } }
+
+    // Asks before something that loses changes which are not on disk.
+    func confirmDiscard(_ action: String = "Restart") -> Bool {
+        guard unsavedCount > 0 else { return true }
+        let a = NSAlert()
+        a.messageText = "VibeOS"
+        a.informativeText = "Some changes are not saved and will be lost. \(action) anyway?"
+        a.addButton(withTitle: "Cancel")
+        a.addButton(withTitle: action)
+        return a.runModal() == .alertSecondButtonReturn
+    }
 
     func resetKey() {
+        guard confirmDiscard("Reset the key") else { return }
         defaults.removeObject(forKey: "vibeos.apiKey")
         if let key = resolveAPIKey() {
             let c = AnthropicClient(apiKey: key)
@@ -215,10 +227,10 @@ final class Host: NSObject, WKScriptMessageHandler, WKUIDelegate {
         case "loadfs":
             guard let u = obj["user"] as? String else { break }
             do { push("window.vibeos.fsLoaded(\(try store.loadFsJSON(user: u)))") }
-            catch { push("window.vibeos.fsLoaded([])"); report([error]) }
+            catch { push("window.vibeos.loadFailed('fs')"); report([error]) }
         case "loadprefs":
             do { push("window.vibeos.prefsLoaded(\(try store.loadPrefsJSON()))") }
-            catch { push("window.vibeos.prefsLoaded({})"); report([error]) }
+            catch { push("window.vibeos.loadFailed('prefs')"); report([error]) }
         case "screenshot":
             let name = obj["name"] as? String ?? "VibeOS-screenshot.png"
             DispatchQueue.main.async {
