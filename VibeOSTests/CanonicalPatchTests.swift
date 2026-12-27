@@ -367,16 +367,17 @@ final class CanonicalPatchTests: XCTestCase {
         try await edit(shell, "<!DOCTYPE html><html><body style=\"color:green\">\(swapped)<script>\(script)</script></body></html>")
         try await shell.waitUntil("lost value reported") {
             let text = (try? await shell.eval("document.getElementById('balloon').textContent")) as? String
-            return text?.contains("could not be carried over") == true
+            return text?.contains("saved on the desktop") == true
         }
+        XCTAssertTrue(try shell.store.loadFsJSON(user: "user").contains("lost"), "the value without a field is kept in a file")
         let values = try await shell.webView.callAsyncJavaScript("""
         return await new Promise(function (res) { var w = \(shell.window("Notes")); var f = w.querySelector('iframe.app');
           function on(e) { if (e.data && e.data.vibe === 'fields') { window.removeEventListener('message', on); res(e.data.fields.map(function (x) { return x.key + '=' + x.value; }).join(';')); } }
           window.addEventListener('message', on); f.contentWindow.postMessage({ vibe: 'fields?', rid: 'test' }, '*'); });
         """, contentWorld: .page) as? String
-        XCTAssertTrue(values?.contains("input|text|email|bill=bill@x") == true, values ?? "")
-        XCTAssertTrue(values?.contains("input|text|email|ship=ship@x") == true, values ?? "")
-        XCTAssertTrue(values?.contains("#A=first") == true, values ?? "")
+        XCTAssertTrue(values?.contains("|input|text|email|bill||=bill@x") == true, values ?? "")
+        XCTAssertTrue(values?.contains("|input|text|email|ship||=ship@x") == true, values ?? "")
+        XCTAssertTrue(values?.contains("A|input|text||||=first") == true, values ?? "")
         try await settle()
         XCTAssertEqual(shell.model.count("Notes", kind: "update"), 1, "restoring must not ask the model")
     }

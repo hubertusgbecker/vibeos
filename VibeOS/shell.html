@@ -592,13 +592,20 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
   }
   var ENGINE = "<script>(" + vibeMusicEngine.toString() + ")();<\/script>";
 
-  // Without an argument: what the user typed. With that list: writes it into a new version of the page and returns how many
-  // entries could not be written. A field is found by its id, else by its kind, name and form; only a key that names exactly
-  // one field is used, so a value never moves to another field. A changed source default wins over the typed value.
-  // Passwords and files are never moved. Injected with toString().
+  // Without an argument: what the user typed. With that list: writes it into a new version of the page and returns the
+  // entries that could not be written. A field is the same only when its id (or kind, name and form), its labels and its
+  // radio value match, only one field has that identity, and its source default is unchanged; the write is checked after
+  // all handlers ran. Passwords and files are never moved. Injected with toString().
   function userFields(fields) {
     var kind = function (n) { return n.localName + "|" + (n.type || ""); };
-    var key = function (n) { return n.id ? "#" + n.id : kind(n) + "|" + (n.name || "") + "|" + (n.form ? n.form.id || n.form.name || "form" : ""); };
+    var labels = function (n) {
+      var l = Array.prototype.map.call(n.labels || [], function (x) { return x.textContent.trim(); }).join(" ");
+      return (l + " " + (n.getAttribute("aria-label") || "") + " " + (n.getAttribute("placeholder") || "")).trim().slice(0, 120);
+    };
+    var key = function (n) {
+      var radio = n.type === "radio" || n.type === "checkbox" ? n.getAttribute("value") || "" : "";
+      return [n.id || "", kind(n), n.getAttribute("name") || "", n.form ? n.form.id || n.form.name || "form" : "", radio, labels(n)].join("|");
+    };
     var scan = function () {
       var all = Array.prototype.filter.call(document.querySelectorAll("input,textarea,select,[contenteditable]"), function (n) {
         return !/^(password|file|submit|button|reset|hidden|image)$/.test(n.type || "");
@@ -619,12 +626,14 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
       var now = scan();
       return now.all.map(function (n) {
         var s = state(n), k = key(n);
-        return s[0] === s[1] ? null : { key: now.one[k] ? k : null, kind: kind(n), value: s[0], was: s[1] };
+        if (s[0] === s[1]) return null;
+        var text = n.localName === "input" || n.localName === "textarea" || n.localName === "select" ? s[0] : n.innerText;
+        return { key: now.one[k] ? k : null, name: labels(n) || n.getAttribute("name") || n.id || kind(n), text: text, value: s[0], was: s[1] };
       }).filter(Boolean);
     }
     var write = function (f) {
       var n = f.key && scan().one[f.key];   // looked up for each field: a handler of the app may rebuild the page
-      if (!n || kind(n) !== f.kind || state(n)[1] !== f.was) return false;
+      if (!n || state(n)[1] !== f.was) return false;
       if (n.localName === "select") {
         var pick = JSON.parse(f.value);
         Array.prototype.forEach.call(n.options, function (o) { o.selected = pick.indexOf(o.value) >= 0; });
@@ -635,11 +644,12 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
       n.dispatchEvent(new Event("change", { bubbles: true }));
       return true;
     };
-    // Change handlers of the app run, so its own state matches the fields; the bridge sends no model event for them.
+    // Change handlers of the app run, so its own state matches the fields; the bridge sends no model request for them.
     window.__vibeRestoring = true;
-    var lost = fields.filter(function (f) { try { return !write(f); } catch (x) { return true; } }).length;
+    var done = fields.filter(function (f) { try { return write(f); } catch (x) { return false; } });
     window.__vibeRestoring = false;
-    return lost;
+    var after = scan().one;
+    return fields.filter(function (f) { return done.indexOf(f) < 0 || !after[f.key] || state(after[f.key])[0] !== f.value; });
   }
   /* ---------- bridge script injected into every generated app ---------- */
   var BRIDGE = "<script>(function(){" +
@@ -665,7 +675,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     "if(d.vibe==='patch'){var __r;try{__r=applyLivePatches(document,d.patches,applyPatchSet);}catch(x){__r={error:String(x&&x.message||x),dirty:true};}pm({vibe:'patch-ack',rid:d.rid,ok:!__r.error,error:__r.error||'',dirty:!!__r.dirty});}" +
     "if(d.vibe==='closed'){try{window.vibe.camera.stop();if(window.vibe.music)window.vibe.music.stop();}catch(x){}}" +
     "if(d.vibe==='fields?')pm({vibe:'fields',rid:d.rid,fields:userFields()});" +
-    "if(d.vibe==='restore'){var __l=userFields(d.fields||[]);if(__l)pm({vibe:'restore-lost',n:__l});}" +
+    "if(d.vibe==='restore'){var __l=userFields(d.fields||[]);if(__l.length)pm({vibe:'restore-lost',fields:__l});}" +
     "if(d.vibe==='fs-sync'){window.__vibeFS=d.files||[];window.dispatchEvent(new CustomEvent('vibe-fs',{detail:window.__vibeFS}));}" +
     "if(d.vibe==='ai-result'){var q=aiq[d.reqId];if(q){delete aiq[d.reqId];d.error?q.rej(new Error(d.error)):q.res(d.text);}}});" +
     "window.vibe={event:function(a){send(String(a).slice(0,400));}," +
@@ -681,7 +691,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     "if(f){f.content=content;f.modified=Date.now();if(type)f.type=type;}else window.__vibeFS.push({path:path,content:content,type:type||'text',modified:Date.now()});" +
     "pm({vibe:'fs-write',path:path,content:content,type:type||'text'});}," +
     "remove:function(path){window.__vibeFS=window.__vibeFS.filter(function(x){return x.path!==path;});pm({vibe:'fs-delete',path:String(path)});}};" +
-    "window.vibe.ai={ask:function(prompt){return new Promise(function(res,rej){var id='ai'+(ain++);aiq[id]={res:res,rej:rej};" +
+    "window.vibe.ai={ask:function(prompt){if(window.__vibeRestoring)return Promise.reject(new Error('restoring'));return new Promise(function(res,rej){var id='ai'+(ain++);aiq[id]={res:res,rej:rej};" +
     "pm({vibe:'ai',prompt:String(prompt).slice(0,4000),reqId:id});});}};" +
     "window.vibe.camera={_s:null,start:function(v){return navigator.mediaDevices.getUserMedia({video:true}).then(function(s){" +
     "window.vibe.camera._s=s;v.srcObject=s;v.muted=true;v.setAttribute('playsinline','');v.setAttribute('autoplay','');" +
@@ -840,7 +850,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     w.pv = null; w.body.innerHTML = ""; w.body.appendChild(f); w.iframe = f; w.doc = doc; w.mountedAt = Date.now();
   }
   // Another document replaces the page. What the user typed stays in the fields that the new document still has.
-  var FIELDS_MS = 500;
+  var FIELDS_MS = 2000;
   function remount(w, doc) {
     var f = w.iframe;
     w.doc = doc;
@@ -851,7 +861,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
       clearTimeout(swap.timer);
       mount(w, w.doc, Array.isArray(fields) ? fields : []);
     };
-    swap.timer = setTimeout(function () { swap.done([]); }, FIELDS_MS);
+    swap.timer = setTimeout(function () { notify(w.app, "Your input could not be read before the new version was loaded."); swap.done([]); }, FIELDS_MS);
     f.contentWindow.postMessage({ vibe: "fields?", rid: swap.rid }, "*");
   }
   function clearRepair(w) { clearTimeout(w.repairTimer); w.repairTimer = null; w.errBuf = []; w.repairPending = false; }
@@ -1044,6 +1054,16 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     post({ control: "stress", json: JSON.stringify(o) });
   }
 
+  // Typed values that the new version has no field for go to a file on the desktop, so nothing is lost.
+  function keepLost(w, fields) {
+    var text = (Array.isArray(fields) ? fields : []).map(function (f) { return String(f.name || "field") + ":\n" + String(f.text || ""); }).join("\n\n").slice(0, 200000);
+    if (!text) return;
+    var d = new Date(), p2 = function (n) { return ("0" + n).slice(-2); };
+    var path = "/Desktop/Recovered from " + w.app + " " + p2(d.getHours()) + "." + p2(d.getMinutes()) + "." + p2(d.getSeconds()) + "." + (++patchSeq) + ".txt";
+    state.fs.push({ path: path, content: text, type: "text", modified: Date.now() });
+    fsPersist(); fsBroadcast();
+    notify(w.app, "Some input has no field in the new version. It is saved on the desktop: " + path.split("/").pop());
+  }
   function fsPersist() { post({ control: "savefs", user: "user", fs: state.fs }); renderIcons(); }
   function fsBroadcast(except) {
     Object.keys(state.wins).forEach(function (k) {
@@ -1068,7 +1088,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     else if (d.vibe === "open") openApp(String(d.app).slice(0, 60));
     else if (d.vibe === "patch-ack") patchAck(w, d);
     else if (d.vibe === "fields" && w.swap && d.rid === w.swap.rid) w.swap.done(d.fields);
-    else if (d.vibe === "restore-lost") notify(w.app, "Some of what you typed could not be carried over to the new version.");
+    else if (d.vibe === "restore-lost") keepLost(w, d.fields);
     else if (d.vibe === "fs-write") {
       var path = String(d.path).slice(0, 200), f = state.fs.filter(function (x) { return x.path === path; })[0];
       if (f) { f.content = String(d.content).slice(0, 200000); f.modified = Date.now(); if (d.type) f.type = d.type; }
