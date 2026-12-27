@@ -105,6 +105,8 @@ final class PersistenceShellTests: XCTestCase {
         (function(){ var f = \(s.window("Clock")).querySelector('iframe.app');
           window.dispatchEvent(new MessageEvent('message', { data: { vibe: 'fs-delete', path: '/Documents/gone.txt' }, source: f.contentWindow })); })()
         """)
+        _ = try await s.eval("document.getElementById('unsaved').click()")   // still unreadable
+        try await settle()
         fail.failing = false
         _ = try await s.eval("document.getElementById('unsaved').click(); document.getElementById('unsaved').click()")
         try await s.waitUntil("saved") { (try? await self.unsavedShown(s)) == false }

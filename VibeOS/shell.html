@@ -1073,6 +1073,8 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     var s = a && state.disk[a.key];
     if (!s || a.rid !== s.rid) return;   // an answer for an older revision says nothing about the newest one
     s.status = a.ok ? "saved" : "failed"; s.failed = !a.ok; s.error = a.ok ? "" : String(a.error || "unknown error").slice(0, 200);
+    // A file that cannot be read is loaded and merged before the next write.
+    if (!a.ok && a.kind === "read" && (a.key === "fs" || a.key === "prefs")) state.loadFailed[a.key] = true;
     if (!a.ok) notify("Not saved", diskName(a.key) + " could not be saved. It stays in VibeOS until you quit. Click \"Not saved\" to try again.");
     showUnsaved(); tellUnsaved();
   }
@@ -1381,7 +1383,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     },
     prefsLoaded: settingsLoaded,
     fsLoaded: filesLoaded,
-    loadFailed: function (what) { state.loadFailed[what] = true; renderIcons(); },
+    loadFailed: function (what) { state.loadFailed[what] = true; delete state.merge[what]; renderIcons(); },
     shotDone: function (ok) { notify(ok ? "Screenshot" : "Screenshot", ok ? "The screenshot was saved." : "The screenshot was not saved."); },
     persisted: persisted,
     storageIssue: function (list) {

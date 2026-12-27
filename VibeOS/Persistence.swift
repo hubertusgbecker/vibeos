@@ -263,6 +263,7 @@ struct Persistence {
             }
         } catch {
             ack["ok"] = false
+            ack["kind"] = (error as? PersistenceError)?.kind.rawValue
             ack["error"] = String(describing: error)
             NSLog("VibeOS: %@", String(describing: error))
         }
