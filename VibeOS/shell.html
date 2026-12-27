@@ -1150,6 +1150,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
   /* ---------- prefs and desktop icons ---------- */
   function savePrefs() { post({ control: "saveprefs", prefs: state.prefs }); }
   function renderIcons() {
+    var at = { x: $("icons").scrollLeft, y: $("icons").scrollTop };   // a file save redraws the icons: keep the view
     var old = document.querySelectorAll(".dicon"); for (var i = 0; i < old.length; i++) old[i].remove();
     var items = [];
     var installedNames = [];
@@ -1165,10 +1166,9 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
       items.push({ key: "file:" + f.path, label: nm, glyph: "[]", open: function () { openApp("Viewer for " + f.path); } });
     });
     var pos = state.prefs.icons = state.prefs.icons || {};
-    // New icons fill a column from the top, then the next one, inside the visible desktop and not over a moved icon.
-    // A moved icon that a smaller window would hide is shown at the edge; its saved place stays.
-    var desk = $("desktop"), W = desk.clientWidth, H = desk.clientHeight;
-    var shown = function (p) { return { x: Math.max(0, Math.min(p.x, W - 72)), y: Math.max(0, Math.min(p.y, H - 66)) }; };
+    // New icons fill a column from the top, then the next one, never over a moved icon. The icon layer scrolls, so a moved
+    // icon keeps its saved place and stays reachable.
+    var H = $("desktop").clientHeight, layer = $("icons");
     var rows = Math.max(1, Math.floor((H - 12) / 74)), slot = 0, taken = [], place = {};
     var overlaps = function (p) { return taken.some(function (t) { return Math.abs(t.x - p.x) < 72 && Math.abs(t.y - p.y) < 66; }); };
     function freeSlot() {
@@ -1177,8 +1177,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
         if (!overlaps(p)) return p;
       }
     }
-    // Moved icons first; one that would cover another at the edge gets a free place instead.
-    items.forEach(function (it) { if (pos[it.key]) { var p = shown(pos[it.key]); if (!overlaps(p)) { place[it.key] = p; taken.push(p); } } });
+    items.forEach(function (it) { if (pos[it.key]) { place[it.key] = { x: Math.max(0, pos[it.key].x), y: Math.max(0, pos[it.key].y) }; taken.push(place[it.key]); } });
     items.forEach(function (it) { if (!place[it.key]) { var p = freeSlot(); place[it.key] = p; taken.push(p); } });
     items.forEach(function (it) {
       var d = el("div", "dicon"); d.setAttribute("data-key", it.key);
@@ -1198,6 +1197,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
       });
       $("icons").appendChild(d);
     });
+    $("icons").scrollLeft = at.x; $("icons").scrollTop = at.y;
   }
 
   /* ---------- prefetch: make the common apps in the background (decision U7) ---------- */
