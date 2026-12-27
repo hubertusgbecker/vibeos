@@ -96,10 +96,12 @@ final class CacheShell: NSObject, WKScriptMessageHandler {
     let model = FakeModel()
     private(set) var controls: [String] = []
     private(set) var saves: [String] = []
+    private(set) var acks: [[String: Any]] = []
+    var holdAcks = false
 
     // prefetchApps nil: prefetch off. A list: prefetch on for those apps (as Host sets VIBE_PREFETCH_APPS).
-    init(dataDir: URL, prefetchApps: [String]?) {
-        store = Persistence(env: ["VIBEOS_DATA_DIR": dataDir.path])
+    init(dataDir: URL, prefetchApps: [String]?, files: FileOperations = FileOperations()) {
+        store = Persistence(env: ["VIBEOS_DATA_DIR": dataDir.path], files: files)
         let config = WKWebViewConfiguration()
         var js = "window.VIBE_PREFETCH = \(prefetchApps != nil); window.VIBE_CONC = 2; window.VIBE_AUTOOPEN = \"\";"
         js += " window.VIBE_MODEL_COMPLEX = \"claude-sonnet-5-5\";"
@@ -140,18 +142,21 @@ final class CacheShell: NSObject, WKScriptMessageHandler {
         controls.append(name)
         switch name {
         case "loadcache": push("window.vibeos.cacheLoaded(\(store.loadCacheJSON()))")
-        case "savecache":
-            if let app = obj["app"] as? String {
-                saves.append(app)
-                store.saveCache(app: app, doc: obj["doc"] ?? "", history: obj["history"] ?? [], v: obj["v"] ?? 1)
-            }
-        case "delcache": if let app = obj["app"] as? String { store.deleteCache(app: app) }
-        case "savefs": if let u = obj["user"] as? String, let fs = obj["fs"] { store.saveFs(user: u, fs: fs) }
-        case "loadfs": push("window.vibeos.fsLoaded(\(store.loadFsJSON(user: obj["user"] as? String ?? "user")))")
-        case "saveprefs": if let p = obj["prefs"] { store.savePrefs(p) }
-        case "loadprefs": push("window.vibeos.prefsLoaded(\(store.loadPrefsJSON()))")
+        case "savecache", "delcache", "savefs", "delfs", "saveprefs":
+            // The same calls as Host.handleControl. Tests can hold acknowledgments back and deliver them later.
+            if name == "savecache", let app = obj["app"] as? String { saves.append(app) }
+            if let ack = store.perform(name, obj) { acks.append(ack); if !holdAcks { acknowledge(ack) } }
+        case "loadfs":
+            let loaded = try? store.loadFsJSON(user: obj["user"] as? String ?? "user")
+            push("window.vibeos.fsLoaded(\(loaded ?? "[]"))")
+        case "loadprefs": push("window.vibeos.prefsLoaded(\((try? store.loadPrefsJSON()) ?? "{}"))")
         default: break   // restart, export, screenshot, stress: outside the cache
         }
+    }
+
+    func acknowledge(_ ack: [String: Any]) {
+        let data = try! JSONSerialization.data(withJSONObject: ack)
+        push("window.vibeos.persisted(\(String(decoding: data, as: UTF8.self)))")
     }
 
     private func deliver(_ id: String, _ reply: FakeModel.Reply) {

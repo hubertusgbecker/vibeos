@@ -15,6 +15,8 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
 .task{font:11px Tahoma,sans-serif;min-width:90px;max-width:160px;height:22px;padding:2px 6px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:default}
 .task.active{border-color:var(--dk) var(--hi) var(--hi) var(--dk);background:#e0e0e0;font-weight:bold}
 #clock{padding:2px 8px;height:22px}
+#unsaved{color:#a00000;font-weight:bold;min-width:0}
+#unsaved.hidden{display:none}
 #startmenu{position:absolute;left:2px;bottom:28px;width:200px;padding:6px}
 .hidden{display:none}
 #startmenu label{display:block;margin-bottom:4px}
@@ -60,6 +62,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
 <div id="taskbar" class="raised">
   <button id="start" class="raised">Start</button>
   <div id="tasks"></div>
+  <button id="unsaved" class="raised task hidden">Not saved - Retry</button>
   <div id="clock" class="sunken"></div>
 </div>
 <script>
@@ -1050,9 +1053,33 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     }
     var h = copyHistory(history);
     state.cache[app] = { doc: doc, history: h, v: CACHE_V };
-    post({ control: "savecache", app: app, doc: doc, history: h, v: CACHE_V });
+    persist("cache:" + app, { control: "savecache", app: app, doc: doc, history: h, v: CACHE_V });
     return true;
   }
+  /* ---------- disk state: memory holds the newest version; only the acknowledgment of its newest request marks it saved ---------- */
+  state.disk = {}; state.rid = 0;
+  function persist(key, msg) {
+    var s = state.disk[key] = state.disk[key] || { rev: 0 };
+    s.msg = msg; s.rid = SID + "-" + (++state.rid); s.rev++; s.status = "pending";
+    msg.key = key; msg.rid = s.rid; msg.rev = s.rev;
+    post(msg);
+  }
+  function diskName(key) { return key === "fs" ? "Your files" : key === "prefs" ? "Your settings" : "The app \"" + key.slice(6) + "\""; }
+  function persisted(a) {
+    var s = a && state.disk[a.key];
+    if (!s || a.rid !== s.rid) return;   // an answer for an older revision says nothing about the newest one
+    s.status = a.ok ? "saved" : "failed"; s.failed = !a.ok; s.error = a.ok ? "" : String(a.error || "unknown error").slice(0, 200);
+    if (!a.ok) notify("Not saved", diskName(a.key) + " could not be saved. It stays in VibeOS until you quit. Click \"Not saved\" to try again.");
+    showUnsaved();
+  }
+  function unsaved() { return Object.keys(state.disk).filter(function (k) { return state.disk[k].failed; }); }
+  function showUnsaved() {
+    var b = $("unsaved"), keys = unsaved();
+    b.classList.toggle("hidden", !keys.length);
+    b.title = keys.map(function (k) { return diskName(k) + ": " + state.disk[k].error; }).join("\n");
+  }
+  // Writes the same data again. No model request.
+  function retrySaves() { unsaved().forEach(function (k) { persist(k, state.disk[k].msg); }); }
   // Stress hook (VIBEOS_STRESS): one JSON result line per app for the test harness. Does nothing otherwise.
   function stressReport(w, status, extra) {
     if (!window.VIBE_STRESS) return;
@@ -1081,7 +1108,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     fsPersist(); fsBroadcast();
     notify(w.app, "Some input has no field in the new version. It is saved on the desktop: " + names.join(", "));
   }
-  function fsPersist() { post({ control: "savefs", user: "user", fs: state.fs }); renderIcons(); }
+  function fsPersist() { persist("fs", { control: "savefs", user: "user", fs: state.fs }); renderIcons(); }
   function fsBroadcast(except) {
     Object.keys(state.wins).forEach(function (k) {
       var w = state.wins[k];
@@ -1148,7 +1175,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
   function iconFor(name) { return knownIcon(name) || ICON_DEFAULT; }
 
   /* ---------- prefs and desktop icons ---------- */
-  function savePrefs() { post({ control: "saveprefs", prefs: state.prefs }); }
+  function savePrefs() { persist("prefs", { control: "saveprefs", prefs: state.prefs }); }
   function renderIcons() {
     var at = { x: $("icons").scrollLeft, y: $("icons").scrollTop };   // a file save redraws the icons: keep the view
     var old = document.querySelectorAll(".dicon"); for (var i = 0; i < old.length; i++) old[i].remove();
@@ -1318,7 +1345,12 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     },
     prefsLoaded: function (o) { state.prefs = o || {}; renderIcons(); },
     fsLoaded: function (a) { state.fs = Array.isArray(a) ? a : []; renderIcons(); },
-    shotDone: function (ok) { notify(ok ? "Screenshot" : "Screenshot", ok ? "The screenshot was saved." : "The screenshot was not saved."); }
+    shotDone: function (ok) { notify(ok ? "Screenshot" : "Screenshot", ok ? "The screenshot was saved." : "The screenshot was not saved."); },
+    persisted: persisted,
+    storageIssue: function (list) {
+      var more = list.length > 1 ? " (" + (list.length - 1) + " more)" : "";
+      notify("Storage problem", String(list[0] || "").slice(0, 200) + more + ". Damaged files are kept, not overwritten.");
+    }
   };
 
   /* ---------- start menu ---------- */
@@ -1345,6 +1377,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
   $("mi-find").addEventListener("click", function () { $("runlabel").textContent = "Find an app:"; $("runname").focus(); });
   $("mi-run").addEventListener("click", function () { $("runlabel").textContent = "Run:"; $("runname").focus(); });
   $("runname").addEventListener("keydown", function (e) { if (e.key === "Enter") run(); });
+  $("unsaved").addEventListener("click", retrySaves);
   $("restart").addEventListener("click", function () { post({ control: "restart" }); location.reload(); });
 
   function takeScreenshot() {
