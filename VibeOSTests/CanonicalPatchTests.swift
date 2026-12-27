@@ -375,9 +375,10 @@ final class CanonicalPatchTests: XCTestCase {
           function on(e) { if (e.data && e.data.vibe === 'fields') { window.removeEventListener('message', on); res(e.data.fields.map(function (x) { return x.key + '=' + x.value; }).join(';')); } }
           window.addEventListener('message', on); f.contentWindow.postMessage({ vibe: 'fields?', rid: 'test' }, '*'); });
         """, contentWorld: .page) as? String
-        XCTAssertTrue(values?.contains("|input|text|email|bill||=bill@x") == true, values ?? "")
-        XCTAssertTrue(values?.contains("|input|text|email|ship||=ship@x") == true, values ?? "")
-        XCTAssertTrue(values?.contains("A|input|text||||=first") == true, values ?? "")
+        XCTAssertTrue(values?.contains("input|text||email|bill||=bill@x") == true, values ?? "")
+        XCTAssertTrue(values?.contains("input|text||email|ship||=ship@x") == true, values ?? "")
+        XCTAssertFalse(values?.contains("=first") == true, "two unnamed, unlabelled text fields are ambiguous")
+        XCTAssertTrue(try shell.store.loadFsJSON(user: "user").contains("first"), "it is kept in the file instead")
         try await settle()
         XCTAssertEqual(shell.model.count("Notes", kind: "update"), 1, "restoring must not ask the model")
     }

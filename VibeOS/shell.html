@@ -593,26 +593,32 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
   var ENGINE = "<script>(" + vibeMusicEngine.toString() + ")();<\/script>";
 
   // Without an argument: what the user typed. With that list: writes it into a new version of the page and returns the
-  // entries that could not be written. A field is the same only when its id (or kind, name and form), its labels and its
-  // radio value match, only one field has that identity, and its source default is unchanged; the write is checked after
-  // all handlers ran. Passwords and files are never moved. Injected with toString().
+  // entries that could not be written. A field is the same only when its kind, id, name, form and radio value match (and,
+  // without a name, its labels); a field with neither name nor label only when it is the one field of its kind. The source
+  // default must be unchanged, and the write is checked after all handlers ran. Passwords and files are never moved.
+  // Injected with toString().
   function userFields(fields) {
     var kind = function (n) { return n.localName + "|" + (n.type || ""); };
     var labels = function (n) {
       var l = Array.prototype.map.call(n.labels || [], function (x) { return x.textContent.trim(); }).join(" ");
       return (l + " " + (n.getAttribute("aria-label") || "") + " " + (n.getAttribute("placeholder") || "")).trim().slice(0, 120);
     };
-    var key = function (n) {
-      var radio = n.type === "radio" || n.type === "checkbox" ? n.getAttribute("value") || "" : "";
-      return [n.id || "", kind(n), n.getAttribute("name") || "", n.form ? n.form.id || n.form.name || "form" : "", radio, labels(n)].join("|");
-    };
     var scan = function () {
       var all = Array.prototype.filter.call(document.querySelectorAll("input,textarea,select,[contenteditable]"), function (n) {
         return !/^(password|file|submit|button|reset|hidden|image)$/.test(n.type || "");
       });
+      var sameKind = {};
+      all.forEach(function (n) { sameKind[kind(n)] = (sameKind[kind(n)] || 0) + 1; });
+      var key = function (n) {
+        var name = n.getAttribute("name") || "", label = labels(n);
+        var radio = n.type === "radio" || n.type === "checkbox" ? n.getAttribute("value") || "" : "";
+        if (!name && !label && sameKind[kind(n)] === 1) return "only|" + kind(n);
+        if (!name && !label) return null;
+        return [kind(n), n.id || "", name, n.form ? n.form.id || n.form.name || "form" : "", radio, name ? "" : label].join("|");
+      };
       var one = {};
-      all.forEach(function (n) { var k = key(n); one[k] = Object.prototype.hasOwnProperty.call(one, k) ? null : n; });
-      return { all: all, one: one };
+      all.forEach(function (n) { var k = key(n); if (k) one[k] = Object.prototype.hasOwnProperty.call(one, k) ? null : n; });
+      return { all: all, one: one, key: key };
     };
     var chosen = function (n, prop) { return Array.prototype.filter.call(n.options, function (o) { return o[prop]; }).map(function (o) { return o.value; }); };
     var defaults = function (n) { var d = chosen(n, "defaultSelected"); return !d.length && !n.multiple && n.size <= 1 && n.options.length ? [n.options[0].value] : d; };
@@ -625,10 +631,10 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     if (!fields) {
       var now = scan();
       return now.all.map(function (n) {
-        var s = state(n), k = key(n);
+        var s = state(n), k = now.key(n);
         if (s[0] === s[1]) return null;
         var text = n.localName === "input" || n.localName === "textarea" || n.localName === "select" ? s[0] : n.innerText;
-        return { key: now.one[k] ? k : null, name: labels(n) || n.getAttribute("name") || n.id || kind(n), text: text, value: s[0], was: s[1] };
+        return { key: k && now.one[k] ? k : null, name: labels(n) || n.getAttribute("name") || n.id || kind(n), text: text, value: s[0], was: s[1] };
       }).filter(Boolean);
     }
     var write = function (f) {
@@ -670,7 +676,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     "function rep(m){if(ne++<5)pm({vibe:'apperror',text:String(m).slice(0,400)});}" +
     "setTimeout(function(){if(document.readyState!=='complete')rep('the page did not finish loading after 15 seconds (readyState '+document.readyState+')');},15000);" +
     "window.addEventListener('error',function(e){rep((e.message||'error')+' (line '+(e.lineno||'?')+')'+(e.error&&e.error.stack?' '+String(e.error.stack).split('\\n').slice(0,3).join(' | '):''));});" +
-    "window.addEventListener('unhandledrejection',function(e){var r=e.reason;rep('unhandled rejection: '+(r&&r.stack?String(r.stack).split('\\n').slice(0,3).join(' | '):r));});" +
+    "window.addEventListener('unhandledrejection',function(e){var r=e.reason;if(r&&r.message==='restoring'){e.preventDefault();return;}rep('unhandled rejection: '+(r&&r.stack?String(r.stack).split('\\n').slice(0,3).join(' | '):r));});" +
     "window.addEventListener('message',function(e){var d=e.data;if(!d)return;" +
     "if(d.vibe==='patch'){var __r;try{__r=applyLivePatches(document,d.patches,applyPatchSet);}catch(x){__r={error:String(x&&x.message||x),dirty:true};}pm({vibe:'patch-ack',rid:d.rid,ok:!__r.error,error:__r.error||'',dirty:!!__r.dirty});}" +
     "if(d.vibe==='closed'){try{window.vibe.camera.stop();if(window.vibe.music)window.vibe.music.stop();}catch(x){}}" +
@@ -1056,11 +1062,12 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
 
   // Typed values that the new version has no field for go to a file on the desktop, so nothing is lost.
   function keepLost(w, fields) {
-    var text = (Array.isArray(fields) ? fields : []).map(function (f) { return String(f.name || "field") + ":\n" + String(f.text || ""); }).join("\n\n").slice(0, 200000);
+    var text = (Array.isArray(fields) ? fields : []).map(function (f) { return String(f.name || "field") + ":\n" + String(f.text || ""); }).join("\n\n");
     if (!text) return;
     var d = new Date(), p2 = function (n) { return ("0" + n).slice(-2); };
-    var path = "/Desktop/Recovered from " + w.app + " " + p2(d.getHours()) + "." + p2(d.getMinutes()) + "." + p2(d.getSeconds()) + "." + (++patchSeq) + ".txt";
-    state.fs.push({ path: path, content: text, type: "text", modified: Date.now() });
+    // A short name: the file is opened as "Viewer for <path>", and app names are cut at 60 characters.
+    var path = "/Desktop/Recovered " + p2(d.getHours()) + "." + p2(d.getMinutes()) + "." + p2(d.getSeconds()) + " " + (++patchSeq) + ".txt";
+    state.fs.push({ path: path, content: "Input from " + w.app + "\n\n" + text, type: "text", modified: Date.now() });
     fsPersist(); fsBroadcast();
     notify(w.app, "Some input has no field in the new version. It is saved on the desktop: " + path.split("/").pop());
   }
