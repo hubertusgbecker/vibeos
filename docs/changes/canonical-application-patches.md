@@ -1,10 +1,10 @@
 # Change Contract: Canonical application patch persistence
 
-**Status:** active<br>
+**Status:** closed (effective on integration of PR #20)<br>
 **Definitions:** `docs/VibeOS Contracts/change.md`. Read it first; this Contract applies.<br>
 **Contract owner:** Project Manager<br>
-**Current responsibility:** Project Manager<br>
-**Current blocker:** none<br>
+**Current responsibility:** Project Manager until integration<br>
+**Current blocker:** Required PR CI until integration<br>
 **Created:** 2026-12-26<br>
 **Assigned crew:** Crew1<br>
 **Branch:** `fix/canonical-application-patches`<br>
@@ -34,8 +34,8 @@
 
 | Resource | Held by | Status |
 |---|---|---|
-| `Crew1` | Project Manager | held |
-| `development` | Project Manager | not held |
+| `Crew1` | Project Manager | release after integration |
+| `development` | Project Manager | held at closure; release after integration |
 
 ## Intent
 
@@ -54,7 +54,7 @@
 | User Documentation | Technical Writer | English documentation and the Unreleased changelog describe the behavior, compatible updates, and remaining limits. | Quality | checked @ aebc654 |
 | Acceptance Testing | Tester | The 17 regression scenarios below and the full suite pass with deterministic model responses and no live API credentials. | Quality | checked @ a81522c |
 | User Validation | Quality | Present verified behavior from Crew1 and obtain User acceptance. | User | checked @ 35b7262 |
-| Integration & Closure | Project Manager | Submit `fix: persist application patches in canonical HTML` against `development`. The PR describes root cause, transaction design, failure handling, security, tests and compatibility. Integrate after required checks and release the reservations. | — | open |
+| Integration & Closure | Project Manager | Submit `fix: persist application patches in canonical HTML` against `development`. The PR describes root cause, transaction design, failure handling, security, tests and compatibility. Integrate after required checks and release the reservations. | — | done @ b25713e (effective on integration and resource release) |
 
 ## Records
 
@@ -168,6 +168,7 @@ persistence or add disk acknowledgments.
 | 1 | — | Architecture & Specification | Architect | Open for Project Manager: selector scope. The model prompt says "CSS selector" (`SystemPrompt.swift` line 42), but the ADR accepts only `#identifier`. Option (a), recommended: keep the prompt and reject other selectors as a whole set. Option (b): change the prompt to `#id`, which changes the generation protocol text, excluded by the Intent. | — |
 | 1 | — | Architecture & Specification | Architect | Open for Project Manager and User: history grows by one full document per accepted patch. The existing repair and full-update paths already add full documents, so this is not new in kind. History compaction is out of scope. | — |
 | 1 | — | Architecture & Specification | Architect | Limit: a non-full canonical document becomes a full document on its first accepted patch (normalization), and the runtime shows the same tree. | — |
+| 1 | — | Integration & Closure | Project Manager | Decision on both open round 1 points: option (a) stays (prompt unchanged, other selectors rejected), and history growth is accepted. Both are documented limits in the README and changelog. A follow-up needs an explicit User request. | b25713e |
 | 2 | Info | Acceptance Testing | Tester | Guard-only scenarios at a81522c: 8 (scripts, styles, unrelated content stay intact) and 17 (complete HTML update) pass on the pre-change baseline, so they protect behavior the change must keep. 9 (script payload rejected) is a guard only, since "no execution during parsing" is not observable from outside the shell. 15 depends on WebKit running the capture-phase listener in the app frame first; if that order changes, the test fails rather than passes. Not tested: the partial patch visible for an instant before a runtime-failure remount (the Developer's recorded limit). | a81522c |
 | 3 | Info | User Validation | Quality | Decision recorded by Tester for Quality, from the User's run at f9af01e: the green Notepad was not saved because the window was closed while the create answer was still generating. The done handler returns at its window guard, so nothing is committed or logged. The guard is in the pre-change baseline `5adb3df`, so it predates this Change; commitCache does not refuse a normal create. (1) User Validation of canonical patches stays open until the User repeats the steps with the window kept open. (2) The closed-during-generation commit is a separate Change, to be decided by PM and Architect: commit by job id independent of the window, or keep the rule. | f9af01e |
 | 4 | Info | User Validation | Quality | Reproduced baseline behavior (Quality, 27 Dec 2026): in the production shell, driven in a WKWebView through the Run dialog with a fake model, a create whose window is closed while the answer is still generating commits nothing; with the window kept open the same create commits and the cache file is written. The gate is the done handler's window check (`if (!w) return`). It predates this Change (baseline `5adb3df`). The reproduction is recorded as the expected failure `testCloseWhileGeneratingLosesTheFinishedApp` in `VibeOSTests/AppRemoteTests.swift`, merged to development as PR #19 (`7d3e87c`). Project Manager decision: this behavior stays out of the canonical patch and atomic persistence Changes; no separate implementation is authorized, and a change to it needs explicit product intent. User Validation stays open: the User repeats the steps with the window kept open until generation and patch complete, then verifies reopen and restart. | 7d3e87c |
