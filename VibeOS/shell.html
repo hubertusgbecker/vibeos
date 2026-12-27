@@ -6,7 +6,7 @@
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",Arial,sans-serif}
 #desktop{position:absolute;inset:0 0 28px 0;background:var(--teal)}
-#desktop.many{overflow:auto}
+#icons{position:absolute;inset:0;overflow:auto}
 .raised{background:var(--face);border:2px solid;border-color:var(--hi) var(--dk) var(--dk) var(--hi);box-shadow:inset -1px -1px var(--lo)}
 .sunken{border:2px solid;border-color:var(--lo) var(--hi) var(--hi) var(--lo)}
 #taskbar{position:absolute;left:0;right:0;bottom:0;height:28px;display:flex;align-items:center;gap:4px;padding:2px 4px}
@@ -45,7 +45,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
 #balloon b{display:block}
 </style></head>
 <body>
-<div id="desktop"></div>
+<div id="desktop"><div id="icons"></div></div>
 <div id="balloon" class="hidden"></div>
 <div id="startmenu" class="raised hidden">
   <button id="mi-programs" class="raised">Programs</button>
@@ -1180,8 +1180,6 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     // Moved icons first; one that would cover another at the edge gets a free place instead.
     items.forEach(function (it) { if (pos[it.key]) { var p = shown(pos[it.key]); if (!overlaps(p)) { place[it.key] = p; taken.push(p); } } });
     items.forEach(function (it) { if (!place[it.key]) { var p = freeSlot(); place[it.key] = p; taken.push(p); } });
-    // More icons than the window holds: the desktop scrolls.
-    desk.classList.toggle("many", taken.some(function (t) { return t.x + 72 > W; }));
     items.forEach(function (it) {
       var d = el("div", "dicon"); d.setAttribute("data-key", it.key);
       var g = el("div", "g"); if (it.svg) g.innerHTML = it.svg; else g.textContent = it.glyph;
@@ -1198,7 +1196,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
         }
         document.addEventListener("mousemove", mv); document.addEventListener("mouseup", up);
       });
-      $("desktop").appendChild(d);
+      $("icons").appendChild(d);
     });
   }
 
