@@ -35,11 +35,11 @@
 | Goal | Owner | Oracle | Checked by | Status |
 |---|---|---|---|---|
 | Intent & Release | Project Manager | The User's requirements define scope and mode. | User | checked @ the User's request of 2026-12-26 |
-| Architecture & Specification | Project Manager | Decisions below. | Adversarial review | checked @ 424fabb |
-| Infrastructure Impact | Project Manager | No project, scheme or CI change; new test file is in the synchronized test folder. | Adversarial review | checked @ 424fabb |
-| Implementation | Project Manager | Requirements 1 to 8 of the User's request. | Adversarial review (10/10) | checked @ 424fabb |
-| User Documentation | Project Manager | README and changelog. | Adversarial review | checked @ 424fabb |
-| Acceptance Testing | Project Manager | The 19 scenarios and the full suite pass. | Local run | checked @ 424fabb |
+| Architecture & Specification | Project Manager | Decisions below. | Adversarial review | checked @ 887f99e |
+| Infrastructure Impact | Project Manager | No project, scheme or CI change; new test file is in the synchronized test folder. | Adversarial review | checked @ 887f99e |
+| Implementation | Project Manager | Requirements 1 to 8 of the User's request. | Adversarial review (10/10) | checked @ 887f99e |
+| User Documentation | Project Manager | README and changelog. | Adversarial review | checked @ 887f99e |
+| Acceptance Testing | Project Manager | The 19 scenarios and the full suite pass. | Local run | checked @ 887f99e |
 | User Validation | Project Manager | The User asked for autonomous work and a rating; evidence below. | User | n/a (autonomous by User request) |
 | Integration & Closure | Project Manager | PR `fix: ensure atomic persistence and explicit write acknowledgements` into `development`. | — | done (effective on integration) |
 
@@ -60,10 +60,10 @@
 
 | Owner | Command, walkthrough, or review | Outcome | Commit |
 |---|---|---|---|
-| Project Manager | `xcodebuild test -project VibeOS.xcodeproj -scheme VibeOS -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO` | 98 of 98 passed | 424fabb |
-| Project Manager | Scenarios 1 to 15, 18, 19: `PersistenceTests` (real file system and injected failures, marked in the file). Scenarios 16 and 17, reload merge: `PersistenceShellTests`. | pass | 424fabb |
+| Project Manager | `xcodebuild test -project VibeOS.xcodeproj -scheme VibeOS -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO` | 98 of 98 passed | 887f99e |
+| Project Manager | Scenarios 1 to 15, 18, 19: `PersistenceTests` (real file system and injected failures, marked in the file). Scenarios 16 and 17, reload merge: `PersistenceShellTests`. | pass | 887f99e |
 | Project Manager | Built app, real model: read-only cache folder showed "Not saved - Retry" and kept the old file; retry saved without a model request; a damaged cache file was reported, kept, and the app made again. | observed | scratch driver, not committed |
-| Reviewer | Independent adversarial review, several rounds | 10/10 | 424fabb |
+| Reviewer | Independent adversarial review, several rounds | 10/10 | 887f99e |
 
 ### Limits
 
