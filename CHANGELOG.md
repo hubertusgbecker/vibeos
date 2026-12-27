@@ -6,7 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Changed
-- Patches of an open app are kept after you close it, reopen it or restart VibeOS. A patch selects one element by `#identifier`; the identifier must match exactly one element. A rejected, partial, stale or unconfirmed patch changes nothing. Limits: the model may still say "CSS selector", and the saved history grows with each patch.
+- Patches of an open app are kept after you close it, reopen it or restart VibeOS. A patch selects one element by `#identifier`. A patch is applied only when it will look the same after reopening; otherwise VibeOS asks the model once for the whole app, and tells you if the change could not be applied.
+- When a change replaces the whole app, what you typed stays. Input without a matching field is saved as a "Recovered" text file on the desktop.
+- A finished app is saved even when you closed its window while it was being made. A restart can no longer put an old answer into a new window. Events you trigger while the model works wait their turn.
+- Desktop icons fill columns and scroll, so new files stay visible.
 - Reopening an app shows its latest complete version, after generation, a full update, a repair or a background preparation. Edits in an open app no longer change the cached copy of its conversation, and a failed or cut-off answer leaves the cache unchanged. The cache is written to the Mac store without a reply from it, so the shell cannot confirm that a write reached the disk. The cache format is unchanged.
 
 ## [1.0.1] - 2026-12-26

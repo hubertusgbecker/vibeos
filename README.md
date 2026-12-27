@@ -57,10 +57,10 @@ A few design choices are worth knowing:
   answers with `<vibe-patch select="#R7">…</vibe-patch>` blocks. The shell swaps
   only that part of the page, so the app keeps running and few tokens are used.
   A patch selects one element by its `id` (`#identifier`); the id must match
-  exactly one element. The shell keeps an accepted patch: the app shows the same
-  result after you close it, reopen it, or restart VibeOS. A rejected, partial,
-  stale or unconfirmed patch changes nothing. Limits: the model's wording may
-  still say "CSS selector", and the saved history grows with each patch.
+  exactly one element. The shell applies a patch only when it will look the same
+  after you reopen the app; otherwise it asks once for the whole app. When the
+  whole app is replaced, what you typed stays; input without a matching field is
+  saved as a "Recovered" text file on the desktop.
 - **Isolated apps.** Each app lives in an iframe with `sandbox="allow-scripts allow-modals"`.
   It has no network, no cookies and no `localStorage`. `alert`, `confirm` and
   `prompt` open a native dialog. Anything an app wants to keep goes through `vibe.fs`.
