@@ -1168,19 +1168,22 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     // A moved icon that a smaller window would hide is shown at the edge; its saved place stays.
     var desk = $("desktop"), W = desk.clientWidth, H = desk.clientHeight;
     var shown = function (p) { return { x: Math.max(0, Math.min(p.x, W - 72)), y: Math.max(0, Math.min(p.y, H - 66)) }; };
-    var rows = Math.max(1, Math.floor((H - 12) / 74)), slot = 0;
-    var taken = items.map(function (it) { return pos[it.key] && shown(pos[it.key]); }).filter(Boolean);
+    var rows = Math.max(1, Math.floor((H - 12) / 74)), slot = 0, taken = [], place = {};
+    var overlaps = function (p) { return taken.some(function (t) { return Math.abs(t.x - p.x) < 72 && Math.abs(t.y - p.y) < 66; }); };
     function freeSlot() {
       for (;;) {
         var p = { x: 12 + Math.floor(slot / rows) * 90, y: 12 + (slot % rows) * 74 }; slot++;
-        if (!taken.some(function (t) { return Math.abs(t.x - p.x) < 72 && Math.abs(t.y - p.y) < 66; })) return p;
+        if (!overlaps(p)) return p;
       }
     }
+    // Moved icons first; one that would cover another at the edge gets a free place instead.
+    items.forEach(function (it) { if (pos[it.key]) { var p = shown(pos[it.key]); if (!overlaps(p)) { place[it.key] = p; taken.push(p); } } });
+    items.forEach(function (it) { if (!place[it.key]) { var p = freeSlot(); place[it.key] = p; taken.push(p); } });
     items.forEach(function (it) {
       var d = el("div", "dicon"); d.setAttribute("data-key", it.key);
       var g = el("div", "g"); if (it.svg) g.innerHTML = it.svg; else g.textContent = it.glyph;
       d.appendChild(g); d.appendChild(el("span", null, it.label));
-      var p = pos[it.key] ? shown(pos[it.key]) : freeSlot();
+      var p = place[it.key];
       d.style.left = p.x + "px"; d.style.top = p.y + "px";
       d.addEventListener("dblclick", it.open);
       d.addEventListener("mousedown", function (ev) {
