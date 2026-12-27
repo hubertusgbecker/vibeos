@@ -592,19 +592,21 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
   }
   var ENGINE = "<script>(" + vibeMusicEngine.toString() + ")();<\/script>";
 
-  // Without an argument: what the user typed. With the result of that: writes it into a new version of the page. A field is
-  // found by id, else by its kind, name and place among fields of the same kind. It is written only when its source default
-  // is unchanged, so a new default wins. Passwords and files are never moved. Injected with toString().
+  // Without an argument: what the user typed. With that list: writes it into a new version of the page and returns how many
+  // entries could not be written. A field is found by its id, else by its kind, name and form; only a key that names exactly
+  // one field is used, so a value never moves to another field. A changed source default wins over the typed value.
+  // Passwords and files are never moved. Injected with toString().
   function userFields(fields) {
-    var nodes = Array.prototype.filter.call(document.querySelectorAll("input,textarea,select,[contenteditable]"), function (n) {
-      return !/^(password|file|submit|button|reset|hidden|image)$/.test(n.type || "");
-    });
-    var count = {}, keys = nodes.map(function (n) {
-      if (n.id) return "#" + n.id;
-      var k = n.localName + "|" + (n.type || "") + "|" + (n.name || ""); count[k] = (count[k] || 0) + 1; return k + "|" + count[k];
-    });
-    var total = function (key) { return key.charAt(0) === "#" ? 0 : count[key.slice(0, key.lastIndexOf("|"))] || 0; };
     var kind = function (n) { return n.localName + "|" + (n.type || ""); };
+    var key = function (n) { return n.id ? "#" + n.id : kind(n) + "|" + (n.name || "") + "|" + (n.form ? n.form.id || n.form.name || "form" : ""); };
+    var scan = function () {
+      var all = Array.prototype.filter.call(document.querySelectorAll("input,textarea,select,[contenteditable]"), function (n) {
+        return !/^(password|file|submit|button|reset|hidden|image)$/.test(n.type || "");
+      });
+      var one = {};
+      all.forEach(function (n) { var k = key(n); one[k] = Object.prototype.hasOwnProperty.call(one, k) ? null : n; });
+      return { all: all, one: one };
+    };
     var chosen = function (n, prop) { return Array.prototype.filter.call(n.options, function (o) { return o[prop]; }).map(function (o) { return o.value; }); };
     var defaults = function (n) { var d = chosen(n, "defaultSelected"); return !d.length && !n.multiple && n.size <= 1 && n.options.length ? [n.options[0].value] : d; };
     var state = function (n) {   // [current value, source default]
@@ -613,35 +615,31 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
       if (n.localName === "input" || n.localName === "textarea") return [n.value, n.defaultValue];
       return [n.innerHTML, n.__vibeSource !== undefined ? n.__vibeSource : n.innerHTML];
     };
-    if (!fields) return nodes.map(function (n, i) {
-      var s = state(n);
-      return s[0] === s[1] ? null : { key: keys[i], kind: kind(n), value: s[0], was: s[1], total: total(keys[i]) };
-    }).filter(Boolean);
+    if (!fields) {
+      var now = scan();
+      return now.all.map(function (n) {
+        var s = state(n), k = key(n);
+        return s[0] === s[1] ? null : { key: now.one[k] ? k : null, kind: kind(n), value: s[0], was: s[1] };
+      }).filter(Boolean);
+    }
+    var write = function (f) {
+      var n = f.key && scan().one[f.key];   // looked up for each field: a handler of the app may rebuild the page
+      if (!n || kind(n) !== f.kind || state(n)[1] !== f.was) return false;
+      if (n.localName === "select") {
+        var pick = JSON.parse(f.value);
+        Array.prototype.forEach.call(n.options, function (o) { o.selected = pick.indexOf(o.value) >= 0; });
+      } else if (n.type === "checkbox" || n.type === "radio") n.checked = f.value === "true";
+      else if (n.localName === "input" || n.localName === "textarea") n.value = f.value;
+      else { n.__vibeSource = f.was; n.innerHTML = f.value; }
+      n.dispatchEvent(new Event("input", { bubbles: true }));
+      n.dispatchEvent(new Event("change", { bubbles: true }));
+      return true;
+    };
     // Change handlers of the app run, so its own state matches the fields; the bridge sends no model event for them.
     window.__vibeRestoring = true;
-    fields.forEach(function (f) {
-      try {
-        var i = keys.indexOf(f.key), n = nodes[i];
-        if (!n || kind(n) !== f.kind || total(f.key) !== f.total) return;
-        if (n.localName === "select") {
-          if (JSON.stringify(defaults(n)) !== f.was) return;
-          var pick = JSON.parse(f.value);
-          Array.prototype.forEach.call(n.options, function (o) { o.selected = pick.indexOf(o.value) >= 0; });
-        } else if (n.type === "checkbox" || n.type === "radio") {
-          if (String(n.defaultChecked) !== f.was) return;
-          n.checked = f.value === "true";
-        } else if (n.localName === "input" || n.localName === "textarea") {
-          if (n.defaultValue !== f.was) return;
-          n.value = f.value;
-        } else {
-          if (n.innerHTML !== f.was) return;
-          n.__vibeSource = f.was; n.innerHTML = f.value;
-        }
-        n.dispatchEvent(new Event("input", { bubbles: true }));
-        n.dispatchEvent(new Event("change", { bubbles: true }));
-      } catch (x) {}
-    });
+    var lost = fields.filter(function (f) { try { return !write(f); } catch (x) { return true; } }).length;
     window.__vibeRestoring = false;
+    return lost;
   }
   /* ---------- bridge script injected into every generated app ---------- */
   var BRIDGE = "<script>(function(){" +
@@ -650,7 +648,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     "var applyPatchSet=" + applyPatchSet.toString() + ";var applyLivePatches=" + applyLivePatches.toString() + ";" +
     // Mark elements that the app gives its own handlers: a patch must not replace them.
     "var ael=EventTarget.prototype.addEventListener;EventTarget.prototype.addEventListener=function(){if(this instanceof Element)this.__vibeListens=true;return ael.apply(this,arguments);};" +
-    "function send(t){parent.postMessage({vibe:'event',text:t},'*');}" +
+    "function send(t){if(window.__vibeRestoring)return;parent.postMessage({vibe:'event',text:t},'*');}" +
     "function pm(o){parent.postMessage(o,'*');}" +
     "document.addEventListener('click',function(e){var t=e.target&&e.target.closest?e.target.closest('[data-ai]'):null;" +
     "if(t&&t.id)send('user clicked element '+t.id);},true);" +
@@ -667,7 +665,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     "if(d.vibe==='patch'){var __r;try{__r=applyLivePatches(document,d.patches,applyPatchSet);}catch(x){__r={error:String(x&&x.message||x),dirty:true};}pm({vibe:'patch-ack',rid:d.rid,ok:!__r.error,error:__r.error||'',dirty:!!__r.dirty});}" +
     "if(d.vibe==='closed'){try{window.vibe.camera.stop();if(window.vibe.music)window.vibe.music.stop();}catch(x){}}" +
     "if(d.vibe==='fields?')pm({vibe:'fields',rid:d.rid,fields:userFields()});" +
-    "if(d.vibe==='restore')userFields(d.fields||[]);" +
+    "if(d.vibe==='restore'){var __l=userFields(d.fields||[]);if(__l)pm({vibe:'restore-lost',n:__l});}" +
     "if(d.vibe==='fs-sync'){window.__vibeFS=d.files||[];window.dispatchEvent(new CustomEvent('vibe-fs',{detail:window.__vibeFS}));}" +
     "if(d.vibe==='ai-result'){var q=aiq[d.reqId];if(q){delete aiq[d.reqId];d.error?q.rej(new Error(d.error)):q.res(d.text);}}});" +
     "window.vibe={event:function(a){send(String(a).slice(0,400));}," +
@@ -1070,6 +1068,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     else if (d.vibe === "open") openApp(String(d.app).slice(0, 60));
     else if (d.vibe === "patch-ack") patchAck(w, d);
     else if (d.vibe === "fields" && w.swap && d.rid === w.swap.rid) w.swap.done(d.fields);
+    else if (d.vibe === "restore-lost") notify(w.app, "Some of what you typed could not be carried over to the new version.");
     else if (d.vibe === "fs-write") {
       var path = String(d.path).slice(0, 200), f = state.fs.filter(function (x) { return x.path === path; })[0];
       if (f) { f.content = String(d.content).slice(0, 200000); f.modified = Date.now(); if (d.type) f.type = d.type; }

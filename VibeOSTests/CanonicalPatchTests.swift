@@ -355,6 +355,32 @@ final class CanonicalPatchTests: XCTestCase {
         XCTAssertFalse(savedDoc(shell)?.contains("my note") == true, "typed text is not part of the saved source")
     }
 
+    // Values never move to another field: two forms with the same field name keep their own, an ambiguous one is reported.
+    // A handler that rebuilds the page does not lose later fields, and restoring sends nothing to the model.
+    func testTypedValuesDoNotMoveBetweenFieldsOrCallTheModel() async throws {
+        let forms = ##"<div id="R7"><input id="A"><form id="bill"><input name="email"></form><form id="ship"><input name="email"></form><input name="x"><input name="x"></div>"##
+        let doc = baseDoc.replacingOccurrences(of: ##"<div id="R7">old</div>"##, with: forms)
+        let shell = makeShell()
+        try await start(shell, doc: withScript(doc, #"var i = document.querySelectorAll("input"); i[0].value = "first"; i[1].value = "bill@x"; i[2].value = "ship@x"; i[3].value = "lost";"#))
+        let swapped = ##"<input id="A"><form id="ship"><input name="email"></form><form id="bill"><input name="email"></form><input name="x"><input name="x">"##
+        let script = "document.getElementById('A').addEventListener('change', function () { var f = document.getElementById('bill'); f.innerHTML = f.innerHTML; vibe.event('restored'); });"
+        try await edit(shell, "<!DOCTYPE html><html><body style=\"color:green\">\(swapped)<script>\(script)</script></body></html>")
+        try await shell.waitUntil("lost value reported") {
+            let text = (try? await shell.eval("document.getElementById('balloon').textContent")) as? String
+            return text?.contains("could not be carried over") == true
+        }
+        let values = try await shell.webView.callAsyncJavaScript("""
+        return await new Promise(function (res) { var w = \(shell.window("Notes")); var f = w.querySelector('iframe.app');
+          function on(e) { if (e.data && e.data.vibe === 'fields') { window.removeEventListener('message', on); res(e.data.fields.map(function (x) { return x.key + '=' + x.value; }).join(';')); } }
+          window.addEventListener('message', on); f.contentWindow.postMessage({ vibe: 'fields?', rid: 'test' }, '*'); });
+        """, contentWorld: .page) as? String
+        XCTAssertTrue(values?.contains("input|text|email|bill=bill@x") == true, values ?? "")
+        XCTAssertTrue(values?.contains("input|text|email|ship=ship@x") == true, values ?? "")
+        XCTAssertTrue(values?.contains("#A=first") == true, values ?? "")
+        try await settle()
+        XCTAssertEqual(shell.model.count("Notes", kind: "update"), 1, "restoring must not ask the model")
+    }
+
     // 17. Complete HTML updates still work.
     func testCompleteHTMLUpdateStillWorks() async throws {
         let shell = makeShell()
