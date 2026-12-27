@@ -6,6 +6,7 @@
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",Arial,sans-serif}
 #desktop{position:absolute;inset:0 0 28px 0;background:var(--teal)}
+#icons{position:absolute;inset:0;overflow:auto}
 .raised{background:var(--face);border:2px solid;border-color:var(--hi) var(--dk) var(--dk) var(--hi);box-shadow:inset -1px -1px var(--lo)}
 .sunken{border:2px solid;border-color:var(--lo) var(--hi) var(--hi) var(--lo)}
 #taskbar{position:absolute;left:0;right:0;bottom:0;height:28px;display:flex;align-items:center;gap:4px;padding:2px 4px}
@@ -39,11 +40,12 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
 .dicon .g{font-size:28px;line-height:34px}
 .dicon .g svg{display:block;width:32px;height:32px;margin:0 auto}
 .dicon.sel span{background:var(--navy)}
+.dicon span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:14px}
 #balloon{position:absolute;right:6px;bottom:32px;width:220px;padding:6px;background:#ffffe1;border:1px solid #000;z-index:99999}
 #balloon b{display:block}
 </style></head>
 <body>
-<div id="desktop"></div>
+<div id="desktop"><div id="icons"></div></div>
 <div id="balloon" class="hidden"></div>
 <div id="startmenu" class="raised hidden">
   <button id="mi-programs" class="raised">Programs</button>
@@ -67,6 +69,8 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
   // Output limit for making or changing an app. A complex app can be many thousands of tokens long.
   var MAX_APP_TOKENS = 32000;
   var state = { wins: {}, seq: 0, fs: [], prefs: {}, ai: {}, aiSeq: 0, cache: {}, cacheReady: false, queue: [], z: 10 };
+  // Request ids are unique per page load. After a restart, the host can still deliver answers of the old page.
+  var SID = Math.random().toString(36).slice(2, 8);
 
   function post(m) { try { window.webkit.messageHandlers.bridge.postMessage(JSON.stringify(m)); } catch (e) {} }
   function $(id) { return document.getElementById(id); }
@@ -90,14 +94,106 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     if (i > 0) s = s.slice(i);
     return s;
   }
-  function parsePatches(s) {
-    var out = [], re = /<vibe-patch\s+select="([^"]*)"\s*>([\s\S]*?)<\/vibe-patch>/g, m;
-    while ((m = re.exec(s))) out.push({ select: m[1], html: m[2] });
-    return out.length ? out : null;
+  // One rule for the canonical document (an inert parse) and for the live iframe. Returns null when every patch applies, else the reason.
+  // Each select is "#identifier" and must match exactly one element when its turn comes, so a later patch can target an earlier one.
+  // Any error rejects the whole set. This function is injected into the iframe with toString(), so it uses no closure variables.
+  function applyPatchSet(root, patches) {
+    if (!Array.isArray(patches) || !patches.length) return "no patch";
+    for (var i = 0; i < patches.length; i++) {
+      var p = patches[i];
+      if (!p || typeof p.select !== "string" || typeof p.html !== "string") return "malformed patch " + (i + 1);
+      if (!/^#[A-Za-z][A-Za-z0-9_-]*$/.test(p.select)) return "unsupported selector " + p.select.slice(0, 80);
+      if (/<script[\s>]/i.test(p.html)) return "script in patch " + (i + 1);
+      if (/<[a-z][a-z0-9._]*-[a-z0-9._-]*[\s\/>]/i.test(p.html)) return "custom element in patch " + (i + 1);
+      var hits = root.querySelectorAll(p.select);
+      if (hits.length !== 1) return (hits.length ? "several elements match " : "no element matches ") + p.select.slice(0, 80);
+      if (/^(script|input|img|br|hr|meta|link|source|area|embed|track|wbr|col|base)$/.test(hits[0].localName)) return "a patch cannot change " + p.select.slice(0, 80);
+      hits[0].innerHTML = p.html;
+    }
+    return null;
+  }
+  // The iframe side of a patch transaction. It changes the live page only when the change will look the same after a reopen:
+  // the target must still hold exactly its source (was), without script-added handlers, custom elements or user input.
+  // Also injected with toString().
+  function applyLivePatches(live, patches, apply) {
+    var dry = document.implementation.createHTMLDocument("");
+    dry.replaceChild(dry.importNode(live.documentElement, true), dry.documentElement);
+    var events = ["onclick", "ondblclick", "oninput", "onchange", "onkeydown", "onkeyup", "onmousedown", "onmouseup", "onpointerdown", "onsubmit"];
+    var runtimeState = function (target) {
+      var nodes = [target].concat(Array.prototype.slice.call(target.querySelectorAll("*")));
+      for (var k = 0; k < nodes.length; k++) {
+        var n = nodes[k], tag = n.localName;
+        if (tag.indexOf("-") > 0) return "a custom element is inside";
+        if (n !== target && (n.__vibeListens || events.some(function (e) { return typeof n[e] === "function" && !n.hasAttribute(e); }))) return "the app added handlers inside";
+        if (tag === "input" && (n.value !== n.defaultValue || n.checked !== n.defaultChecked)) return "the user changed a field in";
+        if (tag === "textarea" && n.value !== n.defaultValue) return "the user changed a field in";
+        if (tag === "select") {
+          var opts = Array.prototype.slice.call(n.options), first = -1;
+          opts.forEach(function (o, i) { if (first < 0 && o.defaultSelected) first = i; });
+          if (n.multiple ? opts.some(function (o) { return o.selected !== o.defaultSelected; }) : n.selectedIndex !== (first >= 0 ? first : n.size > 1 ? -1 : 0)) return "the user changed a field in";
+        }
+      }
+      return null;
+    };
+    for (var i = 0; i < patches.length; i++) {
+      var p = patches[i], copy = /^#[A-Za-z][A-Za-z0-9_-]*$/.test(p.select) ? dry.querySelector(p.select) : null;
+      if (copy && p.was != null && copy.innerHTML !== p.was) return { error: "the app changed " + p.select + " itself" };
+      var err = apply(dry, [p]);
+      if (err) return { error: err };
+      var target = live.querySelector(p.select), why = target && runtimeState(target);
+      if (why) return { error: why + " " + p.select };
+    }
+    var applied = apply(live, patches);
+    return applied ? { error: applied, dirty: true } : {};
+  }
+  // The candidate revision: the patch set on an inert parse of the committed document. No app script runs here.
+  function canonicalPatched(doc, patches) {
+    var d = new DOMParser().parseFromString(doc, "text/html"), sent = [];
+    for (var i = 0; i < patches.length; i++) {
+      var p = patches[i], was = null;
+      if (p && /^#[A-Za-z][A-Za-z0-9_-]*$/.test(p.select)) { var t = d.querySelector(p.select); if (t) was = t.innerHTML; }
+      var err = applyPatchSet(d, [p]);
+      if (err) return { error: err };
+      sent.push({ select: p.select, html: p.html, was: was });
+    }
+    var dt = /^\s*<!doctype[^>]*>/i.exec(doc);
+    return { doc: (dt ? dt[0].trim() : "") + d.documentElement.outerHTML, patches: sent };
   }
   // An update may replace the app only with a full document. A code snippet must never do it.
   function isFullDoc(s) { return /^\s*(<!DOCTYPE|<html[\s>])/i.test(s); }
   function isDoc(s) { return /^\s*(<!DOCTYPE|<html[\s>]|<head[\s>]|<body[\s>]|<style[\s>]|<div[\s>]|<main[\s>]|<section[\s>])/i.test(s); }
+  // An answer that stops in the middle is not an app: an open script, style or comment, or a document without its end tag.
+  // Complete comments, raw text elements and tags (with their attribute values) are removed first, so tag-like text in them
+  // does not count.
+  function isComplete(s) {
+    if (!/>\s*$/.test(s) || (isFullDoc(s) && !/<\/html>\s*$/i.test(s))) return false;
+    var rest = s.replace(/<\!--[\s\S]*?--\>|<(script|style|textarea|title)\b(?:"[^"]*"|'[^']*'|[^'">])*>[\s\S]*?<\/\1\s*>|<(?!(?:script|style|textarea|title)\b)[a-z][^\s\/>]*(?:\s+[^\s"'>\/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?)*\s*\/?>/gi, "");
+    return !/<(script|style|textarea|title)\b|<\!--/i.test(rest);
+  }
+  // The app in a create or repair answer: the document, without text after it.
+  function readDoc(raw) {
+    var doc = stripDoc(raw), end = doc.toLowerCase().lastIndexOf("</html>");
+    return isFullDoc(doc) && end >= 0 ? doc.slice(0, end + 7) : doc;
+  }
+  // An update answer is patches, a full document, or plain text. A full document outside the patches wins: a model can send a
+  // patch, say that it cannot make the change, and then send the whole app. The document is taken unchanged, even when its
+  // scripts contain patch-like text. A broken patch set is rejected as a whole.
+  function readUpdate(raw) {
+    var s = String(raw || ""), blocks = [], m;
+    var re = /<vibe-patch\s+select\s*=\s*(?:"([^"]*)"|'([^']*)')\s*>([\s\S]*?)<\/vibe-patch\s*>/gi;
+    while ((m = re.exec(s))) blocks.push({ from: m.index, to: re.lastIndex, select: m[1] !== undefined ? m[1] : m[2], html: m[3] });
+    var dre = /<!DOCTYPE\s+html|<html[\s>]/gi, start = -1;
+    while (start < 0 && (m = dre.exec(s))) if (!blocks.some(function (b) { return m.index >= b.from && m.index < b.to; })) start = m.index;
+    if (start >= 0) {
+      var end = s.toLowerCase().lastIndexOf("</html>");
+      return end > start ? { doc: s.slice(start, end + 7) } : { error: "incomplete document" };
+    }
+    var rest = "", at = 0;
+    blocks.forEach(function (b) { rest += s.slice(at, b.from) + "\n"; at = b.to; });
+    rest += s.slice(at);
+    if (blocks.some(function (b) { return /<vibe-patch[\s>]/i.test(b.html); }) || /<\/?vibe-patch/i.test(rest)) return { error: "broken patch" };
+    return blocks.length ? { patches: blocks.map(function (b) { return { select: b.select, html: b.html }; }) } : {};
+  }
 
   /* ---------- streaming preview: a second iframe with sandbox="" (no scripts at all) ---------- */
   function previewHtml(buf) {
@@ -498,23 +594,96 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
   }
   var ENGINE = "<script>(" + vibeMusicEngine.toString() + ")();<\/script>";
 
+  // Without an argument: what the user typed. With that list: writes it into a new version of the page and returns the
+  // entries that could not be written. A field is the same only when its kind, id, name, form and radio value match (and,
+  // without a name, its labels); a field with neither name nor label only when it is the one field of its kind. The source
+  // default must be unchanged, and the write is checked after all handlers ran. Passwords and files are never moved.
+  // Injected with toString().
+  function userFields(fields) {
+    var kind = function (n) { return n.localName + "|" + (n.type || ""); };
+    var labels = function (n) {
+      var l = Array.prototype.map.call(n.labels || [], function (x) { return x.textContent.trim(); }).join(" ");
+      return (l + " " + (n.getAttribute("aria-label") || "") + " " + (n.getAttribute("placeholder") || "")).trim().slice(0, 120);
+    };
+    var scan = function () {
+      var all = Array.prototype.filter.call(document.querySelectorAll("input,textarea,select,[contenteditable]"), function (n) {
+        return !/^(password|file|submit|button|reset|hidden|image)$/.test(n.type || "");
+      });
+      var sameKind = {};
+      all.forEach(function (n) { sameKind[kind(n)] = (sameKind[kind(n)] || 0) + 1; });
+      var key = function (n) {
+        var name = n.getAttribute("name") || "", label = labels(n);
+        var radio = n.type === "radio" || n.type === "checkbox" ? n.getAttribute("value") || "" : "";
+        if (!name && !label && sameKind[kind(n)] === 1) return "only|" + kind(n) + "|" + (n.id || "") + "|" + radio;
+        if (!name && !label) return null;
+        return [kind(n), n.id || "", name, n.form ? n.form.id || n.form.name || "form" : "", radio, name ? "" : label].join("|");
+      };
+      var one = {};
+      all.forEach(function (n) { var k = key(n); if (k) one[k] = Object.prototype.hasOwnProperty.call(one, k) ? null : n; });
+      return { all: all, one: one, key: key };
+    };
+    var chosen = function (n, prop) { return Array.prototype.filter.call(n.options, function (o) { return o[prop]; }).map(function (o) { return o.value; }); };
+    var defaults = function (n) { var d = chosen(n, "defaultSelected"); return !d.length && !n.multiple && n.size <= 1 && n.options.length ? [n.options[0].value] : d; };
+    var state = function (n) {   // [current value, source default]
+      if (n.localName === "select") return [JSON.stringify(chosen(n, "selected")), JSON.stringify(defaults(n))];
+      if (n.type === "checkbox" || n.type === "radio") return [String(n.checked), String(n.defaultChecked)];
+      if (n.localName === "input" || n.localName === "textarea") return [n.value, n.defaultValue];
+      return [n.innerHTML, n.__vibeSource !== undefined ? n.__vibeSource : n.innerHTML];
+    };
+    if (!fields) {
+      var now = scan();
+      return now.all.map(function (n) {
+        var s = state(n), k = now.key(n);
+        if (s[0] === s[1]) return null;
+        var text = n.localName === "input" || n.localName === "textarea" || n.localName === "select" ? s[0] : n.innerText + "\n\nHTML:\n" + n.innerHTML;
+        return { key: k && now.one[k] ? k : null, name: labels(n) || n.getAttribute("name") || n.id || kind(n), text: text, value: s[0], was: s[1] };
+      }).filter(Boolean);
+    }
+    var write = function (f) {
+      var n = f.key && scan().one[f.key];   // looked up for each field: a handler of the app may rebuild the page
+      if (!n || state(n)[1] !== f.was) return false;
+      if (n.localName === "select") {
+        var pick = JSON.parse(f.value);
+        Array.prototype.forEach.call(n.options, function (o) { o.selected = pick.indexOf(o.value) >= 0; });
+      } else if (n.type === "checkbox" || n.type === "radio") n.checked = f.value === "true";
+      else if (n.localName === "input" || n.localName === "textarea") n.value = f.value;
+      else { n.__vibeSource = f.was; n.innerHTML = f.value; }
+      n.dispatchEvent(new Event("input", { bubbles: true }));
+      n.dispatchEvent(new Event("change", { bubbles: true }));
+      return true;
+    };
+    // Change handlers of the app run, so its own state matches the fields; the bridge sends no model request for them.
+    window.__vibeRestoring = true;
+    var done = fields.filter(function (f) { try { return write(f); } catch (x) { return false; } });
+    window.__vibeRestoring = false;
+    var after = scan().one;
+    return fields.filter(function (f) { return done.indexOf(f) < 0 || !after[f.key] || state(after[f.key])[0] !== f.value; });
+  }
   /* ---------- bridge script injected into every generated app ---------- */
   var BRIDGE = "<script>(function(){" +
-    "function send(t){parent.postMessage({vibe:'event',text:t},'*');}" +
+    "var userFields=" + userFields.toString() + ";" +
+    "document.addEventListener('beforeinput',function(e){var h=e.target&&e.target.closest?e.target.closest('[contenteditable]'):null;if(h&&h.__vibeSource===undefined)h.__vibeSource=h.innerHTML;},true);" +
+    "var applyPatchSet=" + applyPatchSet.toString() + ";var applyLivePatches=" + applyLivePatches.toString() + ";" +
+    // Mark elements that the app gives its own handlers: a patch must not replace them.
+    "var ael=EventTarget.prototype.addEventListener;EventTarget.prototype.addEventListener=function(){if(this instanceof Element)this.__vibeListens=true;return ael.apply(this,arguments);};" +
+    "function send(t){if(window.__vibeRestoring)return;parent.postMessage({vibe:'event',text:t},'*');}" +
     "function pm(o){parent.postMessage(o,'*');}" +
     "document.addEventListener('click',function(e){var t=e.target&&e.target.closest?e.target.closest('[data-ai]'):null;" +
     "if(t&&t.id)send('user clicked element '+t.id);},true);" +
     "document.addEventListener('keydown',function(e){if(e.key!=='Enter')return;var t=e.target&&e.target.closest?e.target.closest('[data-vibe-enter]'):null;" +
     "if(t&&t.id)send('user pressed Enter in element '+t.id);},true);" +
-    "document.addEventListener('change',function(e){var t=e.target;if(!t||!t.id||t.value==null||!t.hasAttribute('data-ai'))return;" +
+    "document.addEventListener('change',function(e){var t=e.target;if(window.__vibeRestoring||!t||!t.id||t.value==null||!t.hasAttribute('data-ai'))return;" +
     "send('user typed \"'+String(t.value).slice(0,200)+'\" in element '+t.id);},true);" +
     "var aiq={},ain=0,ne=0;" +
     "function rep(m){if(ne++<5)pm({vibe:'apperror',text:String(m).slice(0,400)});}" +
     "setTimeout(function(){if(document.readyState!=='complete')rep('the page did not finish loading after 15 seconds (readyState '+document.readyState+')');},15000);" +
     "window.addEventListener('error',function(e){rep((e.message||'error')+' (line '+(e.lineno||'?')+')'+(e.error&&e.error.stack?' '+String(e.error.stack).split('\\n').slice(0,3).join(' | '):''));});" +
-    "window.addEventListener('unhandledrejection',function(e){var r=e.reason;rep('unhandled rejection: '+(r&&r.stack?String(r.stack).split('\\n').slice(0,3).join(' | '):r));});" +
+    "window.addEventListener('unhandledrejection',function(e){var r=e.reason;if(r&&r.message==='restoring'){e.preventDefault();return;}rep('unhandled rejection: '+(r&&r.stack?String(r.stack).split('\\n').slice(0,3).join(' | '):r));});" +
     "window.addEventListener('message',function(e){var d=e.data;if(!d)return;" +
-    "if(d.vibe==='patch'){d.patches.forEach(function(p){var n=document.querySelector(p.select);if(n)n.innerHTML=p.html;});}" +
+    "if(d.vibe==='patch'){var __r;try{__r=applyLivePatches(document,d.patches,applyPatchSet);}catch(x){__r={error:String(x&&x.message||x),dirty:true};}pm({vibe:'patch-ack',rid:d.rid,ok:!__r.error,error:__r.error||'',dirty:!!__r.dirty});}" +
+    "if(d.vibe==='closed'){try{window.vibe.camera.stop();if(window.vibe.music)window.vibe.music.stop();}catch(x){}}" +
+    "if(d.vibe==='fields?')pm({vibe:'fields',rid:d.rid,fields:userFields()});" +
+    "if(d.vibe==='restore'){var __l=userFields(d.fields||[]);if(__l.length)pm({vibe:'restore-lost',fields:__l});}" +
     "if(d.vibe==='fs-sync'){window.__vibeFS=d.files||[];window.dispatchEvent(new CustomEvent('vibe-fs',{detail:window.__vibeFS}));}" +
     "if(d.vibe==='ai-result'){var q=aiq[d.reqId];if(q){delete aiq[d.reqId];d.error?q.rej(new Error(d.error)):q.res(d.text);}}});" +
     "window.vibe={event:function(a){send(String(a).slice(0,400));}," +
@@ -530,7 +699,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     "if(f){f.content=content;f.modified=Date.now();if(type)f.type=type;}else window.__vibeFS.push({path:path,content:content,type:type||'text',modified:Date.now()});" +
     "pm({vibe:'fs-write',path:path,content:content,type:type||'text'});}," +
     "remove:function(path){window.__vibeFS=window.__vibeFS.filter(function(x){return x.path!==path;});pm({vibe:'fs-delete',path:String(path)});}};" +
-    "window.vibe.ai={ask:function(prompt){return new Promise(function(res,rej){var id='ai'+(ain++);aiq[id]={res:res,rej:rej};" +
+    "window.vibe.ai={ask:function(prompt){if(window.__vibeRestoring)return Promise.reject(new Error('restoring'));return new Promise(function(res,rej){var id='ai'+(ain++);aiq[id]={res:res,rej:rej};" +
     "pm({vibe:'ai',prompt:String(prompt).slice(0,4000),reqId:id});});}};" +
     "window.vibe.camera={_s:null,start:function(v){return navigator.mediaDevices.getUserMedia({video:true}).then(function(s){" +
     "window.vibe.camera._s=s;v.srcObject=s;v.muted=true;v.setAttribute('playsinline','');v.setAttribute('autoplay','');" +
@@ -610,10 +779,30 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     Object.keys(state.wins).forEach(function (k) { state.wins[k].el.classList.remove("active"); state.wins[k].task.classList.remove("active"); });
     w.el.classList.add("active"); w.task.classList.add("active"); w.el.style.zIndex = ++state.z; w.el.classList.remove("min");
   }
-  function closeWin(w) { w.el.remove(); w.task.remove(); delete state.wins[w.id]; }
+  function destroyWin(w) { clearTimeout(w.repairTimer); w.el.remove(); w.task.remove(); delete state.wins[w.id]; }
+  // A window that is closed while the model works is only hidden: the answer is still saved, and opening the app shows it again.
+  // A patch that waits for its acknowledgment at that moment is dropped. Other messages of a hidden app are ignored.
+  function closeWin(w) {
+    var job = preJobFor(w.app);
+    if (job && job.win === w) job.win = null;
+    var qi = state.queue.indexOf(w);
+    if (qi >= 0) state.queue.splice(qi, 1);
+    if (w.pending) { clearTimeout(w.pending.timer); w.pending = null; if (lastIsUser(w)) w.history.pop(); w.busy = false; }
+    if (!w.busy || job || qi >= 0 || w.el.classList.contains("failed")) { destroyWin(w); return; }
+    w.closed = true; w.queued = [];
+    w.el.style.display = "none"; w.task.style.display = "none"; w.el.classList.remove("active"); w.task.classList.remove("active");
+    if (w.iframe && w.iframe.contentWindow) w.iframe.contentWindow.postMessage({ vibe: "closed" }, "*");
+  }
+  // Ends the work of a window: a closed one goes away, an open one takes the next waiting user event.
+  function idle(w) {
+    if (state.wins[w.id] !== w || w.busy) return;
+    if (w.closed) { destroyWin(w); return; }
+    var next = (w.queued || []).shift();
+    if (next !== undefined && w.iframe) sendEvent(w, next);
+  }
   function createWin(name) {
-    var id = "w" + (++state.seq), n = Object.keys(state.wins).length;
-    var w = { id: id, app: name, history: [], buf: "", busy: false, mode: "create" };
+    var id = "w" + (++state.seq) + "-" + SID, n = Object.keys(state.wins).length;
+    var w = { id: id, app: name, history: [], buf: "", busy: false, mode: "create", queued: [] };
     w.el = el("div", "win raised"); w.el.id = "win-" + id;
     // A new window is large, because complex apps need room. The user can still resize or maximize it.
     var dsk = $("desktop"), ww = Math.max(520, Math.round(dsk.clientWidth * 0.8)), wh = Math.max(380, Math.round(dsk.clientHeight * 0.86));
@@ -654,17 +843,41 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     state.wins[id] = w; focusWin(w);
     return w;
   }
-  function mount(w, doc) {
+  function mount(w, doc, fields) {
     var f = document.createElement("iframe");
     f.className = "app"; f.setAttribute("sandbox", "allow-scripts allow-modals"); f.setAttribute("allow", "camera *; microphone *");
     f.srcdoc = withBridge(doc);
+    // An app that reloads itself would show the source it was mounted with. Mount the committed version again.
+    var loads = 0, source = doc;
+    f.addEventListener("load", function () {
+      if (++loads === 1) { if (fields && fields.length) f.contentWindow.postMessage({ vibe: "restore", fields: fields }, "*"); return; }
+      if (w.iframe === f && w.doc !== source) remount(w, w.doc);
+    });
+    // A new document starts with no old errors.
+    clearRepair(w); w.swap = null;
     w.pv = null; w.body.innerHTML = ""; w.body.appendChild(f); w.iframe = f; w.doc = doc; w.mountedAt = Date.now();
   }
+  // Another document replaces the page. What the user typed stays in the fields that the new document still has.
+  var FIELDS_MS = 2000;
+  function remount(w, doc) {
+    var f = w.iframe;
+    w.doc = doc;
+    if (!f || !f.contentWindow) { mount(w, doc); return; }
+    var swap = w.swap = { rid: "f" + (++patchSeq) };
+    swap.done = function (fields) {
+      if (w.swap !== swap || state.wins[w.id] !== w) return;
+      clearTimeout(swap.timer);
+      mount(w, w.doc, Array.isArray(fields) ? fields : []);
+    };
+    swap.timer = setTimeout(function () { notify(w.app, "Your input could not be read before the new version was loaded."); swap.done([]); }, FIELDS_MS);
+    f.contentWindow.postMessage({ vibe: "fields?", rid: swap.rid }, "*");
+  }
+  function clearRepair(w) { clearTimeout(w.repairTimer); w.repairTimer = null; w.errBuf = []; w.repairPending = false; }
 
   /* ---------- repair: an app that throws right after it starts goes back to the model ---------- */
   var REPAIR_WINDOW_MS = 20000, REPAIR_MAX = 2;
   function appError(w, text) {
-    if (!w.mountedAt || Date.now() - w.mountedAt > REPAIR_WINDOW_MS || (w.repairs || 0) >= REPAIR_MAX || w.busy) return;
+    if (!w.mountedAt || Date.now() - w.mountedAt > REPAIR_WINDOW_MS || (w.repairs || 0) >= REPAIR_MAX) return;
     w.errBuf = w.errBuf || [];
     if (w.errBuf.length < 5) w.errBuf.push(String(text).slice(0, 400));
     if (w.repairTimer) return;
@@ -672,19 +885,68 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     w.repairTimer = setTimeout(function () { w.repairTimer = null; startRepair(w); }, 1500);
   }
   function startRepair(w) {
+    if (w.busy) { w.repairTimer = setTimeout(function () { w.repairTimer = null; startRepair(w); }, 1500); return; }
     var errs = w.errBuf || []; w.errBuf = [];
-    if (!errs.length || w.busy || !state.wins[w.id]) { w.repairPending = false; return; }
+    if (!errs.length || w.closed || !state.wins[w.id]) { w.repairPending = false; return; }
     w.repairs = (w.repairs || 0) + 1;
     w.history.push({ role: "user", content: "REPAIR: the app threw these errors in the browser right after it started:\n" + errs.join("\n") +
       "\nFind the cause and fix it. Keep every feature. Answer with ONE complete HTML document." });
     w.buf = ""; w.mode = "repair"; w.busy = true;
     post({ id: w.id, messages: w.history, max: MAX_APP_TOKENS, model: window.VIBE_MODEL_COMPLEX });
   }
+  // A new version of the app, if it is a complete document: history and cache, then the window. A closed window shows nothing.
+  function accept(w, doc) {
+    if (!isDoc(doc) || !isComplete(doc)) return false;
+    var shown = !!w.doc;
+    w.history.push({ role: "assistant", content: doc });
+    w.history = compactHistory(w.history);
+    commitCache(w.app, doc, w.history, CACHE_V);
+    if (w.closed) { w.doc = doc; return true; }
+    // A waiting event names an element of the old version.
+    if (shown && w.queued.length) { w.queued = []; notify(w.app, "The app changed. Please repeat your last action."); }
+    if (shown) remount(w, doc); else mount(w, doc);
+    return true;
+  }
+  // Only the newest documents are needed to continue: the current one and the one before it, so "as before" works.
+  var HISTORY_MAX = 41, OLD_VERSION = "(an earlier version of the app)";
+  function compactHistory(h) {
+    var docs = 0, out = h.slice(), i;
+    for (i = out.length - 1; i >= 0; i--) if (out[i].role === "assistant" && out[i].content !== OLD_VERSION && ++docs > 2) out[i] = { role: "assistant", content: OLD_VERSION };
+    if (out.length <= HISTORY_MAX) return out;
+    // Keep the first request and a tail that starts with an answer, so the roles still alternate.
+    var from = out.length - HISTORY_MAX + 1;
+    while (from < out.length && out[from].role !== "assistant") from++;
+    return [out[0]].concat(out.slice(from));
+  }
   function repairDone(w, doc, trunc) {
     w.repairPending = false; w.mode = "update";
-    if (!trunc && isFullDoc(doc)) { w.history.push({ role: "assistant", content: doc }); mount(w, doc); commitCache(w.app, w.doc, w.history, CACHE_V); return; }
+    if (!trunc && isFullDoc(doc) && accept(w, doc)) return;
     if (lastIsUser(w)) w.history.pop();
     if (w.lastStats) stressReport(w, "ok", w.lastStats);   // the repair gave nothing usable: report what the first run measured
+  }
+  // An event that changes nothing, because the answer was unusable. The user learns that.
+  function changeFailed(w) {
+    if (lastIsUser(w)) w.history.pop();
+    notify(w.app, "The change could not be applied. The app keeps its last version.");
+  }
+  // A rejected patch set gets one more request, for the whole document. The rejected answer is not saved.
+  function askFullDoc(w, raw, reason) {
+    w.mode = "fallback"; w.busy = true; w.buf = "";
+    post({ id: w.id, max: MAX_APP_TOKENS, model: window.VIBE_MODEL_COMPLEX, messages: w.history.concat([
+      { role: "assistant", content: raw || "(no answer)" },
+      { role: "user", content: "PATCH-REJECTED: " + String(reason).slice(0, 200) + ". Answer with ONE complete HTML document that makes the change. Keep every feature." }]) });
+  }
+  function updateDone(w, raw, trunc) {
+    if (trunc) { changeFailed(w); return; }
+    var r = readUpdate(raw);
+    if (w.mode === "fallback") {
+      if (!r.doc || !accept(w, r.doc)) changeFailed(w);
+      return;
+    }
+    if (r.doc) { if (!accept(w, r.doc)) changeFailed(w); }
+    else if (r.patches) patchWindow(w, r.patches, raw);
+    else if (r.error) askFullDoc(w, raw, r.error);
+    else if (lastIsUser(w)) w.history.pop();   // a plain sentence: nothing to change
   }
 
   /* ---------- open an app: one window, one session ---------- */
@@ -720,16 +982,61 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     name = String(name || "").trim().slice(0, 60);
     if (!name) return;
     var ids = Object.keys(state.wins);
-    for (var i = 0; i < ids.length; i++) if (state.wins[ids[i]].app === name) { focusWin(state.wins[ids[i]]); return; }
+    for (var i = 0; i < ids.length; i++) if (state.wins[ids[i]].app === name) {
+      var open = state.wins[ids[i]];
+      if (open.closed) { open.closed = false; open.el.style.display = ""; open.task.style.display = ""; }
+      focusWin(open); return;
+    }
     var w = createWin(name);
     if (!state.cacheReady) state.queue.push(w); else start(w);
   }
   function sendEvent(w, text) {
     if (window.VIBE_STRESS) { w.stressEvents = (w.stressEvents || 0) + 1; return; }   // stress hook: count, do not ask the model
-    if (w.busy) return;
+    // The page is being replaced: the event names an element of the old version.
+    if (w.swap) { notify(w.app, "The app changed. Please repeat your last action."); return; }
+    if (w.busy) {
+      if (w.queued.length < 5) w.queued.push(text);
+      else notify(w.app, "The app is still working. This action was not sent.");
+      return;
+    }
     w.history.push({ role: "user", content: text });
     w.buf = ""; w.mode = "update"; w.busy = true;
     post({ id: w.id, messages: w.history, max: MAX_APP_TOKENS, model: window.VIBE_MODEL_COMPLEX });
+  }
+  // Patch transaction. w.busy stays true until the runtime acknowledges or the patch rolls back.
+  // Only an "ok" ack with the pending rid, from this window's current iframe, commits: w.doc, then history, then commitCache.
+  var PATCH_ACK_MS = 3000, patchSeq = 0;
+  function patchWindow(w, patches, raw) {
+    var cand = canonicalPatched(w.doc, patches);
+    if (cand.error) { askFullDoc(w, raw, cand.error); return; }
+    if (!w.iframe || !w.iframe.contentWindow) { askFullDoc(w, raw, "no frame"); return; }
+    var pend = { rid: "p" + (++patchSeq), iframe: w.iframe, doc: cand.doc, raw: raw, timer: null };
+    w.pending = pend; w.busy = true;
+    pend.timer = setTimeout(function () { if (w.pending === pend) patchRollback(w, "timeout", true); }, PATCH_ACK_MS);
+    w.iframe.contentWindow.postMessage({ vibe: "patch", rid: pend.rid, patches: cand.patches }, "*");
+  }
+  function patchAck(w, d) {
+    var pend = w.pending;
+    if (!pend || d.rid !== pend.rid || w.iframe !== pend.iframe) return;
+    clearTimeout(pend.timer);
+    if (!d.ok) { patchRollback(w, d.error || "runtime error", !!d.dirty); return; }
+    w.pending = null;
+    w.doc = pend.doc;
+    w.history.push({ role: "assistant", content: pend.doc });
+    w.history = compactHistory(w.history);
+    commitCache(w.app, w.doc, w.history, CACHE_V);
+    w.busy = false;
+    idle(w);
+  }
+  // Nothing is committed. A page that may be half patched is mounted again from the previous revision.
+  // The model gets one chance to send the whole app.
+  function patchRollback(w, reason, redraw) {
+    var pend = w.pending; w.pending = null;
+    if (pend) clearTimeout(pend.timer);
+    console.error("VibeOS: patch not applied: " + String(reason).slice(0, 200));
+    if (state.wins[w.id] !== w) return;
+    if (redraw) remount(w, w.doc);
+    askFullDoc(w, pend ? pend.raw : "", reason);
   }
   // The only writer of the cache. Memory and disk get the same values. Invalid input writes neither, and the refusal is logged.
   // The cache keeps its own copy of the history; a window never shares that array.
@@ -738,7 +1045,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     return Array.isArray(h) && h.every(function (m) { return !!m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string"; });
   }
   function commitCache(app, doc, history, v) {
-    if (!(typeof app === "string" && app.length > 0 && app.length <= 60 && isDoc(doc) && validHistory(history) && v === CACHE_V)) {
+    if (!(typeof app === "string" && app.length > 0 && app.length <= 60 && isDoc(doc) && isComplete(doc) && validHistory(history) && v === CACHE_V)) {
       console.error("VibeOS: cache commit refused for " + String(app).slice(0, 60)); return false;
     }
     var h = copyHistory(history);
@@ -755,6 +1062,25 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     post({ control: "stress", json: JSON.stringify(o) });
   }
 
+  // Typed values that the new version has no field for go to a file on the desktop, so nothing is lost.
+  function keepLost(w, fields) {
+    var text = (Array.isArray(fields) ? fields : []).map(function (f) { return String(f.name || "field") + ":\n" + String(f.text || ""); }).join("\n\n");
+    if (!text) return;
+    var d = new Date(), p2 = function (n) { return ("0" + n).slice(-2); };
+    // A short name: the file is opened as "Viewer for <path>", and app names are cut at 60 characters.
+    var base = "/Desktop/Recovered " + p2(d.getHours()) + "." + p2(d.getMinutes()) + "." + p2(d.getSeconds()) + " " + (++patchSeq);
+    // Several files when long: an app that saves a file keeps at most 200,000 characters.
+    var full = "Input from " + w.app + "\n\n" + text, names = [];
+    for (var at = 0, end; at < full.length; at = end) {
+      end = at + 190000;
+      if (/[\uD800-\uDBFF]/.test(full.charAt(end - 1))) end--;   // never split a surrogate pair: the Mac rejects half of one
+      var path = base + (full.length > 190000 ? " part " + (names.length + 1) : "") + ".txt";
+      state.fs.push({ path: path, content: full.slice(at, end), type: "text", modified: Date.now() });
+      names.push(path.split("/").pop());
+    }
+    fsPersist(); fsBroadcast();
+    notify(w.app, "Some input has no field in the new version. It is saved on the desktop: " + names.join(", "));
+  }
   function fsPersist() { post({ control: "savefs", user: "user", fs: state.fs }); renderIcons(); }
   function fsBroadcast(except) {
     Object.keys(state.wins).forEach(function (k) {
@@ -772,11 +1098,14 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
     var d = e.data; if (!d || !d.vibe) return;
     var w = null, ids = Object.keys(state.wins);
     for (var i = 0; i < ids.length; i++) { var c = state.wins[ids[i]]; if (c.iframe && c.iframe.contentWindow === e.source) { w = c; break; } }
-    if (!w) return;
+    if (!w || (w.closed && d.vibe !== "patch-ack")) return;
     if (d.vibe === "event") sendEvent(w, String(d.text).slice(0, 400));
-    else if (d.vibe === "apperror") appError(w, d.text);
+    else if (d.vibe === "apperror") { if (w.pending) patchRollback(w, "the app threw an error", true); else appError(w, d.text); }
     else if (d.vibe === "stress") { w.lastStats = d.stats; if (!w.repairPending) stressReport(w, "ok", d.stats); }
     else if (d.vibe === "open") openApp(String(d.app).slice(0, 60));
+    else if (d.vibe === "patch-ack") patchAck(w, d);
+    else if (d.vibe === "fields" && w.swap && d.rid === w.swap.rid) w.swap.done(d.fields);
+    else if (d.vibe === "restore-lost") keepLost(w, d.fields);
     else if (d.vibe === "fs-write") {
       var path = String(d.path).slice(0, 200), f = state.fs.filter(function (x) { return x.path === path; })[0];
       if (f) { f.content = String(d.content).slice(0, 200000); f.modified = Date.now(); if (d.type) f.type = d.type; }
@@ -794,7 +1123,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
       if (!list.some(function (a) { return a.name === nm; })) { list.push({ name: nm, icon: String(d.icon || "*").slice(0, 8) }); savePrefs(); renderIcons(); }
     }
     else if (d.vibe === "ai") {
-      var id = "a" + (++state.aiSeq);
+      var id = "a" + (++state.aiSeq) + "-" + SID;
       state.ai[id] = { win: w, reqId: d.reqId, buf: "" };
       post({ id: id, messages: [{ role: "user", content: JSON.stringify({ task: "ai", app: w.app, prompt: String(d.prompt).slice(0, 4000) }) }], max: 1000 });
     }
@@ -821,6 +1150,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
   /* ---------- prefs and desktop icons ---------- */
   function savePrefs() { post({ control: "saveprefs", prefs: state.prefs }); }
   function renderIcons() {
+    var at = { x: $("icons").scrollLeft, y: $("icons").scrollTop };   // a file save redraws the icons: keep the view
     var old = document.querySelectorAll(".dicon"); for (var i = 0; i < old.length; i++) old[i].remove();
     var items = [];
     var installedNames = [];
@@ -836,11 +1166,24 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
       items.push({ key: "file:" + f.path, label: nm, glyph: "[]", open: function () { openApp("Viewer for " + f.path); } });
     });
     var pos = state.prefs.icons = state.prefs.icons || {};
-    items.forEach(function (it, n) {
+    // New icons fill a column from the top, then the next one, never over a moved icon. The icon layer scrolls, so a moved
+    // icon keeps its saved place and stays reachable.
+    var H = $("desktop").clientHeight, layer = $("icons");
+    var rows = Math.max(1, Math.floor((H - 12) / 74)), slot = 0, taken = [], place = {};
+    var overlaps = function (p) { return taken.some(function (t) { return Math.abs(t.x - p.x) < 72 && Math.abs(t.y - p.y) < 66; }); };
+    function freeSlot() {
+      for (;;) {
+        var p = { x: 12 + Math.floor(slot / rows) * 90, y: 12 + (slot % rows) * 74 }; slot++;
+        if (!overlaps(p)) return p;
+      }
+    }
+    items.forEach(function (it) { if (pos[it.key]) { place[it.key] = { x: Math.max(0, pos[it.key].x), y: Math.max(0, pos[it.key].y) }; taken.push(place[it.key]); } });
+    items.forEach(function (it) { if (!place[it.key]) { var p = freeSlot(); place[it.key] = p; taken.push(p); } });
+    items.forEach(function (it) {
       var d = el("div", "dicon"); d.setAttribute("data-key", it.key);
       var g = el("div", "g"); if (it.svg) g.innerHTML = it.svg; else g.textContent = it.glyph;
       d.appendChild(g); d.appendChild(el("span", null, it.label));
-      var p = pos[it.key] || { x: 12, y: 12 + n * 74 };
+      var p = place[it.key];
       d.style.left = p.x + "px"; d.style.top = p.y + "px";
       d.addEventListener("dblclick", it.open);
       d.addEventListener("mousedown", function (ev) {
@@ -852,8 +1195,9 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
         }
         document.addEventListener("mousemove", mv); document.addEventListener("mouseup", up);
       });
-      $("desktop").appendChild(d);
+      $("icons").appendChild(d);
     });
+    $("icons").scrollLeft = at.x; $("icons").scrollTop = at.y;
   }
 
   /* ---------- prefetch: make the common apps in the background (decision U7) ---------- */
@@ -894,19 +1238,24 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
   function prefetchPump() {
     var conc = Math.max(1, Math.min(4, Number(window.VIBE_CONC) || 2));
     while (state.preRunning < conc && state.preQueue.length) {
-      var n = state.preQueue.shift(), id = "p" + (++state.preSeq);
+      var n = state.preQueue.shift(), id = "p" + (++state.preSeq) + "-" + SID;
       var job = { id: id, app: n, history: [{ role: "user", content: JSON.stringify({ task: "create-app", app: n }) }], buf: "", win: null };
       state.pre[id] = job; state.preRunning++;
       post({ id: id, messages: job.history, max: MAX_APP_TOKENS });
     }
   }
+  function createFailed(w, text, stressStatus, extra) {
+    stressReport(w, stressStatus, extra);
+    if (w.closed) { notify(w.app, text.replace(" Close the window and try again.", " Open it again to retry.")); destroyWin(w); return; }
+    w.el.classList.add("failed"); w.status.textContent = text;
+  }
   function preEnd(job) { delete state.pre[job.id]; state.preRunning--; }
   function preWin(job) { return job.win && state.wins[job.win.id] ? job.win : null; }
   function preDone(job, trunc) {
-    var doc = stripDoc(job.buf); job.buf = ""; preEnd(job);
+    var doc = readDoc(job.buf); job.buf = ""; preEnd(job);
     var w = preWin(job);
     if (w) { w.busy = false; w.buf = ""; dropPreview(w); }
-    if (trunc || !isDoc(doc)) {
+    if (trunc || !isDoc(doc) || !isComplete(doc)) {
       if (w) { w.el.classList.add("failed"); w.status.textContent = trunc ? "The app was too big. Close the window and try again." : "The model did not send an app."; }
       prefetchPump(); return;
     }
@@ -940,28 +1289,15 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
       var w = state.wins[id]; if (!w) return;
       if (w.mode === "plan") { var plan = trunc ? "" : w.buf; w.buf = ""; planDone(w, plan); return; }
       w.busy = false; dropPreview(w);
-      var doc = stripDoc(w.buf); w.buf = "";
-      if (w.mode === "repair") { repairDone(w, doc, trunc); return; }
+      var raw = w.buf; w.buf = "";
+      if (w.mode === "update" || w.mode === "fallback") { updateDone(w, raw, trunc); idle(w); return; }
+      var doc = readDoc(raw);
+      if (w.mode === "repair") { repairDone(w, doc, trunc); idle(w); return; }
       if (w.mode === "create") { w.genSecs = Math.round((Date.now() - (w.t0 || Date.now())) / 100) / 10; w.genChars = doc.length; w.genLines = doc.split("\n").length; }
-      if (trunc) {
-        if (w.mode === "update") { if (lastIsUser(w)) w.history.pop(); return; }
-        w.el.classList.add("failed"); w.status.textContent = "The app was too big. Close the window and try again."; stressReport(w, "truncated"); return;
-      }
-      if (w.mode === "create") {
-        if (!isDoc(doc)) { w.el.classList.add("failed"); w.status.textContent = "The model did not send an app."; stressReport(w, "no-app"); return; }
-        w.history.push({ role: "assistant", content: doc });
-        mount(w, doc); commitCache(w.app, w.doc, w.history, CACHE_V);
-        return;
-      }
-      var patches = parsePatches(doc);
-      if (patches) {
-        w.history.push({ role: "assistant", content: doc });
-        w.iframe.contentWindow.postMessage({ vibe: "patch", patches: patches }, "*");
-        commitCache(w.app, w.doc, w.history, CACHE_V);
-      } else if (isFullDoc(doc)) {
-        w.history.push({ role: "assistant", content: doc });
-        mount(w, doc); commitCache(w.app, w.doc, w.history, CACHE_V);
-      } else if (lastIsUser(w)) w.history.pop();
+      if (trunc) { createFailed(w, "The app was too big. Close the window and try again.", "truncated"); return; }
+      if (!isDoc(doc) || !isComplete(doc)) { createFailed(w, "The model did not send an app.", "no-app"); return; }
+      accept(w, doc);
+      idle(w);
     },
     fail: function (id, msg) {
       var a = state.ai[id];
@@ -970,10 +1306,9 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
       var w = state.wins[id]; if (!w) return;
       if (w.mode === "plan") { w.buf = ""; planDone(w, ""); return; }   // no plan: make the app without one
       w.busy = false; w.buf = ""; dropPreview(w);
-      if (w.mode === "repair") { repairDone(w, "", true); return; }
-      if (w.mode === "update") { if (lastIsUser(w)) w.history.pop(); return; }
-      w.el.classList.add("failed"); w.status.textContent = "Failed: " + String(msg || "unknown error").slice(0, 500);
-      stressReport(w, "failed", { error: String(msg || "unknown error").slice(0, 200) });
+      if (w.mode === "repair") { repairDone(w, "", true); idle(w); return; }
+      if (w.mode === "update" || w.mode === "fallback") { changeFailed(w); idle(w); return; }
+      createFailed(w, "Failed: " + String(msg || "unknown error").slice(0, 500), "failed", { error: String(msg || "unknown error").slice(0, 200) });
     },
     cacheLoaded: function (obj) {
       state.cache = obj || {}; state.cacheReady = true;
@@ -988,6 +1323,7 @@ html,body{margin:0;height:100%;overflow:hidden;font:11px Tahoma,"MS Sans Serif",
 
   /* ---------- start menu ---------- */
   var menu = $("startmenu");
+  window.addEventListener("resize", renderIcons);
   $("start").addEventListener("click", function (e) { e.stopPropagation(); menu.classList.toggle("hidden"); if (!menu.classList.contains("hidden")) $("runname").focus(); });
   document.addEventListener("click", function (e) { if (!menu.contains(e.target) && e.target !== $("start")) menu.classList.add("hidden"); });
   function run() { var v = $("runname").value; $("runname").value = ""; menu.classList.add("hidden"); openApp(v); }

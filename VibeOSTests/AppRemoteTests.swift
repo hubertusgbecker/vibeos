@@ -100,11 +100,8 @@ final class AppRemoteTests: XCTestCase {
         XCTAssertEqual(r.cachedApps(), [])
     }
 
-    // KNOWN GAP (found in User Validation of the canonical patch Change; the guard predates that Change):
-    // an answer that arrives after its window was closed is dropped before any commit, so the finished app is
-    // lost and the next open makes the same request again. The expected failure documents the gap; when the
-    // shell commits by request instead of by window, this test fails and the expectation must be removed.
-    func testCloseWhileGeneratingLosesTheFinishedApp() async throws {
+    // An answer that arrives after its window was closed is still saved, and opening the app shows it without a new request.
+    func testCloseWhileGeneratingKeepsTheFinishedApp() async throws {
         let name = "Notepad with green background"
         let r = try await makeRemote()
         r.holdAnswers(for: name)
@@ -112,10 +109,46 @@ final class AppRemoteTests: XCTestCase {
         try await r.waitUntil("request sent") { r.requestCount(name) == 1 }
         try await r.closeWindow(name)
         r.releaseAnswers(for: name)
-        try await r.settle()
-        let committed = r.cachedApps().contains(name)
-        XCTExpectFailure("Known gap: an answer for a closed window is dropped before the commit (shell.html, done handler).") {
-            XCTAssertTrue(committed, "the finished app should be cached even if its window was closed")
+        try await r.waitUntilCommitted(name)
+        XCTAssertTrue(r.cachedApps().contains(name))
+        try await r.run(name)
+        try await r.waitUntilShown(name, version: 1)
+        XCTAssertEqual(r.requestCount(name), 1)
+    }
+
+    func testReopenWhileGeneratingShowsTheSameRequest() async throws {
+        let name = "Clock"
+        let r = try await makeRemote()
+        r.holdAnswers(for: name)
+        try await r.run(name)
+        try await r.waitUntil("request sent") { r.requestCount(name) == 1 }
+        try await r.closeWindow(name)
+        try await r.run(name)
+        r.releaseAnswers(for: name)
+        try await r.waitUntilShown(name, version: 1)
+        XCTAssertEqual(r.requestCount(name), 1)
+    }
+
+    // The host can deliver an answer of the old page after a restart. Ids of two page loads must not collide.
+    func testRequestIdsDifferBetweenPageLoads() async throws {
+        let r = try await makeRemote()
+        try await r.run("Clock")
+        try await r.waitUntil("first request") { r.requestCount("Clock") == 1 }
+        let first = r.model.requests[0].id
+        try await r.restart()
+        try await r.run("Timer")
+        try await r.waitUntil("request after restart") { r.requestCount("Timer") == 1 }
+        XCTAssertNotEqual(r.model.requests[0].id, first)
+    }
+
+    // A stream that ends inside the document is not an app.
+    func testIncompleteDocumentIsNotSaved() async throws {
+        for (i, answer) in ["<!DOCTYPE html><html><body><script>function broken(", "<div><script>function broken("].enumerated() {
+            let r = try await makeRemote()
+            r.model.outcomes = [.raw(answer)]
+            try await r.run("Clock\(i)")
+            try await r.waitUntil("failure shown") { if case .failed? = try? await r.state(of: "Clock\(i)") { return true }; return false }
+            XCTAssertEqual(r.cachedApps(), [])
         }
     }
 }
